@@ -46,6 +46,13 @@ export const REPORTS_HIDE = 5;
 export const REPORTS_PER_ADDRESS = 2;
 /** A hidden item nobody removed comes back (its reports cleared) after this long. */
 export const HIDDEN_DAYS = 7;
+/**
+ * Milestone 31: the times reports may hide an item before it stays hidden
+ * for good. The first hide comes back after HIDDEN_DAYS; the second stays
+ * (the developer can still bring it back or remove it). Items hidden before
+ * milestone 31 start with no strikes.
+ */
+export const STRIKES_KEPT = 2;
 /** Uploads a day (UTC) per board name and per network address (a classroom shares one). */
 export const UPLOADS_PER_NAME = 10;
 export const UPLOADS_PER_ADDRESS = 100;

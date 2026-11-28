@@ -210,15 +210,21 @@ export class FirestoreStore implements Store {
     await this.call('DELETE', `${this.documents}/${this.marketRoot}/${id}`, undefined);
   }
 
-  async marketHidden(n: number, before?: number): Promise<Read<MarketItem>[]> {
+  async marketHidden(n: number, before?: number, after?: readonly [number, string]): Promise<Read<MarketItem>[]> {
     const filters: object[] = [eq('hidden', { booleanValue: true })];
     if (before !== undefined) filters.push({ fieldFilter: { field: { fieldPath: 'hiddenAt' }, op: 'LESS_THAN', value: int(before) } });
-    const docs = await this.runQuery('', {
+    // The same index as before (hidden + hiddenAt): __name__ ascending is implied, so it can be named for the cursor.
+    const query: Record<string, unknown> = {
       from: [{ collectionId: this.marketRoot }],
       where: and(filters),
-      orderBy: [{ field: { fieldPath: 'hiddenAt' }, direction: 'ASCENDING' }],
+      orderBy: [
+        { field: { fieldPath: 'hiddenAt' }, direction: 'ASCENDING' },
+        { field: { fieldPath: '__name__' }, direction: 'ASCENDING' },
+      ],
       limit: n,
-    });
+    };
+    if (after) query.startAt = { values: [int(after[0]), { referenceValue: `${this.documents}/${this.marketRoot}/${after[1]}` }], before: false };
+    const docs = await this.runQuery('', query);
     return docs.flatMap((d) => {
       const item = toItem(d);
       return item ? [{ item, version: d.updateTime ?? '' }] : [];
@@ -314,6 +320,7 @@ function itemFields(it: MarketItem): Record<string, Value> {
     reports: strings(it.reports),
     hidden: { booleanValue: it.hidden },
     hiddenAt: int(it.hiddenAt),
+    strikes: int(it.strikes),
     data: str(it.data),
     look: str(it.look),
     words: strings(it.words),
@@ -343,6 +350,8 @@ function toItem(doc: Doc): MarketItem | null {
     reports: list('reports'),
     hidden: f.hidden?.booleanValue === true,
     hiddenAt: n('hiddenAt'),
+    // Milestone 31: items from before have none.
+    strikes: n('strikes'),
     data,
     look: s('look') ?? '',
     words: list('words'),

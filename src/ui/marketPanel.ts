@@ -1,7 +1,7 @@
 import { ApiError } from '../online/api.ts';
 import { lookSvg } from '../online/look.ts';
-import { browse, countUse, hiddenItems, remove, report, type HiddenItem, type MarketItem, type MarketSort } from '../online/market.ts';
-import { searchWord, type MarketKind } from '../online/marketRules.ts';
+import { browse, countUse, hiddenItems, remove, report, restore, type HiddenItem, type MarketItem, type MarketSort } from '../online/market.ts';
+import { HIDDEN_DAYS, searchWord, STRIKES_KEPT, type MarketKind } from '../online/marketRules.ts';
 
 // The Locker's Market tab (milestone 24), part of the lazy online chunk:
 // main mounts it into the tab's panel the first time the tab opens. Filter
@@ -236,7 +236,7 @@ export class MarketPanel {
     const uses = document.createElement('p');
     uses.className = 'mk-uses';
     const showUses = (n: number): void => {
-      uses.textContent = hidden ? `${(it as HiddenItem).reports} reports · hidden ${daysAgo((it as HiddenItem).hiddenAt)}` : n === 1 ? '1 use' : `${n.toLocaleString('en-US')} uses`;
+      uses.textContent = hidden ? hiddenLine(it as HiddenItem) : n === 1 ? '1 use' : `${n.toLocaleString('en-US')} uses`;
     };
     showUses(it.uses);
     const acts = document.createElement('div');
@@ -282,6 +282,23 @@ export class MarketPanel {
       acts.append(use, rep);
     }
     const code = this.hooks.devCode();
+    if (code && hidden) {
+      const back = armed('Bring back', 'Bring back: sure?', 'mk-restore', () => {
+        back.disabled = true;
+        restore(it.id, this.hooks.devCode()).then(
+          () => {
+            note.textContent = 'Back in the Market.';
+            card.classList.add('is-gone');
+          },
+          (err: unknown) => {
+            back.disabled = false;
+            note.textContent = err instanceof ApiError && err.status === 403 ? 'The Worker refused the dev code.' : MARKET_OFFLINE_TEXT;
+          },
+        );
+      });
+      back.setAttribute('aria-label', `Bring ${it.title} back`);
+      acts.appendChild(back);
+    }
     if (code) {
       const del = armed('Remove', 'Remove for good?', 'mk-remove', () => {
         del.disabled = true;
@@ -347,6 +364,14 @@ function armed(label: string, sure: string, className: string, onAct: () => void
     b.textContent = label;
   });
   return b;
+}
+
+/** A hidden card's line for the developer: its reports, when, and whether it comes back by itself (milestone 31: the second hide stays). */
+function hiddenLine(it: HiddenItem): string {
+  const kept = (it.strikes ?? 0) >= STRIKES_KEPT;
+  const left = HIDDEN_DAYS - Math.floor((Date.now() - it.hiddenAt) / 86_400_000);
+  const fate = kept ? 'hidden twice: stays hidden' : left <= 0 ? 'back at the next daily check' : left === 1 ? 'back in 1 day' : `back in ${left} days`;
+  return `${it.reports} reports · hidden ${daysAgo(it.hiddenAt)} · ${fate}`;
 }
 
 function daysAgo(ms: number): string {
