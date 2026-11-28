@@ -24,7 +24,7 @@ Decided on 2026-11-28:
 | # | Milestone | Items | Worker deploy | Status |
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
-| 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | not started |
+| 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | done on branch claude/m30-avalanches (PR #7), needs main session review |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | not started |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | not started |

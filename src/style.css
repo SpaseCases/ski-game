@@ -546,6 +546,44 @@ body {
   outline-offset: 2px;
 }
 
+/* The plank's flex display beats the hidden attribute (the pause menu's Lobby plank). */
+.plank[hidden] {
+  display: none;
+}
+
+/* Pause menu (milestone 29): everything past the riding planks, as a compact grid of small buttons. */
+.pause-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.pause-small {
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--plank);
+  color: var(--snow);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.pause-small:hover {
+  background: var(--plank-hover);
+}
+
+.pause-small:focus {
+  outline: none;
+  background: var(--snow);
+  color: var(--ink);
+  box-shadow: inset 0 -4px 0 var(--flag);
+}
+
 /* Title and pause: a narrow signpost on the left, the mountain or the game beside it. */
 .title-screen,
 .pause-screen {

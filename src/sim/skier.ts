@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import { CONFIG } from '../config.ts';
-import { CHEATS, RIDE, TUNING } from './tuning.ts';
+import { CHEATS, RIDE, STEER, TUNING } from './tuning.ts';
 import { GRAB_ACTIONS, type InputState } from '../core/input.ts';
 import { onAirbag, onPipeWall, onTakeoff, pipeInward } from '../maps/shapes.ts';
 import type { Heightfield, RailShape, SpawnDef } from '../maps/types.ts';
@@ -78,6 +78,13 @@ export interface SkierState {
   brake: number;
   /** Side the body swings to for a hockey stop: +1 left, -1 right. */
   brakeSide: number;
+  /**
+   * Riding switch, for inverted switch steering (milestone 29, STEER): set
+   * once the skis slide backwards faster than skier.switchSteerSpeed, cleared
+   * once they slide forwards that fast; kept as it is in between, in the air
+   * and on rails.
+   */
+  ridingSwitch: boolean;
   /** Lean into the turn in radians; positive leans to the skier's left. */
   lean: number;
   poleCooldown: number;
@@ -196,6 +203,7 @@ export function createSkierState(): SkierState {
     crouch: 0,
     brake: 0,
     brakeSide: -1,
+    ridingSwitch: false,
     lean: 0,
     poleCooldown: 0,
     poleTime: Infinity,
@@ -252,6 +260,7 @@ export function copySkierState(dst: SkierState, src: SkierState): void {
   dst.crouch = src.crouch;
   dst.brake = src.brake;
   dst.brakeSide = src.brakeSide;
+  dst.ridingSwitch = src.ridingSwitch;
   dst.lean = src.lean;
   dst.poleCooldown = src.poleCooldown;
   dst.poleTime = src.poleTime;
@@ -621,6 +630,8 @@ function rideSnow(s: SkierState, input: InputState, hf: Heightfield, dt: number)
   // switchEdgeHold), fading in with the speed backwards along the skis.
   const backwards = s.velocity.x * Math.sin(s.yaw) + s.velocity.z * Math.cos(s.yaw);
   const sw = clamp(backwards / c.switchSpeed, 0, 1);
+  if (backwards > c.switchSteerSpeed) s.ridingSwitch = true;
+  else if (backwards < -c.switchSteerSpeed) s.ridingSwitch = false;
   let grip = c.grip * (1 + (c.switchGrip - 1) * sw);
   let edgeHold = c.edgeHold * (1 + (c.switchEdgeHold - 1) * sw);
   // A snowboard (milestone 22) carves on one edge or the other: leaning to
@@ -635,7 +646,9 @@ function rideSnow(s: SkierState, input: InputState, hf: Heightfield, dt: number)
 
   // Steering: the skis turn at a rate that drops with speed, and never faster
   // than the edges can carve (a held turn is a clean arc, not a skid).
-  const steer = (input.left.held ? 1 : 0) - (input.right.held ? 1 : 0);
+  // With inverted switch steering on, left and right swap while riding switch.
+  const keys = (input.left.held ? 1 : 0) - (input.right.held ? 1 : 0);
+  const steer = STEER.invertSwitch && s.ridingSwitch ? -keys : keys;
   const speed = s.velocity.length();
   const t = Math.min(1, speed / c.turnSpeedRef);
   const baseRate = c.turnRateSlow + (c.turnRateFast - c.turnRateSlow) * t;

@@ -266,12 +266,30 @@ export class PauseScreen extends PlankScreen {
     // Enter steps to the next weather, and left and right step either way.
     this.weather = this.addItem('Weather', () => this.stepWeather(1));
     this.weather.classList.add('weather-plank');
-    this.addItem('Map select', actions.maps);
-    this.addItem('Leaderboards', actions.leaderboards);
-    this.addItem('Locker', actions.locker);
-    this.addItem('Settings', actions.settings);
-    this.addItem('Cheats', actions.cheats);
-    this.addItem('Main menu', actions.mainMenu);
+    // Milestone 29: the rest as a compact grid of small buttons under the
+    // riding planks (three across), so the menu stays short. Arrows, the
+    // mouse and the pad move into it like any other button.
+    const more = document.createElement('div');
+    more.className = 'pause-more';
+    more.setAttribute('role', 'group');
+    more.setAttribute('aria-label', 'More');
+    for (const [label, pick] of [
+      ['Map select', actions.maps],
+      ['Leaderboards', actions.leaderboards],
+      ['Locker', actions.locker],
+      ['Settings', actions.settings],
+      ['Cheats', actions.cheats],
+      ['Main menu', actions.mainMenu],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pause-small';
+      b.textContent = label;
+      b.dataset.item = label;
+      b.addEventListener('click', pick);
+      more.appendChild(b);
+    }
+    this.list.after(more);
     setHints(this.foot, [
       [['↑', '↓'], 'Choose'],
       [['Enter'], 'Pick'],

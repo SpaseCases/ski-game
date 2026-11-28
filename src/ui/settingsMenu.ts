@@ -14,7 +14,7 @@ import { addBackButton, board, setHints, type Screen } from './menus.ts';
 // button or stick direction; LT then the right stick is the second layer).
 
 const QUALITY_TEXT: Record<Quality, [string, string]> = {
-  auto: ['Auto', 'Picks for this computer: starts on Medium and steps down while riding if the frame rate drops.'],
+  auto: ['Auto', 'Picks for this computer: starts on Low, steps up while riding as long as the frame rate holds (up to High without smooth edges), and back down if it drops. It remembers where it settled.'],
   low: ['Low', 'Shortest view and the fewest trees. Best for Chromebooks.'],
   medium: ['Medium', 'A longer view and more trees, sharper on high-resolution screens.'],
   high: ['High', 'The longest view, every tree, the sharpest picture and smooth edges. For fast computers.'],
@@ -72,6 +72,10 @@ export interface SettingsHooks {
   setCamera: (view: CameraView) => void;
   /** First person in the air: head-locked or level. */
   setFirstAir: (air: FirstAir) => void;
+  /** The corner trail map shown or hidden (milestone 29; the trail-map key does the same while riding). */
+  setCornerMap: (on: boolean) => void;
+  /** Left and right swap on the snow while riding switch (milestone 29). */
+  setInvertSwitch: (on: boolean) => void;
   setBindings: (b: Bindings) => void;
   /** New controller buttons (milestone 26). */
   setPadBindings: (b: Bindings) => void;
@@ -104,6 +108,10 @@ export class SettingsScreen implements Screen {
   private readonly cameraButtons = new Map<CameraView, HTMLButtonElement>();
   private readonly airButtons = new Map<FirstAir, HTMLButtonElement>();
   private readonly cameraNote: HTMLElement;
+  private readonly cornerMap: HTMLButtonElement;
+  private readonly cornerNote: HTMLElement;
+  private readonly switchButtons = new Map<boolean, HTMLButtonElement>();
+  private readonly switchNote: HTMLElement;
   private readonly popButtons = new Map<PopWith, HTMLButtonElement>();
   private readonly popNote: HTMLElement;
   private readonly slots = new Map<string, HTMLButtonElement>();
@@ -236,6 +244,19 @@ export class SettingsScreen implements Screen {
     this.cameraNote.className = 'setting-note';
     cameraSection.append(labelRow('View', viewGroup), labelRow('First person in the air', airGroup), this.cameraNote);
 
+    // Trail map (milestone 29): the corner map, which the trail-map key also shows and hides while riding.
+    const mapSection = section('Trail map');
+    this.cornerMap = document.createElement('button');
+    this.cornerMap.type = 'button';
+    this.cornerMap.className = 'toggle';
+    this.cornerMap.addEventListener('click', () => {
+      this.hooks.setCornerMap(!this.hooks.get().cornerMap);
+      this.syncCornerMap();
+    });
+    this.cornerNote = document.createElement('p');
+    this.cornerNote.className = 'setting-note';
+    mapSection.append(labelRow('Corner map', this.cornerMap), this.cornerNote);
+
     // Saved data: erase everything this browser keeps, after a second press to confirm.
     const data = section('Saved data');
     this.wipe = document.createElement('button');
@@ -290,6 +311,18 @@ export class SettingsScreen implements Screen {
     this.popNote = document.createElement('p');
     this.popNote.className = 'setting-note';
     keys.append(labelRow('Pop with', popGroup), this.popNote);
+    // Milestone 29: riding switch on the snow, left and right can swap.
+    const switchGroup = segmented('Switch steering', [
+      [false, 'Normal'],
+      [true, 'Inverted'],
+    ] as const, this.switchButtons, (on) => {
+      this.stopListening();
+      this.hooks.setInvertSwitch(on);
+      this.syncSwitch();
+    });
+    this.switchNote = document.createElement('p');
+    this.switchNote.className = 'setting-note';
+    keys.append(labelRow('Switch steering', switchGroup), this.switchNote);
     const changeGroup = segmented('Change', [
       ['keys', 'Keyboard'],
       ['pad', 'Controller'],
@@ -353,7 +386,7 @@ export class SettingsScreen implements Screen {
     columns.className = 'settings-columns';
     const left = document.createElement('div');
     left.className = 'settings-column';
-    left.append(picture, sound, scoring, crashes, cameraSection, data);
+    left.append(picture, sound, scoring, crashes, cameraSection, mapSection, data);
     columns.append(left, keys);
     b.body.appendChild(columns);
     setHints(b.foot, [
@@ -533,6 +566,26 @@ export class SettingsScreen implements Screen {
         : `${key} switches while riding. In the air first person looks where you're flying with the horizon level, and shows only your skis.`;
   }
 
+  private syncCornerMap(): void {
+    const s = this.hooks.get();
+    this.cornerMap.setAttribute('aria-pressed', String(s.cornerMap));
+    this.cornerMap.textContent = s.cornerMap ? 'On' : 'Off';
+    const key = this.view === 'pad' ? mainPad(s.padBindings, 'trailMap') : mainKey(s.bindings, 'trailMap');
+    this.cornerNote.textContent = `The small map in the corner on Freeride and the City. ${key} shows and hides it while riding too; the full map is in the pause menu.`;
+  }
+
+  private syncSwitch(): void {
+    const s = this.hooks.get();
+    for (const [on, btn] of this.switchButtons) btn.setAttribute('aria-pressed', String(on === s.invertSwitch));
+    const pad = this.view === 'pad';
+    const b = pad ? s.padBindings : s.bindings;
+    const name = pad ? mainPad : mainKey;
+    const turn = `${name(b, 'left')} and ${name(b, 'right')}`;
+    this.switchNote.textContent = s.invertSwitch
+      ? `Riding switch (backwards) on the snow, ${turn} swap: they steer as your body faces. Spins in the air and turning on rails stay the same.`
+      : `${turn} turn the same way riding switch as riding forwards.`;
+  }
+
   private syncCrash(): void {
     const s = this.hooks.get();
     for (const [wait, btn] of this.crashButtons) btn.setAttribute('aria-pressed', String(wait === s.crashWait));
@@ -581,6 +634,8 @@ export class SettingsScreen implements Screen {
     this.syncCrash();
     this.syncCamera();
     this.syncPop();
+    this.syncSwitch();
+    this.syncCornerMap();
     const s = this.hooks.get();
     const pad = this.view === 'pad';
     const b = pad ? s.padBindings : s.bindings;
