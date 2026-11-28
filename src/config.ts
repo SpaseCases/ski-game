@@ -48,6 +48,13 @@ export const CONFIG = {
     switchEdgeHold: 1,
     switchSpeed: 3,
     /**
+     * Inverted switch steering (milestone 29, a Settings option): riding
+     * counts as switch once the skis slide backwards faster than this (m/s),
+     * and as forwards again once they slide forwards this fast; in between
+     * (slow, sideways, a hockey stop) it stays as it was.
+     */
+    switchSteerSpeed: 1,
+    /**
      * A snowboard's two edges (milestone 22; only a board reads these): grip
      * and edgeHold are multiplied by toeEdge on the toe side and heelEdge on
      * the heel side. 1 here; the board's block (`boards`) sets them.
@@ -584,26 +591,37 @@ export const CONFIG = {
     /** Smooth edges (MSAA). It can only be chosen when the WebGL context is made, so a change takes effect from the next start. */
     antialias: { low: false, medium: false, high: true },
     /**
-     * Auto (render/autoQuality.ts): starts on the first rung (or one better
-     * than the rung it settled on last visit) and steps down one rung when
-     * the frames stay over budget while riding. It never steps up mid-visit.
-     * Each rung: the preset for the view (distance, fog and haze), the preset
-     * for the detail (decoration and the snow effects' budget), and a pixel
-     * ratio cap: Medium, then Medium at 1× pixels (only differs on high-DPI
-     * screens, else skipped), then a Low view, then Low.
+     * Auto (render/autoQuality.ts; it climbs since milestone 29): the first
+     * visit starts on rung 0 (Low), later ones where the last settled
+     * (settings.autoLevel). While riding it steps up a rung after
+     * `upWindows` clean windows, and back down if the try falls behind (and
+     * then doesn't try that rung again this visit). Each rung, bottom up:
+     * the preset for the view (distance, fog and haze), the preset for the
+     * detail (decoration and the snow effects' budget), and a pixel ratio
+     * cap. Rungs that draw the same as the one below on a screen (a ratio
+     * over the screen's own) are skipped there. The top is High's view and
+     * detail without smooth edges (antialias is chosen when the WebGL
+     * context is made, so it can't come on mid-visit).
      */
     auto: {
       rungs: [
-        { view: 'medium', detail: 'medium', pixelRatio: 1.5 },
-        { view: 'medium', detail: 'medium', pixelRatio: 1 },
-        { view: 'low', detail: 'medium', pixelRatio: 1 },
         { view: 'low', detail: 'low', pixelRatio: 1 },
+        { view: 'low', detail: 'medium', pixelRatio: 1 },
+        { view: 'medium', detail: 'medium', pixelRatio: 1 },
+        { view: 'medium', detail: 'medium', pixelRatio: 1.5 },
+        { view: 'high', detail: 'high', pixelRatio: 1.5 },
+        { view: 'high', detail: 'high', pixelRatio: 2 },
       ] as readonly { view: 'low' | 'medium' | 'high'; detail: 'low' | 'medium' | 'high'; pixelRatio: number }[],
       /** A frame misses 60 fps when it takes longer than this (ms; a little slack over 16.7). */
       budgetMs: 20,
       /** Seconds of riding judged at a time, and the share of those frames that must miss for a step down. */
       window: 3,
       missShare: 0.5,
+      /** A window with at most this share of frames missing is clean; this many clean windows in a row step up a rung. */
+      upShare: 0.02,
+      upWindows: 2,
+      /** The first window after a step up (or on a remembered rung above Low) steps back down if more than this share of its frames miss. */
+      probeShare: 0.1,
       /** Seconds not judged after a step, a map load, a respawn or a menu, while things settle. */
       settle: 2,
     },
