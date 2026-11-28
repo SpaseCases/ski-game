@@ -1,5 +1,5 @@
 import { BODY_PANEL, LEG_LEFT, LEG_RIGHT, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, setWearArt, WEAR_SPLIT, WEAR_TRIMS, wearOffsets, wearPanels, wearSize, type WearGarment } from '../render/wearPanels.ts';
-import { EDIT_PALETTE, LETTERS, letterIndex, nearestIndex, runs, unruns } from './customSkis.ts';
+import { addColor, colorsText, dropUnused, EDIT_PALETTE, LETTERS, letterIndex, nearestIndex, readColors, runs, unruns } from './customSkis.ts';
 import { CUSTOM_PATTERNS, GARMENTS, isCustomPattern, WEAR_SLOTS, type CustomPattern, type Garment, type Outfit, type StockPattern } from './outfit.ts';
 import { readStored, writeStored } from './storage.ts';
 
@@ -30,6 +30,11 @@ const slots: Record<WearGarment, (Uint8Array | null)[]> = {
   jacket: Array.from({ length: WEAR_SLOTS }, () => null),
   pants: Array.from({ length: WEAR_SLOTS }, () => null),
 };
+/** Each slot's colors: the palette's, then its own picked by hex code (milestone 32); edited in place (the rig and the editor hold the list). */
+const colorLists: Record<WearGarment, string[][]> = {
+  jacket: Array.from({ length: WEAR_SLOTS }, () => HEXES.slice()),
+  pants: Array.from({ length: WEAR_SLOTS }, () => HEXES.slice()),
+};
 const trims: Record<WearGarment, number[][]> = {
   jacket: Array.from({ length: WEAR_SLOTS }, () => new Array<number>(WEAR_TRIMS.jacket).fill(-1)),
   pants: Array.from({ length: WEAR_SLOTS }, () => new Array<number>(WEAR_TRIMS.pants).fill(-1)),
@@ -40,6 +45,40 @@ export function wearTrims(garment: WearGarment, slot: number): number[] {
   return trims[garment][slot]!;
 }
 let loaded = false;
+
+/** A slot's colors: the palette's, then its own (milestone 32). */
+export function wearColors(garment: WearGarment, slot: number): readonly string[] {
+  return colorLists[garment][slot]!;
+}
+
+/**
+ * The slot's index for a color picked by hex code (core/customSkis.ts
+ * addColor): its own colors nothing is painted with go first when it holds
+ * the most; -1 when every one is still used.
+ */
+export function addWearColor(garment: WearGarment, slot: number, hex: string): number {
+  const colors = colorLists[garment][slot]!;
+  return addColor(colors, hex, () => {
+    const cells = slots[garment][slot];
+    const t = trims[garment][slot]!;
+    const keep = dropUnused(colors, cells ? [cells] : [], t);
+    for (let i = 0; i < t.length; i++) if (t[i]! >= 0) t[i] = keep[t[i]!]!;
+  });
+}
+
+/** Puts back a slot's own colors (the editor's Undo). */
+export function setWearColors(garment: WearGarment, slot: number, own: readonly string[]): void {
+  const colors = colorLists[garment][slot]!;
+  colors.length = HEXES.length;
+  colors.push(...own);
+}
+
+/** Sets a slot's colors to a read list (the palette, then its own). */
+function putColors(garment: WearGarment, slot: number, read: readonly string[]): void {
+  const colors = colorLists[garment][slot]!;
+  colors.length = 0;
+  colors.push(...read);
+}
 
 /** The pattern id a slot is worn as. */
 export function wearPattern(slot: number): CustomPattern {
@@ -62,7 +101,7 @@ function slotCells(garment: WearGarment, slot: number, fill: number): Uint8Array
   if (!cells) {
     cells = new Uint8Array(wearSize(garment)).fill(fill);
     slots[garment][slot] = cells;
-    setWearArt(garment, wearPattern(slot), { cells, colors: HEXES, trims: trims[garment][slot]! });
+    setWearArt(garment, wearPattern(slot), { cells, colors: colorLists[garment][slot]!, trims: trims[garment][slot]! });
   }
   return cells;
 }
@@ -78,7 +117,10 @@ export function openWear(garment: WearGarment, slot: number, o: Outfit): Uint8Ar
   const worn = o[g.pattern];
   const cells = slotCells(garment, slot, nearestIndex(o[garment]));
   const from = isCustomPattern(worn) ? wearCells(garment, wearSlot(worn)) : null;
-  if (from && from !== cells) cells.set(from);
+  if (from && from !== cells) {
+    putColors(garment, slot, colorLists[garment][wearSlot(worn)]!);
+    cells.set(from);
+  }
   else fillStock(garment, slot, isCustomPattern(worn) ? 'plain' : worn, o[garment], o[g.accent]);
   return cells;
 }
@@ -162,7 +204,7 @@ export function saveCustomWear(): void {
 
 /** Every slot as saved (customWear.v1's object): an online look carries it in its `skis` text as `wear`. */
 export function wearJson(): Record<Garment, (string | null)[]> {
-  const text = (g: WearGarment): (string | null)[] => slots[g].map((c, slot) => (c ? runs(c) + trimText(trims[g][slot]!) : null));
+  const text = (g: WearGarment): (string | null)[] => slots[g].map((c, slot) => (c ? slotString(g, slot, c) : null));
   return { jacket: text('jacket'), pants: text('pants') };
 }
 
@@ -188,6 +230,7 @@ export function paintedWear(skisText: string): number {
 export function deleteWearSlot(garment: WearGarment, slot: number): void {
   slots[garment][slot] = null;
   trims[garment][slot]!.fill(-1);
+  putColors(garment, slot, HEXES);
   setWearArt(garment, wearPattern(slot), null);
   saveCustomWear();
 }
@@ -195,21 +238,42 @@ export function deleteWearSlot(garment: WearGarment, slot: number): void {
 /** One slot's saved text (the marketplace shares it, milestone 24), or null while it has never been opened. */
 export function wearSlotText(garment: WearGarment, slot: number): string | null {
   const cells = slots[garment][slot];
-  return cells ? runs(cells) + trimText(trims[garment][slot]!) : null;
+  return cells ? slotString(garment, slot, cells) : null;
 }
 
-/** A slot's saved text read: its squares and its trims' colors, or null if it can't be read (the first form scaled up). */
-export function wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[] } | null {
-  const [squares, trimPart] = text.split('|');
-  const cells = unruns(squares ?? '', wearSize(garment)) ?? scaleUp(garment, unruns(squares ?? '', wearSize(garment) / (WEAR_SPLIT * WEAR_SPLIT)));
+/**
+ * A slot as saved: its squares' run-length letters, then `|` and the trims
+ * (none when every trim keeps the garment's color), and since milestone 32,
+ * when it has colors of its own, `|` and them as hex codes (the trims' part
+ * then may be empty: "…||#ff3366").
+ */
+function slotString(garment: WearGarment, slot: number, cells: Uint8Array): string {
+  const t = trimText(trims[garment][slot]!);
+  const own = colorsText(colorLists[garment][slot]!, '|');
+  return runs(cells) + (own ? (t || '|') + own : t);
+}
+
+/** A slot's squares, trims and colors read from saved text, or null if it can't be read. */
+function readWear(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[]; colors: string[] } | null {
+  const [squares, trimPart, colorPart, extra] = text.split('|');
+  const colors = extra === undefined ? readColors(colorPart) : null;
+  if (!colors) return null;
+  const n = colors.length;
+  const cells = unruns(squares ?? '', wearSize(garment), n) ?? scaleUp(garment, unruns(squares ?? '', wearSize(garment) / (WEAR_SPLIT * WEAR_SPLIT), n));
   if (!cells) return null;
-  return { cells, trims: Array.from({ length: WEAR_TRIMS[garment] }, (_, i) => letterIndex(trimPart?.[i])) };
+  return { cells, trims: Array.from({ length: WEAR_TRIMS[garment] }, (_, i) => letterIndex(trimPart?.[i], n)), colors };
+}
+
+/** A slot's saved text read: its squares, its trims' colors and its colors (the palette, then its own), or null if it can't be read (the first form scaled up). */
+export function wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[]; colors: string[] } | null {
+  return readWear(garment, text);
 }
 
 /** Paints one slot from saved text and saves; false (nothing changed) if it can't be read. The caller rebuilds the garment. */
 export function setWearSlotText(garment: WearGarment, slot: number, text: string): boolean {
   const read = wearFromText(garment, text);
   if (!read) return false;
+  putColors(garment, slot, read.colors);
   slotCells(garment, slot, 0).set(read.cells);
   const t = trims[garment][slot]!;
   for (let i = 0; i < t.length; i++) t[i] = read.trims[i]!;
@@ -225,15 +289,16 @@ function readSlots(text: string | null, inLook: boolean): boolean {
     const list = saved[garment];
     for (let slot = 0; slot < WEAR_SLOTS; slot++) {
       const entry = Array.isArray(list) ? (list[slot] as unknown) : null;
-      const [text, trimPart] = typeof entry === 'string' ? entry.split('|') : [];
-      const cells = text !== undefined ? (unruns(text, wearSize(garment)) ?? scaleUp(garment, unruns(text, wearSize(garment) / (WEAR_SPLIT * WEAR_SPLIT)))) : null;
+      const read = typeof entry === 'string' ? readWear(garment, entry) : null;
       const t = trims[garment][slot]!;
       t.fill(-1);
-      if (cells) {
-        slotCells(garment, slot, 0).set(cells);
-        for (let i = 0; i < t.length; i++) t[i] = letterIndex(trimPart?.[i]);
+      if (read) {
+        putColors(garment, slot, read.colors);
+        slotCells(garment, slot, 0).set(read.cells);
+        for (let i = 0; i < t.length; i++) t[i] = read.trims[i]!;
       } else if (inLook || entry !== undefined) {
         slots[garment][slot] = null;
+        putColors(garment, slot, HEXES);
         setWearArt(garment, wearPattern(slot), null);
       }
     }

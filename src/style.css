@@ -1546,6 +1546,7 @@ body {
   display: none;
 }
 
+/* Delete (milestone 32): a press asks "Delete?" in the warning red before a second wipes the slot. */
 .ski-custom-acts .ski-delete[data-armed='1'] {
   background: #b8322c;
   color: #fff;
@@ -1943,6 +1944,76 @@ body {
   .editor-status {
     display: none;
   }
+}
+
+/* The editors' own colors and hex picker (milestone 32): under the palette. */
+.own-colors {
+  display: grid;
+  gap: 4px;
+  margin-top: 8px;
+}
+
+.own-colors[hidden] {
+  display: none;
+}
+
+.hex-picker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.hex-square,
+.hex-hue {
+  display: block;
+  width: 100%;
+  border-radius: 3px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.hex-square {
+  height: 64px;
+}
+
+.hex-hue {
+  height: 12px;
+}
+
+.hex-square:focus-visible,
+.hex-hue:focus-visible,
+.hex-box:focus-visible {
+  outline: 2px solid var(--snow);
+  outline-offset: 2px;
+}
+
+.hex-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.hex-box {
+  width: 9ch;
+  min-width: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--plank);
+  color: var(--snow);
+  font-family: ui-monospace, monospace;
+  font-size: 14px;
+}
+
+.hex-box[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 2px #e0644f;
+}
+
+.hex-use {
+  flex: none;
+  min-height: 28px;
+  padding: 4px 10px;
 }
 
 @media (max-width: 560px) {

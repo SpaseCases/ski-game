@@ -1,5 +1,5 @@
-import { EDIT_PALETTE } from '../core/customSkis.ts';
-import { fillStock, openWear, saveCustomWear, wearTrims } from '../core/customWear.ts';
+import { colorLabel, EDIT_PALETTE, ownColors } from '../core/customSkis.ts';
+import { addWearColor, fillStock, openWear, saveCustomWear, setWearColors, wearColors, wearTrims } from '../core/customWear.ts';
 import { GARMENTS, PATTERNS, type Outfit, type StockPattern } from '../core/outfit.ts';
 import type { Rect, StageWindow } from '../render/lockerStage.ts';
 import { BODY_PANEL, CUFFS, layoutSize, POCKETS, wearOffsets, wearPanels, type WearGarment } from '../render/wearPanels.ts';
@@ -7,6 +7,7 @@ import { keycap } from './keyNames.ts';
 import { patternSwatch, previewCanvas } from './lockerMenu.ts';
 import { board, EDITOR_PAD_HINTS, EDITOR_PAD_KEYS, setHints, type Screen } from './menus.ts';
 import { signText } from './signText.ts';
+import { HexPicker, OwnColors } from './hexPicker.ts';
 import { contentWidth, label, text, toolButton } from './skiEditor.ts';
 import { WearGrid } from './wearGrid.ts';
 
@@ -86,6 +87,9 @@ export class WearEditorScreen implements Screen, StageWindow {
   private readonly chips: HTMLButtonElement[] = [];
   private readonly colorName: HTMLElement;
   private readonly colorSwatch: HTMLElement;
+  /** Any color by hex code, and the design's own colors after the palette (milestone 32). */
+  private readonly picker: HexPicker;
+  private readonly own: OwnColors;
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
   private readonly mirrorButton: HTMLButtonElement;
   private readonly brushButtons: HTMLButtonElement[] = [];
@@ -106,7 +110,7 @@ export class WearEditorScreen implements Screen, StageWindow {
   private hoverX = -1;
   private hoverY = 0;
   private tool: Tool = 'pencil';
-  private undo: { cells: Uint8Array<ArrayBufferLike>; trims: number[] }[] = [];
+  private undo: { cells: Uint8Array<ArrayBufferLike>; trims: number[]; colors: string[] }[] = [];
   private dragging = false;
   private penDown = false;
   private lastX = 0;
@@ -216,7 +220,9 @@ export class WearEditorScreen implements Screen, StageWindow {
       chipGrid.appendChild(chip);
       this.chips.push(chip);
     });
-    palette.append(paletteHead, chipGrid);
+    this.own = new OwnColors((i) => this.setColor(i));
+    this.picker = new HexPicker((hex) => this.pickHex(hex));
+    palette.append(paletteHead, chipGrid, this.own.el, this.picker.el);
 
     const tools = document.createElement('div');
     tools.className = 'editor-tools';
@@ -303,6 +309,9 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.g.panels = panels;
     this.g.offsets = wearOffsets(garment);
     this.g.cells = openWear(garment, slot, this.hooks.get());
+    this.g.colors = wearColors(garment, slot);
+    if (this.g.color >= this.g.colors.length) this.g.color = 22;
+    this.picker.setHex(this.g.colors[this.g.color]!);
     const size = layoutSize(garment);
     this.g.width = size.width;
     this.g.height = size.height;
@@ -361,6 +370,11 @@ export class WearEditorScreen implements Screen, StageWindow {
   }
 
   onKey(e: KeyboardEvent): boolean {
+    // The hex picker keeps its keys: the box every one but Enter and Esc (typing), the square and strip the arrows and Enter.
+    if (this.picker.owns(document.activeElement)) {
+      if (this.picker.onKey(e)) return true;
+      if (this.picker.typing(document.activeElement)) return false;
+    }
     if (document.activeElement === this.grid) {
       const move = MOVES[e.key];
       if (move) {
@@ -388,7 +402,7 @@ export class WearEditorScreen implements Screen, StageWindow {
         return true;
       case '[':
       case ']':
-        this.setColor((this.g.color + (key === ']' ? 1 : -1) + EDIT_PALETTE.length) % EDIT_PALETTE.length);
+        this.setColor((this.g.color + (key === ']' ? 1 : -1) + this.g.colors.length) % this.g.colors.length);
         return true;
     }
     if (e.repeat) return false;
@@ -472,7 +486,7 @@ export class WearEditorScreen implements Screen, StageWindow {
   }
 
   private remember(): void {
-    this.undo.push({ cells: this.g.cells.slice(), trims: wearTrims(this.garment, this.slot).slice() });
+    this.undo.push({ cells: this.g.cells.slice(), trims: wearTrims(this.garment, this.slot).slice(), colors: ownColors(this.g.colors) });
     if (this.undo.length > UNDO_MAX) this.undo.shift();
     this.undoButton.disabled = false;
   }
@@ -481,6 +495,8 @@ export class WearEditorScreen implements Screen, StageWindow {
     if (this.penDown || this.dragging) return;
     const last = this.undo.pop();
     if (!last) return;
+    setWearColors(this.garment, this.slot, last.colors);
+    if (this.g.color >= this.g.colors.length) this.g.color = 0;
     this.g.cells.set(last.cells);
     const t = wearTrims(this.garment, this.slot);
     for (let i = 0; i < t.length; i++) t[i] = last.trims[i] ?? -1;
@@ -500,8 +516,30 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.sync();
   }
 
+  /** A color picked by hex code: added to the design's own colors (its own ones nothing is painted with go first) and picked. */
+  private pickHex(hex: string): void {
+    this.liftPen();
+    this.remember();
+    const had = this.g.colors.includes(hex.toLowerCase());
+    const i = addWearColor(this.garment, this.slot, hex);
+    if (i < 0 || had) {
+      // No room, or a color it already has: nothing to undo.
+      this.undo.pop();
+      this.undoButton.disabled = this.undo.length === 0;
+      if (i < 0) {
+        this.status.textContent = 'This design already uses 8 colors of its own: paint over one to free it.';
+        return;
+      }
+    } else {
+      this.changed();
+      this.save();
+    }
+    this.setColor(i);
+  }
+
   private setColor(i: number): void {
     this.g.color = i;
+    this.picker.setHex(this.g.colors[i] ?? '');
     this.sync();
     this.queueDraw();
   }
@@ -655,7 +693,7 @@ export class WearEditorScreen implements Screen, StageWindow {
     const i = this.g.index(this.x, this.y);
     if (panel >= 0 && i >= 0) {
       const p = this.g.panels[panel]!;
-      this.status.textContent = `${PANEL_NAMES[this.garment][panel]}: row ${this.y - p.y + 1} of ${p.rows}, square ${this.x - p.x + 1} of ${p.cols} round, ${EDIT_PALETTE[this.g.cells[i]!]!.name}`;
+      this.status.textContent = `${PANEL_NAMES[this.garment][panel]}: row ${this.y - p.y + 1} of ${p.rows}, square ${this.x - p.x + 1} of ${p.cols} round, ${colorLabel(this.g.colors, this.g.cells[i]!)}`;
     }
   }
 
@@ -686,9 +724,11 @@ export class WearEditorScreen implements Screen, StageWindow {
   private sync(): void {
     const o = this.hooks.get();
     const g = GARMENTS.find((x) => x.id === this.garment)!;
-    const hex = EDIT_PALETTE[this.g.color]!.hex;
+    if (this.g.color >= this.g.colors.length) this.g.color = 0;
+    const hex = this.g.colors[this.g.color]!;
     this.chips.forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === this.g.color)));
-    this.colorName.textContent = EDIT_PALETTE[this.g.color]!.name;
+    this.own.show(this.g.colors, EDIT_PALETTE.length, this.g.color);
+    this.colorName.textContent = colorLabel(this.g.colors, this.g.color);
     this.colorSwatch.style.background = hex;
     for (const s of this.startSwatches) {
       if (s.pattern) s.el.innerHTML = patternSwatch(s.pattern, o[g.id], o[g.accent]);
@@ -703,7 +743,7 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.trimButtons.forEach(({ button, swatch }, i) => {
       button.hidden = i >= t.length;
       const c = t[i] ?? -1;
-      swatch.style.background = c >= 0 ? EDIT_PALETTE[c]!.hex : own;
+      swatch.style.background = c >= 0 ? (this.g.colors[c] ?? own) : own;
       button.setAttribute('aria-pressed', String(c >= 0));
     });
     const what = this.garment === 'jacket' ? 'The jacket laid flat: the right sleeve, the body round from the back with the front in the middle, the left sleeve' : 'The pants laid flat: the seat, then the right leg and the left';

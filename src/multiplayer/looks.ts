@@ -23,7 +23,7 @@ export interface PaintKit {
   customId(gear: Gear, slot: number): string;
   boardGear(id: Outfit['board']): Gear;
   graphicFromText(gear: Gear, text: string): SkiGraphic | null;
-  wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[] } | null;
+  wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[]; colors?: readonly string[] } | null;
   /** The editor palette's colors (EDIT_PALETTE). */
   hexes: readonly string[];
 }
@@ -122,7 +122,7 @@ export function paintedLook(outfitJson: string, skisText: string | null, n: numb
     const read = text ? wearFromText(g.id, text) : null;
     if (!read) return;
     const pattern = `custom-${1000 + n * 2 + gi}`;
-    setWearArt(g.id, pattern, { cells: read.cells, colors: hexes, trims: read.trims });
+    setWearArt(g.id, pattern, { cells: read.cells, colors: read.colors ?? hexes, trims: read.trims });
     out[g.pattern] = pattern as Outfit['jacketPattern'];
     worn.patterns.push({ garment: g.id, pattern });
   });

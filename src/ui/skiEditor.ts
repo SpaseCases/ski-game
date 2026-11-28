@@ -1,5 +1,8 @@
 import {
+  addCustomColor,
+  colorLabel,
   copyStock,
+  customColors,
   customFace,
   customId,
   customLinked,
@@ -7,7 +10,9 @@ import {
   EDIT_PALETTE,
   gearBoard,
   gearType,
+  ownColors,
   saveCustom,
+  setCustomColors,
   setCustomLinked,
   setCustomSidewall,
   type Face,
@@ -17,6 +22,7 @@ import { boardGraphic } from '../core/boards.ts';
 import { skiGraphic, type Side, type SkiGraphic, type SkiId, type SkiModel } from '../core/skis.ts';
 import { BINDINGS } from '../render/boardPoses.ts';
 import type { Rect, StageWindow } from '../render/lockerStage.ts';
+import { HexPicker, OwnColors } from './hexPicker.ts';
 import { keycap } from './keyNames.ts';
 import { PaintGrid } from './paintGrid.ts';
 import { previewCanvas } from './lockerMenu.ts';
@@ -59,6 +65,8 @@ interface Snapshot {
   base: Uint8Array;
   sidewall: number;
   linked: boolean;
+  /** The design's own colors (milestone 32). */
+  colors: string[];
 }
 /** Undo steps kept. */
 const UNDO_MAX = 60;
@@ -135,6 +143,9 @@ export class SkiEditorScreen implements Screen, StageWindow {
   private readonly brushButtons: HTMLButtonElement[] = [];
   private readonly undoButton: HTMLButtonElement;
   private readonly blankSwatches: HTMLElement[] = [];
+  /** Any color by hex code, and the design's own colors after the palette (milestone 32). */
+  private readonly picker: HexPicker;
+  private readonly own: OwnColors;
   private readonly view: HTMLElement;
   /** Everything but the 3D window: the part that scrolls (style.css .editor-main). */
   private readonly main: HTMLElement;
@@ -314,7 +325,9 @@ export class SkiEditorScreen implements Screen, StageWindow {
       chipGrid.appendChild(chip);
       this.chips.push(chip);
     });
-    palette.append(paletteHead, chipGrid);
+    this.own = new OwnColors((i) => this.setColor(i));
+    this.picker = new HexPicker((hex) => this.pickHex(hex));
+    palette.append(paletteHead, chipGrid, this.own.el, this.picker.el);
 
     const tools = document.createElement('div');
     tools.className = 'editor-tools';
@@ -463,6 +476,11 @@ export class SkiEditorScreen implements Screen, StageWindow {
   }
 
   onKey(e: KeyboardEvent): boolean {
+    // The hex picker keeps its keys: the box every one but Enter and Esc (typing), the square and strip the arrows and Enter.
+    if (this.picker.owns(document.activeElement)) {
+      if (this.picker.onKey(e)) return true;
+      if (this.picker.typing(document.activeElement)) return false;
+    }
     const onGrid = document.activeElement === this.grid;
     if (onGrid) {
       const move = MOVES[e.key];
@@ -489,7 +507,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
         return true;
       case '[':
       case ']':
-        this.setColor((this.g.color + (key === ']' ? 1 : -1) + EDIT_PALETTE.length) % EDIT_PALETTE.length);
+        this.setColor((this.g.color + (key === ']' ? 1 : -1) + this.colors.length) % this.colors.length);
         return true;
     }
     if (e.repeat) return false;
@@ -562,6 +580,34 @@ export class SkiEditorScreen implements Screen, StageWindow {
 
   private get linked(): boolean {
     return customLinked(this.gear, this.slot);
+  }
+
+  /** The slot's colors: the palette's, then its own (milestone 32). */
+  private get colors(): readonly string[] {
+    return customColors(this.gear, this.slot);
+  }
+
+  /** A color picked by hex code: added to the design's own colors (an unused one of its own is dropped first when it holds the most) and picked. */
+  private pickHex(hex: string): void {
+    this.liftPen();
+    this.remember();
+    const had = this.colors.includes(hex.toLowerCase());
+    const i = addCustomColor(this.gear, this.slot, hex);
+    if (i < 0) {
+      this.undo.pop();
+      this.undoButton.disabled = this.undo.length === 0;
+      this.status.textContent = 'This design already uses 8 colors of its own: paint over one to free it.';
+      return;
+    }
+    // Picking a color it already has changes nothing to undo.
+    if (had) {
+      this.undo.pop();
+      this.undoButton.disabled = this.undo.length === 0;
+    } else {
+      this.changed();
+      this.save();
+    }
+    this.setColor(i);
   }
 
   private paintCell(along: number, x: number): void {
@@ -702,6 +748,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
       base: customFace(this.gear, this.slot, 'base').cells.slice(),
       sidewall: customSidewall(this.gear, this.slot),
       linked: this.linked,
+      colors: ownColors(this.colors),
     });
     if (this.undo.length > UNDO_MAX) this.undo.shift();
     this.undoButton.disabled = false;
@@ -711,9 +758,11 @@ export class SkiEditorScreen implements Screen, StageWindow {
     if (this.penDown || this.dragging) return;
     const last = this.undo.pop();
     if (!last) return;
+    setCustomColors(this.gear, this.slot, last.colors);
     customFace(this.gear, this.slot, 'top').cells.set(last.top);
     customFace(this.gear, this.slot, 'base').cells.set(last.base);
     setCustomSidewall(this.gear, this.slot, last.sidewall);
+    if (this.g.color >= this.colors.length) this.g.color = 0;
     setCustomLinked(this.gear, this.slot, last.linked);
     this.changed();
     this.save();
@@ -722,6 +771,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
 
   private setColor(i: number): void {
     this.g.color = i;
+    this.picker.setHex(this.colors[i] ?? '');
     this.sync();
     this.queueDraw();
   }
@@ -923,7 +973,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
     // The cells and lines, then where the tool would paint under the mouse and the keyboard cursor's box.
     const hover = this.dragging ? -1 : this.hoverAlong;
     this.g.draw(ctx, s, dpr, this.tool === 'pencil', hover, this.hoverX, document.activeElement === this.grid, this.along, this.x);
-    const name = EDIT_PALETTE[cells[this.g.index(this.along, this.x)]!]!.name;
+    const name = colorLabel(this.colors, cells[this.g.index(this.along, this.x)]!);
     const where = `${this.place(this.g.sideAt(this.x))}, ${this.face}`;
     this.status.textContent = `${where}: ${this.along + 1} of ${rows} along, ${this.g.colAt(this.x) + 1} of ${cols} across, ${name}`;
   }
@@ -980,12 +1030,15 @@ export class SkiEditorScreen implements Screen, StageWindow {
   /** Marks the picked color, tool and switches. */
   private sync(): void {
     this.g.linked = this.linked;
-    const hex = EDIT_PALETTE[this.g.color]!.hex;
+    const colors = this.colors;
+    if (this.g.color >= colors.length) this.g.color = 0;
+    const hex = colors[this.g.color]!;
     this.chips.forEach((chip, i) => chip.setAttribute('aria-pressed', String(i === this.g.color)));
-    this.colorName.textContent = EDIT_PALETTE[this.g.color]!.name;
+    this.own.show(colors, EDIT_PALETTE.length, this.g.color);
+    this.colorName.textContent = colorLabel(colors, this.g.color);
     this.colorSwatch.style.background = hex;
     for (const s of this.blankSwatches) s.style.background = hex;
-    this.wallSwatch.style.background = EDIT_PALETTE[customSidewall(this.gear, this.slot)]!.hex;
+    this.wallSwatch.style.background = colors[customSidewall(this.gear, this.slot)]!;
     const linked = this.linked;
     const side = this.g.sideAt(this.x);
     this.sideButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(!linked && i === side)));

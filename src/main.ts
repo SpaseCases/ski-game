@@ -6,7 +6,7 @@ import { Gamepads, type PadKind } from './core/gamepad.ts';
 import { startLoop } from './core/loop.ts';
 import { PointerOrbit } from './core/pointerOrbit.ts';
 import { bestCombo, submitCombo } from './core/bests.ts';
-import { boardGear, customId, EDIT_PALETTE, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, setCustomSkisText, type Gear } from './core/customSkis.ts';
+import { boardGear, CUSTOM_COLORS_MAX, customId, EDIT_PALETTE, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, setCustomSkisText, type Gear } from './core/customSkis.ts';
 import { WEAR_TRIMS, wearSize } from './render/wearPanels.ts';
 import { loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
 import { BOARD_TYPES, mainColor, type BoardId } from './core/boards.ts';
@@ -630,6 +630,7 @@ if (import.meta.env.DEV) {
       if (r.WEAR_TRIM_COUNT[g] !== WEAR_TRIMS[g]) wrong.push(`${g} trims`);
     }
     if (r.PALETTE_SIZE !== EDIT_PALETTE.length) wrong.push('palette');
+    if (r.CUSTOM_COLORS !== CUSTOM_COLORS_MAX) wrong.push('custom colors');
     if (wrong.length) console.error(`marketRules.ts is out of date: ${wrong.join(', ')}`);
   });
 }

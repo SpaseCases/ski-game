@@ -35,8 +35,10 @@ const INCLUDE = /\/src\/(boot\.ts$|main\.ts$|poses\.ts$|ui\/.+\.ts$|online\/.+\.
  * timelines and drawing (remote.ts, riders.ts), the wire format (wire.ts,
  * and the shared online/mpRules.ts it reads) run every frame or every
  * message (up to 75 a second), and the socket (connection.ts) every message.
+ * The editors' hex picker (ui/hexPicker.ts, milestone 32) redraws its shade
+ * square on every pointer move of a drag.
  */
-const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|wearGrid|devScope|padNav|padTesterDraw)|multiplayer\/(index|remote|riders|wire|connection)|online\/mpRules)\.ts$/;
+const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|wearGrid|devScope|padNav|padTesterDraw|hexPicker)|multiplayer\/(index|remote|riders|wire|connection)|online\/mpRules)\.ts$/;
 
 /** @type {import('javascript-obfuscator').ObfuscatorOptions} */
 const OPTIONS = {

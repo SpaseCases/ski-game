@@ -57,6 +57,16 @@ export const EDIT_PALETTE: readonly { readonly name: string; readonly hex: strin
 ];
 const HEXES = EDIT_PALETTE.map((c) => c.hex);
 
+/**
+ * How many colors of its own, picked by hex code, a design may hold past the
+ * palette (milestone 32): they take the letters after the palette's, so a
+ * slot's cells are indices into the palette and then its own colors. Keep
+ * src/online/marketRules.ts CUSTOM_COLORS in step (and redeploy the Worker).
+ */
+export const CUSTOM_COLORS_MAX = 8;
+/** A color picked by hex code: `#` and six lower-case hex digits. */
+export const HEX_FORMAT = /^#[0-9a-f]{6}$/;
+
 /** A new slot: the top sheets in Ink, the bases and sidewalls in Cobalt (indices into EDIT_PALETTE). */
 const BLANK_TOP = 0;
 const BLANK_BASE = 22;
@@ -92,9 +102,10 @@ const BOARD_KEY = 'customBoards.v1';
 /** One letter per palette index in the saved string; a run of one color is its length in digits, then the letter. */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
-/** A slot's own data: its two grids (shared with its graphic's layers), the sidewalls' color index, and whether the skis are painted alike (never on a board). */
+/** A slot's own data: its two grids (shared with its graphic's layers), its colors (the palette, then its own: both grids share the list), the sidewalls' color index, and whether the skis are painted alike (never on a board). */
 interface Slot {
   graphic: SkiGraphic;
+  colors: string[];
   top: PixelArt;
   base: PixelArt;
   sidewall: number;
@@ -125,8 +136,83 @@ export function customSidewall(gear: Gear, slot: number): number {
 export function setCustomSidewall(gear: Gear, slot: number, index: number): void {
   const s = slotOf(gear, slot);
   s.sidewall = index;
-  s.graphic.sidewall = HEXES[index]!;
-  s.graphic.base = HEXES[index]!;
+  s.graphic.sidewall = s.colors[index]!;
+  s.graphic.base = s.colors[index]!;
+}
+
+/** The slot's colors: the palette's, then its own picked by hex code (milestone 32). Edited in place. */
+export function customColors(gear: Gear, slot: number): readonly string[] {
+  return slotOf(gear, slot).colors;
+}
+
+/**
+ * The slot's index for a color picked by hex code: the palette's or one of
+ * its own if it has it, else a new one of its own, after dropping its own
+ * colors nothing is painted with (so a color picked and never used doesn't
+ * keep its spot); -1 when it already uses CUSTOM_COLORS_MAX of its own.
+ */
+export function addCustomColor(gear: Gear, slot: number, hex: string): number {
+  const s = slotOf(gear, slot);
+  return addColor(s.colors, hex, () => {
+    const keep = dropUnused(s.colors, [s.top.cells, s.base.cells], [s.sidewall]);
+    s.sidewall = keep[s.sidewall]!;
+  });
+}
+
+/** Puts back a slot's own colors (the editor's Undo: drops the ones added since). */
+export function setCustomColors(gear: Gear, slot: number, own: readonly string[]): void {
+  const s = slotOf(gear, slot);
+  s.colors.length = HEXES.length;
+  s.colors.push(...own);
+  setCustomSidewall(gear, slot, s.sidewall);
+}
+
+/** A color's name in a slot's list: the palette's name, or its own hex code in capitals. */
+export function colorLabel(colors: readonly string[], i: number): string {
+  return i < HEXES.length ? EDIT_PALETTE[i]!.name : (colors[i] ?? '').toUpperCase();
+}
+
+/** The colors past the palette in a slot's list. */
+export function ownColors(colors: readonly string[]): string[] {
+  return colors.slice(HEXES.length);
+}
+
+/** The index of `hex` in a slot's `colors`, adding it as one of the slot's own if it's new (after `tidy` drops the unused ones); -1 if there's no room. */
+export function addColor(colors: string[], hex: string, tidy: () => void): number {
+  const h = hex.toLowerCase();
+  if (!HEX_FORMAT.test(h)) return -1;
+  const known = colors.indexOf(h);
+  if (known >= 0) return known;
+  tidy();
+  if (colors.length - HEXES.length >= CUSTOM_COLORS_MAX) return -1;
+  colors.push(h);
+  return colors.length - 1;
+}
+
+/**
+ * Drops a slot's own colors that no cell (and no index in `more`) uses,
+ * renumbering the cells in place; returns each old index's new one (for the
+ * caller's other indices: the sidewalls, the trims).
+ */
+export function dropUnused(colors: string[], grids: readonly Uint8Array[], more: readonly number[]): number[] {
+  const used = new Uint8Array(colors.length);
+  for (const cells of grids) for (let i = 0; i < cells.length; i++) used[cells[i]!] = 1;
+  for (const i of more) if (i >= 0) used[i] = 1;
+  const keep: number[] = [];
+  let n = HEXES.length;
+  const kept = colors.slice(0, n);
+  for (let i = 0; i < colors.length; i++) {
+    if (i < HEXES.length) keep.push(i);
+    else if (used[i]) {
+      keep.push(n++);
+      kept.push(colors[i]!);
+    } else keep.push(-1);
+  }
+  if (kept.length === colors.length) return keep;
+  for (const cells of grids) for (let i = 0; i < cells.length; i++) cells[i] = keep[cells[i]!]!;
+  colors.length = 0;
+  colors.push(...kept);
+  return keep;
 }
 
 /** Whether the editor paints both skis alike (never on a board). */
@@ -198,12 +284,13 @@ function slotOf(gear: Gear, slot: number): Slot {
     // A ski slot paints the pair (each row across both skis); a board slot one board.
     const pair = gearBoard(gear) === null;
     const width = pair ? cols * 2 : cols;
-    const grid = (fill: number): PixelArt => ({ rows, cols: width, pair, cells: new Uint8Array(rows * width).fill(fill), colors: HEXES });
+    const colors = HEXES.slice();
+    const grid = (fill: number): PixelArt => ({ rows, cols: width, pair, cells: new Uint8Array(rows * width).fill(fill), colors });
     const top = grid(BLANK_TOP);
     const base = grid(BLANK_BASE);
     const wall = HEXES[BLANK_BASE]!;
     const graphic: SkiGraphic = { id, name: `Custom ${slot + 1}`, base: wall, sidewall: wall, pair, layers: [{ pixels: top }], baseLayers: [{ pixels: base }] };
-    s = { graphic, top, base, sidewall: BLANK_BASE, linked: pair };
+    s = { graphic, colors, top, base, sidewall: BLANK_BASE, linked: pair };
     slots.set(id, s);
     gearList(gear)[slot] = graphic;
   }
@@ -325,12 +412,32 @@ function objectOf(v: unknown): Record<string, unknown> | null {
 /**
  * The sidewalls' letter, `=` (linked) or `~`, then the top sheets' cells and,
  * after a `/`, the bases', run by run: "12A" is twelve cells of color 0, "B"
- * one of color 1. (The first ski saves, before the bases were painted, were
- * the base's letter then one ski's top: still read.) A board slot's is the
- * same, always `~`, its rows one board wide.
+ * one of color 1. Since milestone 32, a slot with colors of its own adds a
+ * `/` and them as hex codes ("#ff3366#00aa88"), lettered after the palette
+ * (the 33rd letter, `g`, is the first). (The first ski saves, before the
+ * bases were painted, were the base's letter then one ski's top: still
+ * read.) A board slot's is the same, always `~`, its rows one board wide.
  */
 function encode(s: Slot): string {
-  return `${LETTERS[s.sidewall]!}${s.linked ? '=' : '~'}${runs(s.top.cells)}/${runs(s.base.cells)}`;
+  return `${LETTERS[s.sidewall]!}${s.linked ? '=' : '~'}${runs(s.top.cells)}/${runs(s.base.cells)}${colorsText(s.colors)}`;
+}
+
+/** A slot's own colors as saved: nothing when it has none, else the separator and each hex code. */
+export function colorsText(colors: readonly string[], sep = '/'): string {
+  return colors.length > HEXES.length ? sep + colors.slice(HEXES.length).join('') : '';
+}
+
+/** A slot's saved colors read (`#rrggbb` each, at most CUSTOM_COLORS_MAX): the palette then them; null if it isn't that form. */
+export function readColors(text: string | undefined): string[] | null {
+  if (text === undefined) return HEXES.slice();
+  if (text.length === 0 || text.length % 7 !== 0 || text.length / 7 > CUSTOM_COLORS_MAX) return null;
+  const out = HEXES.slice();
+  for (let i = 0; i < text.length; i += 7) {
+    const hex = text.slice(i, i + 7);
+    if (!HEX_FORMAT.test(hex)) return null;
+    out.push(hex);
+  }
+  return out;
 }
 
 /** Run-length text of palette letters (customSkis.v1's cells; core/customWear.ts saves garments the same way). */
@@ -345,19 +452,20 @@ export function runs(cells: Uint8Array): string {
   return out;
 }
 
-export function letterIndex(ch: string | undefined): number {
+/** A letter's color index, or -1 if it isn't one of the `colors` colors (the palette's, by default). */
+export function letterIndex(ch: string | undefined, colors = HEXES.length): number {
   const i = ch === undefined ? -1 : LETTERS.indexOf(ch);
-  return i >= 0 && i < HEXES.length ? i : -1;
+  return i >= 0 && i < colors ? i : -1;
 }
 
-/** Fills `count` cells from run-length text, or returns null if it doesn't fit exactly. */
-export function unruns(text: string, count: number): Uint8Array | null {
+/** Fills `count` cells from run-length text (letters of `colors` colors), or returns null if it doesn't fit exactly. */
+export function unruns(text: string, count: number, colors = HEXES.length): Uint8Array | null {
   const cells = new Uint8Array(count);
   let n = 0;
   for (let k = 0; k < text.length; ) {
     let run = 0;
     while (k < text.length && text[k]! >= '0' && text[k]! <= '9') run = run * 10 + Number(text[k++]);
-    const color = letterIndex(text[k++]);
+    const color = letterIndex(text[k++], colors);
     const len = Math.max(1, run);
     if (color < 0 || n + len > count) return null;
     cells.fill(color, n, n + len);
@@ -366,20 +474,23 @@ export function unruns(text: string, count: number): Uint8Array | null {
   return n === count ? cells : null;
 }
 
-/** A slot's saved text read: its two grids, the sidewalls' color and whether it's linked; null if it can't be read. */
-function parseSlot(text: string, gear: Gear): { top: Uint8Array; base: Uint8Array; wall: number; linked: boolean } | null {
+/** A slot's saved text read: its two grids, its colors (the palette, then its own), the sidewalls' color and whether it's linked; null if it can't be read. */
+function parseSlot(text: string, gear: Gear): { top: Uint8Array; base: Uint8Array; colors: string[]; wall: number; linked: boolean } | null {
   const { rows, cols } = gearType(gear).model;
   const board = gearBoard(gear) !== null;
   const width = board ? cols : cols * 2;
+  if (text[1] === '=' || text[1] === '~') {
+    const [topText, baseText, colorText, extra] = text.slice(2).split('/');
+    const colors = extra === undefined ? readColors(colorText) : null;
+    if (!colors) return null;
+    const wall = letterIndex(text[0], colors.length);
+    const top = unruns(topText ?? '', rows * width, colors.length);
+    const base = unruns(baseText ?? '', rows * width, colors.length);
+    if (wall < 0 || !top || !base) return null;
+    return { top, base, colors, wall, linked: !board && text[1] === '=' };
+  }
   const wall = letterIndex(text[0]);
   if (wall < 0) return null;
-  if (text[1] === '=' || text[1] === '~') {
-    const [topText, baseText] = text.slice(2).split('/');
-    const top = unruns(topText ?? '', rows * width);
-    const base = unruns(baseText ?? '', rows * width);
-    if (!top || !base) return null;
-    return { top, base, wall, linked: !board && text[1] === '=' };
-  }
   // The first ski format: one ski's top sheet, the same on both, and one color underneath.
   if (board) return null;
   const one = unruns(text.slice(1), rows * cols);
@@ -388,7 +499,7 @@ function parseSlot(text: string, gear: Gear): { top: Uint8Array; base: Uint8Arra
   for (let r = 0; r < rows; r++) {
     for (let side = 0; side < 2; side++) top.set(one.subarray(r * cols, (r + 1) * cols), r * cols * 2 + side * cols);
   }
-  return { top, base: new Uint8Array(rows * width).fill(wall), wall, linked: false };
+  return { top, base: new Uint8Array(rows * width).fill(wall), colors: HEXES.slice(), wall, linked: false };
 }
 
 /** Fills the slot from saved text; false (the slot untouched) if it can't be read. */
@@ -396,6 +507,8 @@ function decode(text: string, gear: Gear, slot: number): boolean {
   const read = parseSlot(text, gear);
   if (!read) return false;
   const s = slotOf(gear, slot);
+  s.colors.length = 0;
+  s.colors.push(...read.colors);
   s.top.cells.set(read.top);
   s.base.cells.set(read.base);
   if (text[1] === '=' || text[1] === '~') s.linked = read.linked;
@@ -429,7 +542,7 @@ export function graphicFromText(gear: Gear, text: string): SkiGraphic | null {
   const { rows, cols } = gearType(gear).model;
   const pair = gearBoard(gear) === null;
   const width = pair ? cols * 2 : cols;
-  const art = (cells: Uint8Array): PixelArt => ({ rows, cols: width, pair, cells, colors: HEXES });
-  const wall = HEXES[read.wall]!;
+  const art = (cells: Uint8Array): PixelArt => ({ rows, cols: width, pair, cells, colors: read.colors });
+  const wall = read.colors[read.wall]!;
   return { id: 'market', name: 'Market', base: wall, sidewall: wall, pair, layers: [{ pixels: art(read.top) }], baseLayers: [{ pixels: art(read.base) }] };
 }

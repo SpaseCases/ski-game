@@ -32,6 +32,8 @@ export const WEAR_SQUARES: Readonly<Record<'jacket' | 'pants', number>> = { jack
 export const WEAR_TRIM_COUNT: Readonly<Record<'jacket' | 'pants', number>> = { jacket: 0, pants: 2 };
 /** core/customSkis.ts EDIT_PALETTE's length: the letters a slot may use. */
 export const PALETTE_SIZE = 32;
+/** core/customSkis.ts CUSTOM_COLORS_MAX (milestone 32): the colors of its own, by hex code, a slot may add after the palette's letters. */
+export const CUSTOM_COLORS = 8;
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
 /** A title: 3 to 24 characters of these (and the name's word filter, applied by the caller). */
@@ -82,8 +84,8 @@ export function searchWords(title: string, name: string): string[] {
   return [...out].slice(0, WORDS_MAX);
 }
 
-/** How many cells run-length text (customSkis.v1's: "12A" twelve of color 0) holds, or -1 if it isn't that form. */
-function runCount(text: string): number {
+/** How many cells run-length text (customSkis.v1's: "12A" twelve of color 0, letters of `colors` colors) holds, or -1 if it isn't that form. */
+function runCount(text: string, colors = PALETTE_SIZE): number {
   let n = 0;
   let k = 0;
   while (k < text.length) {
@@ -94,15 +96,23 @@ function runCount(text: string): number {
       if (++digits > 5) return -1;
     }
     const color = LETTERS.indexOf(text[k++] ?? '');
-    if (color < 0 || color >= PALETTE_SIZE || (digits > 0 && run < 2)) return -1;
+    if (color < 0 || color >= colors || (digits > 0 && run < 2)) return -1;
     n += Math.max(1, run);
   }
   return n;
 }
 
-function letterOk(ch: string | undefined): boolean {
+function letterOk(ch: string | undefined, colors = PALETTE_SIZE): boolean {
   const i = ch === undefined ? -1 : LETTERS.indexOf(ch);
-  return i >= 0 && i < PALETTE_SIZE;
+  return i >= 0 && i < colors;
+}
+
+/** How many colors a slot's letters may name: the palette's, plus its own (milestone 32: 1 to CUSTOM_COLORS hex codes, "#ff3366#00aa88"); -1 if `own` isn't that form. */
+function colorCount(own: string | undefined): number {
+  if (own === undefined) return PALETTE_SIZE;
+  if (own.length === 0 || own.length % 7 !== 0 || own.length / 7 > CUSTOM_COLORS) return -1;
+  for (let i = 0; i < own.length; i += 7) if (!/^#[0-9a-f]{6}$/.test(own.slice(i, i + 7))) return -1;
+  return PALETTE_SIZE + own.length / 7;
 }
 
 /**
@@ -113,20 +123,21 @@ function letterOk(ch: string | undefined): boolean {
 export function slotOk(kind: 'skis' | 'board' | 'jacket' | 'pants', type: string, text: string): boolean {
   if (typeof text !== 'string' || text.length > DATA_MAX[kind]) return false;
   if (kind === 'jacket' || kind === 'pants') {
-    const [cells, trims, extra] = text.split('|');
-    if (extra !== undefined || runCount(cells ?? '') !== WEAR_SQUARES[kind]) return false;
-    if (trims === undefined) return true;
+    const [cells, trims, own, extra] = text.split('|');
+    const colors = colorCount(own);
+    if (extra !== undefined || colors < 0 || runCount(cells ?? '', colors) !== WEAR_SQUARES[kind]) return false;
+    if (trims === undefined || (trims === '' && own !== undefined)) return true;
     const n = WEAR_TRIM_COUNT[kind];
-    return n > 0 && trims.length === n && [...trims].every((c) => c === '.' || letterOk(c)) && [...trims].some((c) => c !== '.');
+    return n > 0 && trims.length === n && [...trims].every((c) => c === '.' || letterOk(c, colors)) && [...trims].some((c) => c !== '.');
   }
   const grid = kind === 'skis' ? SKI_GRIDS[type] : BOARD_GRIDS[type];
   if (!grid || !Object.prototype.hasOwnProperty.call(kind === 'skis' ? SKI_GRIDS : BOARD_GRIDS, type)) return false;
   const cells = grid[0] * grid[1] * (kind === 'skis' ? 2 : 1);
-  if (!letterOk(text[0])) return false;
   const link = text[1];
   if (link !== '~' && (kind === 'board' || link !== '=')) return false;
-  const [top, base, extra] = text.slice(2).split('/');
-  return extra === undefined && runCount(top ?? '') === cells && runCount(base ?? '') === cells;
+  const [top, base, own, extra] = text.slice(2).split('/');
+  const colors = colorCount(own);
+  return extra === undefined && colors > 0 && letterOk(text[0], colors) && runCount(top ?? '', colors) === cells && runCount(base ?? '', colors) === cells;
 }
 
 /** An outfit item's data, read: null when it isn't one. */
