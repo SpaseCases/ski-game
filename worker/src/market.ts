@@ -70,14 +70,33 @@ const memory = new Map<string, { at: number; body: string }>();
 let boot = '';
 /** The Cache API keys this instance stored: a write deletes them (other instances' copies run out within the minute). */
 const edgeKeys = new Set<string>();
+/**
+ * The most Cache API pages one write deletes (milestone 31). Workers Free
+ * allows 50 subrequests a request, and Cache API calls share them with
+ * fetch(): a share is the token, the counters' read and the commit, then
+ * these. Before, a share could try a delete for each of up to 200 kept
+ * pages; past the 50th the request failed after the item was already
+ * written, so the game said "Marketplace offline" for a share that worked.
+ * Pages past this many aren't remembered for deleting; they run out within
+ * the minute (X-Stored-At) like other instances' copies.
+ */
+const EDGE_KEYS_MAX = 40;
 
-/** Something changed: drop the pages this instance keeps. */
+/** Something changed: drop the pages this instance keeps. Never throws: the write it follows is done. */
 async function forget(): Promise<void> {
   memory.clear();
   if (typeof caches === 'undefined') return;
   const keys = [...edgeKeys];
   edgeKeys.clear();
-  await Promise.all(keys.map((k) => caches.default.delete(new Request(k)).catch(() => false)));
+  await Promise.all(
+    keys.map(async (k) => {
+      try {
+        await caches.default.delete(new Request(k));
+      } catch {
+        // Over a limit or failed: the page runs out within the minute anyway.
+      }
+    }),
+  );
 }
 
 /** What a browse answer holds of an item (not its reports or search words). */
@@ -166,7 +185,7 @@ async function browse(url: URL, env: MarketEnv, store: Store, set: string, ctx: 
   const body = JSON.stringify({ items: items.map(wire), next });
   if (useMemory) remember(key, body, now);
   if (typeof caches !== 'undefined') {
-    if (edgeKeys.size < MEMORY_PAGES) edgeKeys.add(edgeKey.url);
+    if (edgeKeys.size < EDGE_KEYS_MAX) edgeKeys.add(edgeKey.url);
     const put = caches.default.put(edgeKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_S}`, 'X-Stored-At': String(now) } })).catch(() => {});
     if (ctx) ctx.waitUntil(put);
     else await put;
