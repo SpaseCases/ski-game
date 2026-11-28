@@ -33,6 +33,8 @@ export class PaintGrid {
   brush = 1;
   mirrorEnds = false;
   mirrorSides = false;
+  /** Every stroke also paints the flipped spot on the other ski (milestone 32; never on a board, never while linked). */
+  mirrorAcross = false;
 
   /** The grid's columns: one ski's (or the board's), or both skis' side by side. */
   get gridCols(): number {
@@ -65,23 +67,32 @@ export class PaintGrid {
     return this.linked ? BOTH : ONE[side]!;
   }
 
+  /** Whether Mirror across is painting now: a pair, not linked (the editor keeps the two apart). */
+  private get across(): boolean {
+    return this.mirrorAcross && !this.onBoard && !this.linked;
+  }
+
   /** The brush's square at (along, x) in grid columns, cut to the grid. An even brush reaches one more cell right and down. */
   square(along: number, x: number): Box {
     const lo = -Math.floor((this.brush - 1) / 2);
     return [Math.max(0, along + lo), Math.max(0, x + lo), Math.min(this.rows - 1, along + lo + this.brush - 1), Math.min(this.gridCols - 1, x + lo + this.brush - 1)];
   }
 
-  /** Paints one cell on its ski, and its mirrors while the switches are on (tip to tail, and edge to edge within the ski). */
+  /** Paints one cell on its ski, and its mirrors while the switches are on (tip to tail, and edge to edge within the ski; Mirror across, flipped on the other ski). */
   private put(along: number, side: number, c: number): void {
+    for (const s of this.paintSides(side)) this.putMirrors(along, s, c);
+    if (this.across) this.putMirrors(along, 1 - side, this.cols - 1 - c);
+  }
+
+  /** One cell on the `s` ski and its mirrors within that ski. */
+  private putMirrors(along: number, s: number, c: number): void {
     const cells = this.art.cells;
     const fa = this.rows - 1 - along;
     const fc = this.cols - 1 - c;
-    for (const s of this.paintSides(side)) {
-      cells[this.cellIndex(along, s, c)] = this.color;
-      if (this.mirrorEnds) cells[this.cellIndex(fa, s, c)] = this.color;
-      if (this.mirrorSides) cells[this.cellIndex(along, s, fc)] = this.color;
-      if (this.mirrorEnds && this.mirrorSides) cells[this.cellIndex(fa, s, fc)] = this.color;
-    }
+    cells[this.cellIndex(along, s, c)] = this.color;
+    if (this.mirrorEnds) cells[this.cellIndex(fa, s, c)] = this.color;
+    if (this.mirrorSides) cells[this.cellIndex(along, s, fc)] = this.color;
+    if (this.mirrorEnds && this.mirrorSides) cells[this.cellIndex(fa, s, fc)] = this.color;
   }
 
   /** Paints the brush at (along, x), and its mirrors; side by side its square may reach across onto the other ski. */
@@ -123,38 +134,44 @@ export class PaintGrid {
     return out;
   }
 
-  /** Fills the patch of one color round (along, x), four ways within its ski, and its mirrors (on both skis while linked). */
+  /** Fills the patch of one color round (along, x), four ways within its ski, and its mirrors (on both skis while linked; Mirror across, from the flipped spot on the other ski). */
   floodFill(along: number, x: number): void {
+    const side = this.sideAt(x);
+    const c = this.colAt(x);
+    for (const s of this.paintSides(side)) this.fillFrom(along, s, c);
+    if (this.across) this.fillFrom(along, 1 - side, this.cols - 1 - c);
+  }
+
+  /** The fill on the `side` ski from (along, c) and its mirrors within that ski. */
+  private fillFrom(along: number, side: number, c0: number): void {
     const { rows, cols } = this;
     const cells = this.art.cells;
-    for (const side of this.paintSides(this.sideAt(x))) {
-      for (const [sa, sc] of this.targets(along, this.colAt(x))) {
-        const from = cells[this.cellIndex(sa, side, sc)]!;
-        if (from === this.color) continue;
-        cells[this.cellIndex(sa, side, sc)] = this.color;
-        const stack: [number, number][] = [[sa, sc]];
-        while (stack.length > 0) {
-          const [a, c] = stack.pop()!;
-          for (const [na, nc] of [
-            [a - 1, c],
-            [a + 1, c],
-            [a, c - 1],
-            [a, c + 1],
-          ] as const) {
-            if (na < 0 || na >= rows || nc < 0 || nc >= cols) continue;
-            const j = this.cellIndex(na, side, nc);
-            if (cells[j] !== from) continue;
-            cells[j] = this.color;
-            stack.push([na, nc]);
-          }
+    for (const [sa, sc] of this.targets(along, c0)) {
+      const from = cells[this.cellIndex(sa, side, sc)]!;
+      if (from === this.color) continue;
+      cells[this.cellIndex(sa, side, sc)] = this.color;
+      const stack: [number, number][] = [[sa, sc]];
+      while (stack.length > 0) {
+        const [a, c] = stack.pop()!;
+        for (const [na, nc] of [
+          [a - 1, c],
+          [a + 1, c],
+          [a, c - 1],
+          [a, c + 1],
+        ] as const) {
+          if (na < 0 || na >= rows || nc < 0 || nc >= cols) continue;
+          const j = this.cellIndex(na, side, nc);
+          if (cells[j] !== from) continue;
+          cells[j] = this.color;
+          stack.push([na, nc]);
         }
       }
     }
   }
 
-  /** The whole face in the picked color: of the skis showing (both while linked or side by side), or the board. */
+  /** The whole face in the picked color: of the skis showing (both while linked, side by side or with Mirror across), or the board. */
   fillAll(): void {
-    const sides = this.onBoard ? ONE[0] : this.pair || this.linked ? BOTH : ONE[this.side]!;
+    const sides = this.onBoard ? ONE[0] : this.pair || this.linked || this.across ? BOTH : ONE[this.side]!;
     for (const side of sides) {
       for (let a = 0; a < this.rows; a++) this.art.cells.fill(this.color, this.cellIndex(a, side, 0), this.cellIndex(a, side, this.cols));
     }
@@ -168,10 +185,8 @@ export class PaintGrid {
   marks(along: number, x: number, pencil: boolean): Box[] {
     const main: Box = pencil ? this.square(along, x) : [along, x, along, x];
     const out: Box[] = [main];
-    const { rows, cols } = this;
+    const { cols } = this;
     const [a0, x0, a1, x1] = main;
-    const fa0 = rows - 1 - a1;
-    const fa1 = rows - 1 - a0;
     // The box's part on each ski it covers (one ski's grid shows as side 0), then each mirror (and copy) of that part.
     for (const side of this.pair ? BOTH : ONE[0]) {
       const lo = Math.max(x0, this.pair ? side * cols : 0);
@@ -180,15 +195,22 @@ export class PaintGrid {
       const c0 = this.colAt(lo);
       const c1 = this.colAt(hi);
       const onto = this.pair && this.linked ? BOTH : ONE[this.pair ? side : 0]!;
-      for (const s of onto) {
-        const at = this.pair ? s * cols : 0;
-        if (s !== side) out.push([a0, at + c0, a1, at + c1]);
-        if (this.mirrorEnds) out.push([fa0, at + c0, fa1, at + c1]);
-        if (this.mirrorSides) out.push([a0, at + cols - 1 - c1, a1, at + cols - 1 - c0]);
-        if (this.mirrorEnds && this.mirrorSides) out.push([fa0, at + cols - 1 - c1, fa1, at + cols - 1 - c0]);
-      }
+      for (const s of onto) this.pushMarks(out, a0, a1, c0, c1, this.pair ? s * cols : 0, s !== side);
+      // Mirror across: the part flipped on the other ski (side by side only; one ski at a time, the other isn't showing).
+      if (this.pair && this.across) this.pushMarks(out, a0, a1, cols - 1 - c1, cols - 1 - c0, (1 - side) * cols, true);
     }
     return out;
+  }
+
+  /** A part's box at columns c0 to c1 of the ski starting at grid column `at` (when `self`), and its mirrors within that ski. */
+  private pushMarks(out: Box[], a0: number, a1: number, c0: number, c1: number, at: number, self: boolean): void {
+    const { rows, cols } = this;
+    const fa0 = rows - 1 - a1;
+    const fa1 = rows - 1 - a0;
+    if (self) out.push([a0, at + c0, a1, at + c1]);
+    if (this.mirrorEnds) out.push([fa0, at + c0, fa1, at + c1]);
+    if (this.mirrorSides) out.push([a0, at + cols - 1 - c1, a1, at + cols - 1 - c0]);
+    if (this.mirrorEnds && this.mirrorSides) out.push([fa0, at + cols - 1 - c1, fa1, at + cols - 1 - c0]);
   }
 
   /**

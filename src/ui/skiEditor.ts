@@ -130,6 +130,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
   private readonly toolButtons = new Map<Tool, HTMLButtonElement>();
   private readonly mirrorEndsButton: HTMLButtonElement;
   private readonly mirrorSidesButton: HTMLButtonElement;
+  private readonly mirrorAcrossButton: HTMLButtonElement;
   private readonly wallsButton: HTMLButtonElement;
   private readonly brushButtons: HTMLButtonElement[] = [];
   private readonly undoButton: HTMLButtonElement;
@@ -329,6 +330,8 @@ export class SkiEditorScreen implements Screen, StageWindow {
     }
     this.mirrorEndsButton = toolButton('Mirror ends', 'E', () => this.toggleMirror('ends'));
     this.mirrorSidesButton = toolButton('Mirror sides', 'S', () => this.toggleMirror('sides'));
+    this.mirrorAcrossButton = toolButton('Mirror across', 'A', () => this.toggleMirror('across'));
+    this.mirrorAcrossButton.title = 'Every stroke also paints the flipped spot on the other ski';
     this.undoButton = toolButton('Undo', 'Z', () => this.stepBack());
     const clear = toolButton('Clear', '', () => this.fillAll());
     clear.title = 'Paint the whole top or base in the picked color';
@@ -338,7 +341,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
     this.wallsButton.querySelector('.editor-tool-name')!.prepend(this.wallSwatch);
     const share = toolButton('Share', '', () => this.hooks.share(this.gear, this.slot));
     share.title = 'Share this graphic on the marketplace';
-    tools.append(this.mirrorEndsButton, this.mirrorSidesButton, this.undoButton, clear, this.wallsButton, share);
+    tools.append(this.mirrorEndsButton, this.mirrorSidesButton, this.mirrorAcrossButton, this.undoButton, clear, this.wallsButton, share);
     // Brush size: a square of 1 to 4 cells, drawn to scale on each button.
     const brushes = document.createElement('div');
     brushes.className = 'editor-brushes';
@@ -407,6 +410,8 @@ export class SkiEditorScreen implements Screen, StageWindow {
       ? `Custom ${slot + 1} on the ${type.name} board. Paint the top sheet and the base; it saves as you paint.`
       : `Custom ${slot + 1} on the ${type.name} ski. Paint the top sheets and the bases, both skis alike or each its own, one at a time or side by side; it saves as you paint.`;
     this.skiGroup.hidden = this.g.onBoard;
+    // Mirror across is for a pair: on a board, Mirror sides already flips across its two halves.
+    this.mirrorAcrossButton.hidden = this.g.onBoard;
     this.shapeLabel.textContent = this.g.onBoard ? 'On the board' : 'On the ski';
     this.tipLabel.textContent = this.g.onBoard ? 'Nose' : 'Tip';
     this.view.setAttribute('aria-label', this.g.onBoard ? 'Your board, turning slowly' : 'Your skis, turning slowly');
@@ -505,6 +510,10 @@ export class SkiEditorScreen implements Screen, StageWindow {
         return true;
       case 's':
         this.toggleMirror('sides');
+        return true;
+      case 'a':
+        if (this.g.onBoard) return false;
+        this.toggleMirror('across');
         return true;
       case 'i':
         this.setColor(this.g.art.cells[this.g.index(this.along, this.x)]!);
@@ -680,6 +689,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
       this.changed();
     }
     setCustomLinked(this.gear, this.slot, linked);
+    if (linked) this.g.mirrorAcross = false;
     this.save();
     this.sync();
     this.queueDraw(true);
@@ -728,9 +738,17 @@ export class SkiEditorScreen implements Screen, StageWindow {
     this.queueDraw();
   }
 
-  private toggleMirror(which: 'ends' | 'sides'): void {
+  private toggleMirror(which: 'ends' | 'sides' | 'across'): void {
     if (which === 'ends') this.g.mirrorEnds = !this.g.mirrorEnds;
-    else this.g.mirrorSides = !this.g.mirrorSides;
+    else if (which === 'sides') this.g.mirrorSides = !this.g.mirrorSides;
+    else {
+      // Mirror across and Same on both both paint the other ski, so turning one on turns the other off (the user's pick).
+      this.g.mirrorAcross = !this.g.mirrorAcross;
+      if (this.g.mirrorAcross && this.linked) {
+        this.setLinked(false);
+        return;
+      }
+    }
     this.sync();
     this.queueDraw();
   }
@@ -982,6 +1000,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
     for (const [tool, b] of this.toolButtons) b.setAttribute('aria-pressed', String(tool === this.tool));
     this.mirrorEndsButton.setAttribute('aria-pressed', String(this.g.mirrorEnds));
     this.mirrorSidesButton.setAttribute('aria-pressed', String(this.g.mirrorSides));
+    this.mirrorAcrossButton.setAttribute('aria-pressed', String(this.g.mirrorAcross && !this.g.onBoard));
     this.brushButtons.forEach((b, i) => b.setAttribute('aria-pressed', String(BRUSHES[i] === this.g.brush)));
     this.undoButton.disabled = this.undo.length === 0;
   }
