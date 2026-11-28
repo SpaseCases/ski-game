@@ -262,14 +262,28 @@ export const CONFIG = {
    * zones, Freeride's steeps). Read straight from here, not TUNING.
    */
   avalanche: {
-    /** Odds that riding into a loaded zone (onto its snow) cracks it. */
-    chance: 0.5,
+    /**
+     * Odds that riding into a loaded zone (onto its snow) cracks it. One roll
+     * a pass (milestone 30): riding on from a zone straight into one that
+     * touches it doesn't roll again until the rider has left all their snow.
+     */
+    chance: 0.2,
     /** Seed of the rolls' random numbers (each map build starts from it). */
     seed: 2121,
     /** Seconds from the crack (line and sound) until the slab moves. */
     warning: 1,
-    /** Seconds after a release before the slope can slide again (a respawn doesn't reset it). */
+    /**
+     * Seconds after a release before the slope can slide again (a respawn
+     * doesn't reset it). Since milestone 30 the zones touching it (their
+     * snow or run-outs meet) wait as long too.
+     */
     reload: 120,
+    /**
+     * Neighbouring fall lines further apart than this (m) aren't joined
+     * (milestone 30): no zone snow, crack or front between them. Lanes start
+     * LANE_ACROSS (8) m apart and spread where the slope splits.
+     */
+    laneSpread: 20,
     /** The crack breaks this far (m, down the fall line) above the rider, across this half-width (m) either side. */
     above: 25,
     halfWidth: 50,
