@@ -96,6 +96,12 @@ export async function remove(id: string, code: string): Promise<void> {
   forgetPages();
 }
 
+/** Milestone 31: its creator (the board name it was shared under) deletes it, while under OWNER_DELETE_UNDER uses. */
+export async function deleteOwn(id: string, name: string): Promise<void> {
+  await apiSend('POST', '/v1/market/delete', { id, name });
+  forgetPages();
+}
+
 /** The developer: brings a hidden item back (its reports cleared, its strikes kept). */
 export async function restore(id: string, code: string): Promise<void> {
   await apiSend('POST', '/v1/market/restore', { id, code });

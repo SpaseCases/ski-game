@@ -1,7 +1,8 @@
+import { nameKey } from '../core/playerName.ts';
 import { ApiError } from '../online/api.ts';
 import { lookSvg } from '../online/look.ts';
-import { browse, countUse, hiddenItems, remove, report, restore, type HiddenItem, type MarketItem, type MarketSort } from '../online/market.ts';
-import { HIDDEN_DAYS, searchWord, STRIKES_KEPT, type MarketKind } from '../online/marketRules.ts';
+import { browse, countUse, deleteOwn, hiddenItems, remove, report, restore, type HiddenItem, type MarketItem, type MarketSort } from '../online/market.ts';
+import { HIDDEN_DAYS, OWNER_DELETE_UNDER, searchWord, STRIKES_KEPT, type MarketKind } from '../online/marketRules.ts';
 
 // The Locker's Market tab (milestone 24), part of the lazy online chunk:
 // main mounts it into the tab's panel the first time the tab opens. Filter
@@ -9,7 +10,7 @@ import { HIDDEN_DAYS, searchWord, STRIKES_KEPT, type MarketKind } from '../onlin
 // names), a page of cards at a time with More; each card's thumbnail comes
 // from main (MarketHooks.thumb: the game's own painters), Use copies the
 // item into a free slot on this computer and wears it (main does that too),
-// Report asks twice. With the dev unlock a Hidden filter lists what reports
+// Report asks twice, and so does Delete on your own designs (milestone 31: shared under the board name saved here, used fewer than three times). With the dev unlock a Hidden filter lists what reports
 // hid, and every card can be removed for good. Offline it says so; the
 // Locker and the game carry on.
 
@@ -28,6 +29,8 @@ export interface MarketHooks {
   shareOutfit: () => void;
   /** The developer's code when this computer has the dev unlock, else ''. */
   devCode: () => string;
+  /** The board name saved on this computer ('' for none): its own designs can be deleted while little used (milestone 31). */
+  myName: () => string;
 }
 
 /** Asks which of a full kind's slots to paint over (`what`: "Park ski", thumbnails of its slots): its index, or null. */
@@ -245,6 +248,7 @@ export class MarketPanel {
     note.className = 'mk-note';
     note.setAttribute('aria-live', 'polite');
 
+    const code = this.hooks.devCode();
     if (!hidden) {
       const use = button('Use', 'mk-use', () => {
         use.disabled = true;
@@ -281,7 +285,31 @@ export class MarketPanel {
       rep.setAttribute('aria-label', `Report ${it.title}`);
       acts.append(use, rep);
     }
-    const code = this.hooks.devCode();
+    const mine = this.hooks.myName();
+    if (!code && mine && nameKey(mine) === nameKey(it.name) && it.uses < OWNER_DELETE_UNDER) {
+      const own = armed('Delete', 'Delete: sure?', 'mk-delete', () => {
+        own.disabled = true;
+        deleteOwn(it.id, mine).then(
+          () => {
+            note.textContent = 'Deleted from the Market.';
+            card.classList.add('is-gone');
+          },
+          (err: unknown) => {
+            own.disabled = false;
+            const status = err instanceof ApiError ? err.status : 0;
+            if (status === 409) {
+              note.textContent = `Used ${OWNER_DELETE_UNDER} times or more now: it stays.`;
+              own.remove();
+            } else if (status === 404) {
+              note.textContent = "It's already gone.";
+              card.classList.add('is-gone');
+            } else note.textContent = MARKET_OFFLINE_TEXT;
+          },
+        );
+      });
+      own.setAttribute('aria-label', `Delete ${it.title}`);
+      acts.appendChild(own);
+    }
     if (code && hidden) {
       const back = armed('Bring back', 'Bring back: sure?', 'mk-restore', () => {
         back.disabled = true;

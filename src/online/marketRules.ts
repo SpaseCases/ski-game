@@ -53,6 +53,13 @@ export const HIDDEN_DAYS = 7;
  * milestone 31 start with no strikes.
  */
 export const STRIKES_KEPT = 2;
+/**
+ * Milestone 31: a design's creator can delete it while it has fewer uses
+ * than this. "Creator" is the board name it was shared under (Case's
+ * choice: every design carries its author's name), so anyone who types
+ * that name can delete it too, the same way anyone can post under it.
+ */
+export const OWNER_DELETE_UNDER = 3;
 /** Uploads a day (UTC) per board name and per network address (a classroom shares one). */
 export const UPLOADS_PER_NAME = 10;
 export const UPLOADS_PER_ADDRESS = 100;

@@ -601,6 +601,7 @@ function loadOnline(): Promise<Online> {
             }),
           shareOutfit: () => o.openShare({ ...outfitShare(outfit), look: o.lookCode(outfit) }),
           devCode: () => (devName ? settings.devCode : ''),
+          myName: () => settings.name,
         },
       });
       o.finish.setKey(mainInput(settings.bindings, settings.padBindings, 'board'));
