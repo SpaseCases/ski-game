@@ -46,9 +46,10 @@
   min-width: 0;
 }
 
+/* Milestone 31: narrow enough that an upright pair of skis (about 68 px) fills its card. */
 .mk-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
   gap: 8px;
   transition: opacity 0.15s;
 }
@@ -64,6 +65,11 @@
   padding: 8px;
   border-radius: 3px;
   background: var(--enamel-deep);
+}
+
+/* A jacket's unrolled squares are 160 px wide: two narrow columns keep them sharp. */
+.mk-card:has(.mk-thumb-jacket) {
+  grid-column: span 2;
 }
 
 .mk-card.is-gone {
@@ -93,6 +99,15 @@
   max-height: 80px;
   image-rendering: pixelated;
   filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
+}
+
+/* Milestone 31: skis and boards stand tips up (ui/marketGlue.ts paintUpright), so their cards are taller. */
+.mk-thumb:has(.mk-upright) {
+  height: 168px;
+}
+
+.mk-thumb canvas.mk-upright {
+  max-height: 164px;
 }
 
 .mk-thumb .lb-look,
