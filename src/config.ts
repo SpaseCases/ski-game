@@ -284,6 +284,12 @@ export const CONFIG = {
      * LANE_ACROSS (8) m apart and spread where the slope splits.
      */
     laneSpread: 20,
+    /**
+     * The crack and the running front are draped on the drawn snow with a
+     * point every this many m across (milestone 30), so they follow gullies
+     * and ridges between lanes instead of floating over or sinking into them.
+     */
+    drape: 1.5,
     /** The crack breaks this far (m, down the fall line) above the rider, across this half-width (m) either side. */
     above: 25,
     halfWidth: 50,
