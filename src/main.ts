@@ -231,6 +231,10 @@ void isDevName(settings.name).then((d) => {
 const titleScreen = new TitleScreen({
   play: openMapSelect,
   locker: openLocker,
+  market: () => {
+    lockerScreen.selectMarket();
+    openLocker();
+  },
   settings: openSettings,
   cheats: openCheats,
   leaderboards: () => openBoards((mapEntry(readStored('map'))?.id ?? MAPS[0]!.id) as MapId),

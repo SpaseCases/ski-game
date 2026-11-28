@@ -49,6 +49,8 @@ class PlankScreen implements Screen {
 export interface TitleActions {
   play: () => void;
   locker: () => void;
+  /** Milestone 31: the Locker, opened on its Market tab. */
+  market: () => void;
   settings: () => void;
   cheats: () => void;
   leaderboards: () => void;
@@ -89,6 +91,7 @@ export class TitleScreen extends PlankScreen {
     this.sub.hidden = false;
     this.addItem('Play', actions.play);
     this.addItem('Locker', actions.locker);
+    this.addItem('Market', actions.market);
     this.addItem('Settings', actions.settings);
     this.addItem('Cheats', actions.cheats);
     this.addItem('Leaderboards', actions.leaderboards);
