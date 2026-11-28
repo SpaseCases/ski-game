@@ -1,6 +1,7 @@
 import { CONFIG } from '../config.ts';
 import { boundsDistance, insideBounds } from '../sim/bounds.ts';
 import { LIFT } from '../sim/lift.ts';
+import { boxObstacles } from '../sim/obstacles.ts';
 import { fbm } from './peak.ts';
 import { topShape, type ShapeSample } from './shapes.ts';
 import { startFrames } from './startGates.ts';
@@ -445,15 +446,14 @@ export function decorObstacles(layout: DecorLayout): ObstacleDef[] {
     } else if (l.kind === 'chairlift') {
       const towers = alongLine(l.points, S.chairliftSpacing);
       for (const p of towers.slice(1, -1)) post(p, 0.4, S.chairliftHeight);
-      // A station at each end, a fat capsule along the line.
+      // A station at each end, solid as the box it's drawn (milestone 30: it was one capsule, so its corners could be ridden through).
       for (const [end, next] of [
         [l.points[0]!, l.points[1]!],
         [l.points[l.points.length - 1]!, l.points[l.points.length - 2]!],
       ] as const) {
         const len = Math.hypot(next.x - end.x, next.z - end.z);
-        const dx = ((next.x - end.x) / len) * (S.liftStation.length / 2 - S.liftStation.width / 2);
-        const dz = ((next.z - end.z) / len) * (S.liftStation.length / 2 - S.liftStation.width / 2);
-        out.push({ ax: end.x - dx, az: end.z - dz, bx: end.x + dx, bz: end.z + dz, radius: S.liftStation.width / 2, height: S.liftStation.height });
+        const st = S.liftStation;
+        boxObstacles(out, end.x, end.z, (next.x - end.x) / len, (next.z - end.z) / len, st.length / 2, st.width / 2, st.height);
       }
     }
   }
@@ -465,7 +465,8 @@ export function decorObstacles(layout: DecorLayout): ObstacleDef[] {
     for (const at of p.points) {
       if (p.kind === 'lightPole') post(at, 0.15, S.lightPoleHeight);
       else if (p.kind === 'streetLamp') post(at, 0.12, S.streetLampHeight);
-      else if (p.kind === 'hut') post(at, S.hutSize / 2 + 0.2, 3);
+      // A hut: solid as its square footing (milestone 30: it was a round post, so its corners could be ridden through).
+      else if (p.kind === 'hut') boxObstacles(out, at.x, at.z, -rz, rx, S.hutSize / 2 + 0.05, S.hutSize / 2 + 0.05, 3);
       else if (p.kind === 'mast') post(at, 0.2, S.mastHeight);
       else if (p.kind === 'cabin') {
         // The cabin and its deck in front, one capsule across the front.

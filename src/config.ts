@@ -255,7 +255,26 @@ export const CONFIG = {
     exitSpeed: 5.5,
     /** Holding the confirm key this long (s) on the chair skips to the top. */
     skipHold: 0.6,
+    /**
+     * What's solid at each station of a lift riders take (milestone 30),
+     * matching render/expressLift.ts station(): change both together. In the
+     * station's own frame, `along` toward the other station and `out` to the
+     * side away from the up cable. The housing over the wheel (`from` to `to`
+     * along, `across` wide, from `above` m over the cable for `height` m:
+     * riders ski in under it) and the operator's booth (centred `out` m to
+     * the side and `along` m in, `across` by `length`, `height` m from the
+     * station's floor).
+     */
+    housing: { from: -8, to: 9, across: 6.9, above: 0.55, height: 2.7 },
+    booth: { out: 6.4, along: 1.5, across: 2.6, length: 3.2, height: 2.95 },
   },
+
+  /**
+   * Something box-shaped drawn (a lift station, a booth) is solid as a few
+   * capsules side by side along its length, none wider than this radius (m),
+   * so its corners stay within about 0.4 m of the drawn ones (milestone 30).
+   */
+  obstacleBox: { strip: 1 },
 
   /**
    * Avalanches (milestone 21, `sim/avalanche.ts`; a map's `avalanches`

@@ -1,5 +1,6 @@
 import { CONFIG } from '../config.ts';
-import type { Heightfield, LineDecor, XZ } from '../maps/types.ts';
+import type { Heightfield, LineDecor, ObstacleDef, XZ } from '../maps/types.ts';
+import { boxObstacles } from './obstacles.ts';
 import { heightAt } from './terrain.ts';
 
 // A chairlift riders can take (milestone 17). The cable is one loop: up the
@@ -297,3 +298,36 @@ export function stepLifts(lifts: Lifts, lift: number, chair: number, dt: number)
 }
 
 const scratch: ChairSpot = { x: 0, y: 0, z: 0, yaw: 0, s: 0 };
+
+/**
+ * The solid parts of each lift's stations that the map's decoration doesn't
+ * already post (milestone 30): the housing over the wheel, high enough to
+ * ski in under, and the operator's booth beside it, as drawn by
+ * render/expressLift.ts station(). The towers and the station pillars come
+ * from maps/decor.ts decorObstacles.
+ */
+export function stationObstacles(lifts: Lifts): ObstacleDef[] {
+  const out: ObstacleDef[] = [];
+  const H = CONFIG.lift.housing;
+  const B = CONFIG.lift.booth;
+  for (const path of lifts.paths) {
+    for (const end of [0, 1] as const) {
+      // The station's own frame: `along` toward the other station; the booth
+      // stands on the down cable's side (local X of -side, side -1 at the bottom).
+      const at = end === 0 ? path.bottom : path.top;
+      const ux = end === 0 ? path.dirX : -path.dirX;
+      const uz = end === 0 ? path.dirZ : -path.dirZ;
+      const side = end === 0 ? -1 : 1;
+      const floor = path.floorY[end];
+      // Local (x, z) to world, as MeshKit.at with yaw atan2(ux, uz) places it.
+      const wx = (lx: number, lz: number): number => at.x + lx * uz + lz * ux;
+      const wz = (lx: number, lz: number): number => at.z - lx * ux + lz * uz;
+      const hz = (H.from + H.to) / 2;
+      const hy = floor + CONFIG.lift.stationCable + H.above;
+      boxObstacles(out, wx(0, hz), wz(0, hz), ux, uz, (H.to - H.from) / 2, H.across / 2, 0, hy, hy + H.height);
+      const bx = -side * B.out;
+      boxObstacles(out, wx(bx, B.along), wz(bx, B.along), ux, uz, B.length / 2, B.across / 2, 0, floor - 1, floor + B.height);
+    }
+  }
+  return out;
+}

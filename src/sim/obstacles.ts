@@ -1,3 +1,4 @@
+import { CONFIG } from '../config.ts';
 import { TUNING } from './tuning.ts';
 import type { Heightfield, ObstacleDef, RailShape } from '../maps/types.ts';
 import type { Lifts } from './lift.ts';
@@ -52,6 +53,45 @@ export interface Course {
 const CELL = 8;
 /** Spacing (m) of the snow samples that find how low and high a fence runs. */
 const FOLLOW_STEP = 2;
+
+/**
+ * A box seen from above as obstacles (milestone 30): centred at (cx, cz),
+ * `halfLength` m each way along the unit direction (ux, uz) and `halfWidth`
+ * m each way across it, as capsules side by side along its length, each no
+ * wider than CONFIG.obstacleBox.strip, so the corners match the drawn box.
+ * `height` over the snow, or from y0 to y1 when they're given.
+ */
+export function boxObstacles(
+  out: ObstacleDef[],
+  cx: number,
+  cz: number,
+  ux: number,
+  uz: number,
+  halfLength: number,
+  halfWidth: number,
+  height: number,
+  y0?: number,
+  y1?: number,
+): void {
+  const n = Math.max(1, Math.ceil(halfWidth / CONFIG.obstacleBox.strip));
+  const r = halfWidth / n;
+  const run = Math.max(0, halfLength - r);
+  // Across: (ux, uz) turned a quarter.
+  const vx = -uz;
+  const vz = ux;
+  for (let i = 0; i < n; i++) {
+    const off = -halfWidth + r * (2 * i + 1);
+    const x = cx + vx * off;
+    const z = cz + vz * off;
+    const def: ObstacleDef = { ax: x - ux * run, az: z - uz * run, bx: x + ux * run, bz: z + uz * run, radius: r, height };
+    if (y0 !== undefined && y1 !== undefined) {
+      def.y0 = y0;
+      def.y1 = y1;
+    }
+    out.push(def);
+  }
+}
+
 /** How far (m) under the snow an obstacle's base reaches. */
 const SINK = 0.5;
 
