@@ -1546,6 +1546,11 @@ body {
   display: none;
 }
 
+.ski-custom-acts .ski-delete[data-armed='1'] {
+  background: #b8322c;
+  color: #fff;
+}
+
 /*
  * The ski editor. The grid lies on a bench (the darker enamel) with a ruler
  * under it like a tape: the ends named, and the boots' place marked in the

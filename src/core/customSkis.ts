@@ -403,6 +403,13 @@ function decode(text: string, gear: Gear, slot: number): boolean {
   return true;
 }
 
+/** Wipes a slot back to never opened (milestone 32: the Locker's Delete) and saves; the caller moves the outfit off it if it was worn. */
+export function deleteSlot(gear: Gear, slot: number): void {
+  slots.delete(customId(gear, slot));
+  gearList(gear)[slot] = null;
+  saveCustom(gear);
+}
+
 /** One slot's saved text (the marketplace shares it, milestone 24), or null while it has never been opened. */
 export function slotText(gear: Gear, slot: number): string | null {
   return gearList(gear)[slot] ? encode(slotOf(gear, slot)) : null;

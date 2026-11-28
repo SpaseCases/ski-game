@@ -184,6 +184,14 @@ export function paintedWear(skisText: string): number {
   return GARMENT_IDS.reduce((n, g) => n + (Array.isArray(wear[g]) ? (wear[g] as unknown[]).filter((s) => typeof s === 'string').length : 0), 0);
 }
 
+/** Wipes a slot back to never opened (milestone 32: the Locker's Delete) and saves; the caller moves the outfit off it if it was worn. */
+export function deleteWearSlot(garment: WearGarment, slot: number): void {
+  slots[garment][slot] = null;
+  trims[garment][slot]!.fill(-1);
+  setWearArt(garment, wearPattern(slot), null);
+  saveCustomWear();
+}
+
 /** One slot's saved text (the marketplace shares it, milestone 24), or null while it has never been opened. */
 export function wearSlotText(garment: WearGarment, slot: number): string | null {
   const cells = slots[garment][slot];
