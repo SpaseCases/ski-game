@@ -6,12 +6,12 @@ import { Gamepads, type PadKind } from './core/gamepad.ts';
 import { startLoop } from './core/loop.ts';
 import { PointerOrbit } from './core/pointerOrbit.ts';
 import { bestCombo, submitCombo } from './core/bests.ts';
-import { boardGear, customId, EDIT_PALETTE, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, setCustomSkisText, type Gear } from './core/customSkis.ts';
+import { boardGear, customId, deleteCustom, EDIT_PALETTE, OWN_COLORS, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, setCustomSkisText, type Gear } from './core/customSkis.ts';
 import { WEAR_TRIMS, wearSize } from './render/wearPanels.ts';
-import { loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
-import { BOARD_TYPES, mainColor, type BoardId } from './core/boards.ts';
+import { deleteWear, loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
+import { BOARD_TYPES, boardType, mainColor, type BoardId } from './core/boards.ts';
 import { CUSTOM_PATTERNS, GARMENTS, HEADWEAR, loadOutfit, outfitFrom, PALETTE, PATTERNS, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
-import { SKI_TYPES, type SkiId } from './core/skis.ts';
+import { SKI_TYPES, skiType, type SkiId } from './core/skis.ts';
 import {
   decorDensity,
   loadSettings,
@@ -442,6 +442,7 @@ const lockerScreen = new LockerScreen(
     },
     market: showMarket,
     share: shareSlot,
+    remove: removeSlot,
   },
   () => menus.back(),
 );
@@ -572,7 +573,7 @@ function loadMultiplayer(): Promise<Multiplayer> {
       inLobby: (on) => pauseScreen.setLobby(on),
       toast: (text) => toast.show(text),
       chatKey: () => mainKey(settings.bindings, 'chat'),
-      paint: { customId, boardGear, graphicFromText, wearFromText, hexes: EDIT_PALETTE.map((c) => c.hex) },
+      paint: { customId, boardGear, graphicFromText, wearFromText },
     });
     for (const screen of mp.screens) menus.add(screen);
     return mp;
@@ -655,6 +656,7 @@ if (import.meta.env.DEV) {
       if (r.WEAR_TRIM_COUNT[g] !== WEAR_TRIMS[g]) wrong.push(`${g} trims`);
     }
     if (r.PALETTE_SIZE !== EDIT_PALETTE.length) wrong.push('palette');
+    if (r.OWN_MAX !== OWN_COLORS) wrong.push('own colors');
     if (wrong.length) console.error(`marketRules.ts is out of date: ${wrong.join(', ')}`);
   });
 }
@@ -724,6 +726,25 @@ function showMarket(panel: HTMLElement | null): void {
 }
 
 /** Share a painted slot (from the Locker or an editor): the Share sign, or a note that the marketplace is offline. */
+/**
+ * Milestone 32: deletes a custom slot's design (the Locker's Delete, asked
+ * once). Worn, the rider goes back to the ski's or board's first stock
+ * graphic, or a plain garment.
+ */
+function removeSlot(kind: ShareKind, gear: Gear | Garment, slot: number): void {
+  if (kind === 'jacket' || kind === 'pants') {
+    deleteWear(kind, slot);
+    const g = GARMENTS.find((x) => x.id === kind)!;
+    if (outfit[g.pattern] === wearPattern(slot)) setOutfit({ ...outfit, [g.pattern]: 'plain' });
+    return;
+  }
+  const id = customId(gear as Gear, slot);
+  deleteCustom(gear as Gear, slot);
+  const board = gearBoard(gear as Gear);
+  if (board && outfit.board === board && outfit.boardGraphic === id) setOutfit({ ...outfit, boardGraphic: boardType(board).graphics[0]!.id });
+  else if (!board && outfit.ski === gear && outfit.skiGraphic === id) setOutfit({ ...outfit, skiGraphic: skiType(gear as SkiId).graphics[0]!.id });
+}
+
 function shareSlot(kind: ShareKind, gear: Gear | Garment, slot: number): void {
   const request = slotShare(kind, gear, slot);
   if (!request) return;

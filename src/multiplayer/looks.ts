@@ -23,9 +23,8 @@ export interface PaintKit {
   customId(gear: Gear, slot: number): string;
   boardGear(id: Outfit['board']): Gear;
   graphicFromText(gear: Gear, text: string): SkiGraphic | null;
-  wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[] } | null;
-  /** The editor palette's colors (EDIT_PALETTE). */
-  hexes: readonly string[];
+  /** A painted garment slot read, with its palette (EDIT_PALETTE's colors, then the slot's own hex colors). */
+  wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[]; colors: readonly string[] } | null;
 }
 let kit: PaintKit | null = null;
 export function setPaintKit(k: PaintKit): void {
@@ -51,12 +50,33 @@ export function stockLook(outfitJson: string): Outfit {
   return out;
 }
 
+/**
+ * The ski and board graphics the rider sent, as sent: outfitFrom turns a
+ * custom id this computer never painted into the type's first graphic
+ * (milestone 32 found other riders' painted skis and boards drawn stock for
+ * that reason), and here the id names a slot of *theirs*.
+ */
+function sentGraphics(outfitJson: string, o: Outfit): { ski: string; board: string } {
+  let raw: Record<string, unknown> = {};
+  try {
+    const v: unknown = JSON.parse(outfitJson);
+    if (v && typeof v === 'object' && !Array.isArray(v)) raw = v as Record<string, unknown>;
+  } catch {
+    // Unreadable: outfitFrom's (stock) picks.
+  }
+  return {
+    ski: typeof raw.skiGraphic === 'string' && raw.ski === o.ski ? raw.skiGraphic : o.skiGraphic,
+    board: typeof raw.boardGraphic === 'string' && raw.board === o.board ? raw.boardGraphic : o.boardGraphic,
+  };
+}
+
 /** Whether the outfit wears anything painted (so its look is worth fetching). */
 export function paints(outfitJson: string): boolean {
   const o = outfitFrom(outfitJson);
+  const sent = sentGraphics(outfitJson, o);
   return (
-    !skiType(o.ski).graphics.some((g) => g.id === o.skiGraphic) ||
-    (o.ride === 'board' && !boardType(o.board).graphics.some((g) => g.id === o.boardGraphic)) ||
+    !skiType(o.ski).graphics.some((g) => g.id === sent.ski) ||
+    (o.ride === 'board' && !boardType(o.board).graphics.some((g) => g.id === sent.board)) ||
     GARMENTS.some((g) => isCustomPattern(o[g.pattern]))
   );
 }
@@ -88,10 +108,11 @@ export function paintedLook(outfitJson: string, skisText: string | null, n: numb
   const worn: WornLook = { outfit: out, graphics: [], patterns: [] };
   const saved = parse(skisText);
   if (!saved || !kit) return worn;
-  const { customId, boardGear, graphicFromText, wearFromText, hexes } = kit;
+  const { customId, boardGear, graphicFromText, wearFromText } = kit;
   const slotOf = (gear: Gear, id: string): number => [0, 1, 2].find((s) => customId(gear, s) === id) ?? -1;
+  const sent = sentGraphics(outfitJson, o);
   // Skis: customSkis.v1's lists by ski type.
-  const skiSlot = slotOf(o.ski, o.skiGraphic);
+  const skiSlot = slotOf(o.ski, sent.ski);
   const skiText = skiSlot >= 0 ? listAt(saved[o.ski], skiSlot) : null;
   const ski = skiText ? graphicFromText(o.ski, skiText) : null;
   if (ski) {
@@ -102,7 +123,7 @@ export function paintedLook(outfitJson: string, skisText: string | null, n: numb
   }
   // A board: the `boards` object, by board type.
   const gear = boardGear(o.board);
-  const boardSlot = slotOf(gear, o.boardGraphic);
+  const boardSlot = slotOf(gear, sent.board);
   const boards = saved.boards && typeof saved.boards === 'object' ? (saved.boards as Record<string, unknown>) : null;
   const boardText = boardSlot >= 0 && boards ? listAt(boards[o.board], boardSlot) : null;
   const board = boardText ? graphicFromText(gear, boardText) : null;
@@ -122,7 +143,7 @@ export function paintedLook(outfitJson: string, skisText: string | null, n: numb
     const read = text ? wearFromText(g.id, text) : null;
     if (!read) return;
     const pattern = `custom-${1000 + n * 2 + gi}`;
-    setWearArt(g.id, pattern, { cells: read.cells, colors: hexes, trims: read.trims });
+    setWearArt(g.id, pattern, { cells: read.cells, colors: read.colors, trims: read.trims });
     out[g.pattern] = pattern as Outfit['jacketPattern'];
     worn.patterns.push({ garment: g.id, pattern });
   });

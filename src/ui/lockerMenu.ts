@@ -16,8 +16,8 @@ import {
   type Pattern,
 } from '../core/outfit.ts';
 import { BOARD_TYPES, boardGraphic, boardStats, boardType, type BoardId } from '../core/boards.ts';
-import { boardGear, customGraphic, customId, EDIT_PALETTE, gearBoard, gearType, type Gear } from '../core/customSkis.ts';
-import { wearCells, wearPattern } from '../core/customWear.ts';
+import { boardGear, customGraphic, customId, gearBoard, gearType, type Gear } from '../core/customSkis.ts';
+import { wearCells, wearPalette, wearPattern } from '../core/customWear.ts';
 import { wearOffsets, wearPanels } from '../render/wearPanels.ts';
 import {
   CUSTOM_SLOTS,
@@ -73,6 +73,8 @@ export interface LockerHooks {
   market: (panel: HTMLElement | null) => void;
   /** Share a painted slot on the marketplace. */
   share: (kind: ShareKind, gear: Gear | Garment, slot: number) => void;
+  /** Milestone 32: delete a painted slot's design (taking it off the rider if worn). */
+  remove: (kind: ShareKind, gear: Gear | Garment, slot: number) => void;
 }
 
 /** What a custom slot shares as. */
@@ -89,7 +91,6 @@ const LONGEST_SKI = Math.max(...SKI_TYPES.map((t) => t.model.length));
 const LONGEST_BOARD = Math.max(...BOARD_TYPES.map((t) => t.model.length));
 /** A garment slot's thumbnail: CSS pixels a square. */
 const WEAR_THUMB_PX = 3;
-const EDIT_HEXES = EDIT_PALETTE.map((c) => c.hex);
 /** A custom slot never painted: the ski's outline in the plank's hover blue. */
 const EMPTY_SLOT: SkiGraphic = { id: 'empty', name: 'Empty', base: '#2b5582', layers: [{ fill: '#2b5582' }] };
 
@@ -149,7 +150,7 @@ export class LockerScreen implements Screen, StageWindow {
   /** Each garment's pattern tiles and second-color strip. */
   private readonly patterns = new Map<Garment, { name: HTMLElement; tiles: Map<Pattern, HTMLButtonElement>; accent: PaintRow }>();
   /** Each garment's custom slots: the pick button, its note and its thumbnail. */
-  private readonly wearSlots: { garment: Garment; slot: number; button: HTMLButtonElement; note: HTMLElement; thumb: HTMLCanvasElement; share: HTMLButtonElement }[] = [];
+  private readonly wearSlots: { garment: Garment; slot: number; button: HTMLButtonElement; note: HTMLElement; thumb: HTMLCanvasElement; share: HTMLButtonElement; del: HTMLButtonElement }[] = [];
   private readonly poleButtons: HTMLButtonElement[] = [];
   private readonly skiTiles = new Map<SkiId, HTMLButtonElement>();
   /** Skis or Board, its board tiles, Regular / Goofy, and the rows only skis (or only a board) show. */
@@ -173,7 +174,7 @@ export class LockerScreen implements Screen, StageWindow {
   private readonly thumbs: { canvas: HTMLCanvasElement; base: boolean }[] = [];
   /** Each ski's and board's row of custom slots, and each slot's pick button, name and thumbnails. */
   private readonly customRows = new Map<Gear, HTMLElement>();
-  private readonly customs: { gear: Gear; slot: number; button: HTMLButtonElement; note: HTMLElement; thumbs: { canvas: HTMLCanvasElement; base: boolean }[]; share: HTMLButtonElement }[] = [];
+  private readonly customs: { gear: Gear; slot: number; button: HTMLButtonElement; note: HTMLElement; thumbs: { canvas: HTMLCanvasElement; base: boolean }[]; share: HTMLButtonElement; del: HTMLButtonElement }[] = [];
   private readonly foot: HTMLElement;
   private readonly rect: Rect = { x: 0, y: 0, width: 0, height: 0 };
   /** The preview's own canvas in the window (render/lockerStage.ts present copies it in). */
@@ -368,9 +369,10 @@ export class LockerScreen implements Screen, StageWindow {
       edit.setAttribute('aria-label', `Edit ${garment.name.toLowerCase()} custom ${slot + 1}`);
       edit.addEventListener('click', () => this.hooks.editWear(garment.id, slot));
       const share = shareButton(`Share ${garment.name.toLowerCase()} custom ${slot + 1}`, () => this.hooks.share(garment.id, garment.id, slot));
-      cell.append(button, actions(edit, share));
+      const del = deleteButton(`${garment.name.toLowerCase()} custom ${slot + 1}`, () => this.remove(garment.id, garment.id, slot));
+      cell.append(button, actions(edit, share, del));
       customs.appendChild(cell);
-      this.wearSlots.push({ garment: garment.id, slot, button, note, thumb, share });
+      this.wearSlots.push({ garment: garment.id, slot, button, note, thumb, share, del });
     }
     const row = document.createElement('div');
     row.className = 'paint-row pattern-row';
@@ -550,9 +552,10 @@ export class LockerScreen implements Screen, StageWindow {
         edit.setAttribute('aria-label', `Edit ${name} custom ${slot + 1}`);
         edit.addEventListener('click', () => this.hooks.edit(gear, slot));
         const share = shareButton(`Share ${name} custom ${slot + 1}`, () => this.hooks.share(gearBoard(gear) ? 'board' : 'skis', gear, slot));
-        cell.append(button, actions(edit, share));
+        const del = deleteButton(`${name} custom ${slot + 1}`, () => this.remove(gearBoard(gear) ? 'board' : 'skis', gear, slot));
+        cell.append(button, actions(edit, share, del));
         row.appendChild(cell);
-        this.customs.push({ gear, slot, button, note, thumbs, share });
+        this.customs.push({ gear, slot, button, note, thumbs, share, del });
       }
       customBox.appendChild(row);
       this.customRows.set(gear, row);
@@ -623,9 +626,10 @@ export class LockerScreen implements Screen, StageWindow {
   private paintCustoms(): void {
     for (const w of this.wearSlots) {
       const cells = wearCells(w.garment, w.slot);
-      drawWear(w.thumb, wearPanels(w.garment), wearOffsets(w.garment), cells, EDIT_HEXES, WEAR_THUMB_PX, '#2b5582');
+      drawWear(w.thumb, wearPanels(w.garment), wearOffsets(w.garment), cells, wearPalette(w.garment, w.slot), WEAR_THUMB_PX, '#2b5582');
       w.note.textContent = cells ? '' : 'Empty: paint one';
       w.share.hidden = !cells;
+      w.del.hidden = !cells;
       w.button.setAttribute('aria-label', `${w.garment === 'jacket' ? 'Jacket' : 'Pants'}: Custom ${w.slot + 1}${cells ? '' : ', empty'}`);
     }
     for (const c of this.customs) {
@@ -638,8 +642,16 @@ export class LockerScreen implements Screen, StageWindow {
       }
       c.note.textContent = g ? '' : 'Empty: paint one';
       c.share.hidden = !g;
+      c.del.hidden = !g;
       c.button.setAttribute('aria-label', `${type.name}${board ? ' board' : ''}: Custom ${c.slot + 1}${g ? '' : ', empty'}`);
     }
+  }
+
+  /** Deletes a slot's design (its button asked once already) and shows the slot empty. */
+  private remove(kind: ShareKind, gear: Gear | Garment, slot: number): void {
+    this.hooks.remove(kind, gear, slot);
+    this.paintCustoms();
+    this.sync();
   }
 
   private pick(change: Partial<Outfit>): void {
@@ -759,11 +771,47 @@ function shareButton(label: string, onClick: () => void): HTMLButtonElement {
   return b;
 }
 
-/** Edit over Share, beside a custom slot. */
-function actions(edit: HTMLElement, share: HTMLElement): HTMLElement {
+/** How long a Delete waits for its second click (ms) before it goes back to asking. */
+const DELETE_ARMED_MS = 4000;
+
+/**
+ * Milestone 32: a painted slot's Delete (hidden while the slot is empty). The
+ * first click asks ("Sure?"); a second within DELETE_ARMED_MS deletes. It
+ * stops asking when the time runs out or the focus leaves it.
+ */
+function deleteButton(what: string, onDelete: () => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'ski-edit ski-share ski-delete';
+  b.hidden = true;
+  let timer = 0;
+  const calm = (): void => {
+    window.clearTimeout(timer);
+    b.classList.remove('is-armed');
+    b.textContent = 'Delete';
+    b.setAttribute('aria-label', `Delete ${what}`);
+  };
+  calm();
+  b.addEventListener('click', () => {
+    if (b.classList.contains('is-armed')) {
+      calm();
+      onDelete();
+      return;
+    }
+    b.classList.add('is-armed');
+    b.textContent = 'Sure?';
+    b.setAttribute('aria-label', `Delete ${what}? Press again to delete it for good`);
+    timer = window.setTimeout(calm, DELETE_ARMED_MS);
+  });
+  b.addEventListener('blur', calm);
+  return b;
+}
+
+/** Edit over Share and Delete, beside a custom slot. */
+function actions(edit: HTMLElement, share: HTMLElement, del: HTMLElement): HTMLElement {
   const box = document.createElement('div');
   box.className = 'ski-custom-acts';
-  box.append(edit, share);
+  box.append(edit, share, del);
   return box;
 }
 
