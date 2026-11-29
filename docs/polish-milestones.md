@@ -79,15 +79,13 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 - **Review (2026-11-28, PC session):** no code bugs. Worker logic on MemoryStore with a moved clock: delete at 0/2 uses 200, 3 uses 409, wrong name 403, gone 404; first hide back after a week, second stays, Bring back keeps the strikes; 150 kept items ahead still let 15 back day 1 and 5 day 2. In the browser (local Worker, ?boards=test): the title Market opens the Market tab, Delete only on your own under 3 uses, the 3rd-use race says it stays, Report counts, a share through the Share sign answers 200; storage blocked and Worker stopped both behave. Fixed on the branch at Case's request: every card picture as tall as the upright skis (no space under jacket cards), garments and outfits fill it, and the grid packs densely (no holes beside two-column jacket cards). Not checked: the false-offline fix itself (wrangler dev has no subrequest limit; check the Cloudflare logs after the deploy). The title in the embed already overflowed on main and scrolls; the Market plank adds 58 px (revisit with PR 8).
 
-### Milestone 32: editors and custom slots: not on GitHub (checked 2026-11-28)
+### Milestone 32: editors and custom slots: PR 10, needs review (2026-11-29)
 
-- **Branch:** `claude/m32-editors`. As of 2026-11-28 it is **not on GitHub** (no branch, no pull request), so it can't be reviewed yet. The cloud session needs to push it and open a pull request.
-- **What it should hold:** Mirror across in the ski editor; deleting a custom slot; a hex color picker in both editors. If the saved format changes, the Worker's checks and src/multiplayer/looks.ts change too, and that means a Worker deploy.
-- **Known conflicts:** it overlaps PR 3, which also adds a hex color picker (src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors). If milestone 32's packing changed, it may also overlap milestone 31's market files.
-- **Deploy:** the Worker, only if the designs' format changed.
-- **Still needs play-testing:** all of its Check list in the milestone's section below.
-
-- **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
+- **Branch:** `claude/m32-editors`, **PR 10**, brought up to date with main at `7e721e4` (only docs conflicted). Not merged.
+- **What it holds:** Mirror across in the ski editor (A, skis only; it and Same on both turn each other off); Delete on every custom slot (asks twice; a worn slot goes stock or plain); a hand-built hex picker in both editors (shade square, hue strip, typed box), up to 8 colors of a design's own.
+- **Format:** a slot's own colors are saved after its cells (`/#rrggbb…` on skis and boards, a third `|` part on garments), letters after the palette's 32; old saves load unchanged. Shared designs keep the exact hex, so `online/marketRules.ts` changed. PR 3 snaps shared colors to the palette instead (no Worker change): pick one in review, then close PR 3.
+- **Deploy:** the Worker (`cd worker && npm run deploy`), after merging. Until then the live Worker refuses designs with colors of their own, and older cached games read them as empty.
+- **Checked by the cloud:** build clean, Worker `tsc` clean, 22 `tools/sim` runs byte-identical to main, a save-format script (old saves, round trip, limits, Worker rules, delete). **Not play-tested** (no browser there): all of the Check list below, the hex picker and Undo after a pick first.
 
 ### Milestone 33: multiplayer lobbies and other riders: reviewed and merged (2026-11-28)
 
@@ -228,7 +226,7 @@ Decided on 2026-11-28:
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
-| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | yes (marketRules.ts: designs keep their own hex colors) | done on branch claude/m32-editors (PR #10), needs main session review, Worker deploy pending |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
