@@ -88,7 +88,7 @@ import { formatTime, missedText, RaceHud } from './ui/raceHud.ts';
 import { RunHud } from './ui/runHud.ts';
 import { ScoreHud } from './ui/scoreHud.ts';
 import { Toast } from './ui/toast.ts';
-import { CornerMap } from './ui/cornerMap.ts';
+import { CORNER_RIDERS, CornerMap, SPOT_STRIDE } from './ui/cornerMap.ts';
 import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
 
 const app = byId('app');
@@ -229,6 +229,7 @@ void isDevName(settings.name).then((d) => {
 });
 const titleScreen = new TitleScreen({
   play: openMapSelect,
+  lobbies: () => openAllLobbies(),
   locker: openLocker,
   market: () => {
     lockerScreen.selectMarket();
@@ -276,6 +277,7 @@ const pauseScreen = new PauseScreen({
   },
   trailMap: () => openTrailMap(true),
   lobby: () => mp?.openRoom(),
+  lobbies: () => openAllLobbies(),
   maps: openMapSelect,
   locker: openLocker,
   settings: openSettings,
@@ -294,6 +296,15 @@ mapSelect.onLobbies = (entry) => {
     () => mapSelect.setError("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
   );
 };
+mapSelect.onCounts = async () => (await loadMultiplayer()).lobbyCounts();
+mapSelect.countsEvery = CONFIG.mp.listEvery;
+/** Milestone 33: the Lobbies list of every map's open lobbies (the title's and pause's Lobbies); loads the multiplayer chunk only now. */
+function openAllLobbies(): void {
+  loadMultiplayer().then(
+    (m) => m.openLobbies(''),
+    () => toast.show("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
+  );
+}
 const settingsScreen = new SettingsScreen(
   {
     get: () => ({ ...settings, quality }),
@@ -1141,7 +1152,7 @@ function openTrailMap(fromPause = false): void {
   if (fromPause) menus.close();
   trailFromPause = fromPause;
   keyboard.setEnabled(false);
-  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed);
+  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed, mp ? mp.riderMarks() : []);
 }
 
 function closeTrailMap(): void {
@@ -1579,7 +1590,8 @@ startLoop(
         camera.lookAt(freeCamera.at);
       }
       // Multiplayer (milestone 27): this rider's pose out, the others drawn from theirs (after every camera override: name tags face the camera drawn from).
-      mp?.frame(pose, camera, realFrameTime, waits);
+      // Milestone 33: the Locker's preview shows the paused world with only this rider in it.
+      mp?.frame(pose, camera, realFrameTime, waits, stageScreen !== null);
       level.world.view(camera.position.x, camera.position.z, camera.far, snapped || rebuildView, freeCamera !== null);
       rebuildView = false;
       level.world.update(level.run, level.race, frameTime, alpha);
@@ -1619,7 +1631,8 @@ startLoop(
       if (finished) showFinishBoard();
       else online?.finish.hide();
     }
-    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed);
+    // Milestone 33: the other riders in the lobby as dots on the corner map (none outside a lobby).
+    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed, mp ? mp.riderSpots(cornerMap.spots, SPOT_STRIDE, CORNER_RIDERS) : 0);
     fps.frame(realFrameTime);
     // Auto quality judges riding frames only (it holds off after jumps, loads and menus).
     if (quality === 'auto' && level) {

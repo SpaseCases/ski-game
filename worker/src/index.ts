@@ -3,7 +3,7 @@ import { boardKind, LIST_MAX, LOOK_FORMAT, OUTFIT_MAX, RANK_LIMIT, SKIS_MAX, val
 import { FirestoreStore } from './firestore.ts';
 import { jsonBody, Refused, type RateLimit } from './http.ts';
 import { marketRoute, restoreHidden, type MarketEnv } from './market.ts';
-import { CLOSE, CODE_LENGTH, CODE_FORMAT, CODE_LETTERS, lobbyTitleProblem, MP_MAPS, tidyTitle } from '../../src/online/mpRules.ts';
+import { CLOSE, CODE_LENGTH, CODE_FORMAT, CODE_LETTERS, LIST_ALL, lobbyTitleProblem, MP_MAPS, tidyTitle } from '../../src/online/mpRules.ts';
 import { Lobbies } from './lobbies.ts';
 import { MESSAGE_MAX, quotaError, refusedSocket, Room, type LobbyMeta } from './room.ts';
 import { beats, MemoryStore, type Row, type Store } from './store.ts';
@@ -23,7 +23,7 @@ import { beats, MemoryStore, type Row, type Store } from './store.ts';
 //   GET  /v1/look?name=              the look saved under a name, or null
 //   PUT  /v1/look   {name, outfit, skis}
 //   /v1/market...                    the marketplace (milestone 24: market.ts)
-//   GET  /v1/mp/lobbies?map=         a map's open lobbies (multiplayer, milestone 27: lobbies.ts)
+//   GET  /v1/mp/lobbies?map=         a map's open lobbies (multiplayer, milestone 27: lobbies.ts); no map: every map's (milestone 33)
 //   GET  /v1/mp/lobby?code=          one lobby's map, title and riders
 //   POST /v1/mp/create {map, title, open}   a new lobby: its code
 //   GET  /v1/mp/join?code=           the lobby's WebSocket (room.ts)
@@ -111,7 +111,10 @@ async function multiplayer(request: Request, env: Env, cors: string | null): Pro
   try {
     switch (`${request.method} ${url.pathname}`) {
       case 'GET /v1/mp/lobbies': {
-        const map = mapParam(url.searchParams.get('map'));
+        // No map: every map's open lobbies, each with its map (milestone 33: one request for the whole list).
+        const asked = url.searchParams.get('map');
+        if (asked === null) return reply(200, { lobbies: await env.LOBBIES.getByName(LIST_ALL).list(true) }, cors);
+        const map = mapParam(asked);
         if (!map) return refuse(400, 'map', CLOSE.bad);
         return reply(200, { lobbies: await env.LOBBIES.getByName(`lobbies-${map}`).list() }, cors);
       }

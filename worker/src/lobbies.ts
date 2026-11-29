@@ -1,10 +1,10 @@
 import { DurableObject } from 'cloudflare:workers';
-import { LIST_MAX_LOBBIES, LIST_STALE_S, type LobbyEntry } from '../../src/online/mpRules.ts';
+import { LIST_ALL_MAX, LIST_MAX_LOBBIES, LIST_STALE_S, type LobbyEntry } from '../../src/online/mpRules.ts';
 
 export type { LobbyEntry };
 
 // One map's list of open lobbies (milestone 27): one Durable Object per map
-// (`lobbies-<map>`). Each lobby (room.ts) reports itself when someone joins
+// (`lobbies-<map>`), and (milestone 33) one more for every map (`lobbies-all`). Each lobby (room.ts) reports itself when someone joins
 // or leaves, and every few minutes while anyone rides in it; private lobbies
 // and empty ones are never listed. Kept in the object's storage (it isn't
 // a socket object, so it doesn't stay in memory), one row per lobby.
@@ -17,8 +17,8 @@ export class Lobbies extends DurableObject {
     else await this.ctx.storage.put(key, { ...entry, at: Date.now() });
   }
 
-  /** The open lobbies, the fullest first; ones silent too long are dropped. */
-  async list(): Promise<LobbyEntry[]> {
+  /** The open lobbies, the fullest first; ones silent too long are dropped. `all`: the every-map list's longer cap. */
+  async list(all = false): Promise<LobbyEntry[]> {
     const rows = await this.ctx.storage.list<LobbyEntry>({ prefix: 'l:' });
     const now = Date.now();
     const out: LobbyEntry[] = [];
@@ -29,6 +29,6 @@ export class Lobbies extends DurableObject {
     }
     if (stale.length) await this.ctx.storage.delete(stale);
     out.sort((a, b) => b.riders - a.riders || b.at - a.at);
-    return out.slice(0, LIST_MAX_LOBBIES);
+    return out.slice(0, all ? LIST_ALL_MAX : LIST_MAX_LOBBIES);
   }
 }

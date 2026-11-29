@@ -89,7 +89,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 - **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
 
-### Milestone 33: multiplayer lobbies and other riders: reviewed, waiting on Case's OK
+### Milestone 33: multiplayer lobbies and other riders: reviewed and merged (2026-11-28)
 
 - **Pull request:** PR 8, branch `claude/m33-lobbies`. Commits:
   - `40c6ab4`: the Worker's every-map list;
@@ -132,7 +132,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - **Checks:** build and Worker `tsc` clean; `npm run test:mp` 0 failures; sim outputs and images match main from before milestone 30 apart from file paths.
   - **Two browsers, local Worker:** map select counts ("1 open lobby · 1 rider"); the title's Lobbies list shows the lobby with its map, riders and ping (8 ms); picking it loads Freeride and joins; the other rider's dot on the corner map in their jacket color; the trail map's "Other riders" key; pause's Lobbies list says "You're here" and won't join; the Locker preview shows only you. The same with the second rider's storage blocked. Consoles clean.
   - **Worker stopped:** Lobbies says "Can't reach multiplayer. This network may block it."; map select says "Lobbies offline". The live Worker (before this PR) answers 400 to the no-map list, which is what turns on the PR's one-request-per-map fallback.
-  - **The title (with PR 6):** 7 planks run 97 px past 1366×768, 198 px past a Chromebook browser window (1366×657) and past the embed. Main with 6 already overflows by 39 and 140. A proposal is on the local branch `claude/title-grid-proposal` (`a86cc0f`, on a trial merge of main into PR 8): Play stays a plank and the other six go in a 3-across grid of small buttons like pause's (milestone 29). It fits 1366×768, 1366×657, 1280×720 and the embed. Case decides; PR 4 lays the title out its own way on phones.
+  - **The title (with PR 6):** 7 planks run 97 px past 1366×768, 198 px past a Chromebook browser window (1366×657) and past the embed. Main with 6 already overflows by 39 and 140. A proposal is on the local branch `claude/title-grid-proposal` (`a86cc0f`, on a trial merge of main into PR 8): Play stays a plank and the other six go in a 3-across grid of small buttons like pause's (milestone 29). It fits 1366×768, 1366×657, 1280×720 and the embed. Case picked the grid (2026-11-28): merged with PR 8. PR 4 lays the title out its own way on phones, so check both together in milestone 36.
   - **Not checked:** frame time with riders on the corner map on a production build; a full 16-rider lobby.
   - **Deploy after merging:** push, then the Worker (`cd worker && npm run deploy`).
 
@@ -229,7 +229,7 @@ Decided on 2026-11-28:
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
-| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | reviewed 2026-11-28, waiting on Case's OK (PR 8); title fit needs a decision |
+| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged into main 2026-11-28 with the title grid, not pushed yet; Worker deploy after the push |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | reviewed 2026-11-28, waiting on Case's OK (PR 9) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
