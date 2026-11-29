@@ -84,10 +84,11 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   if (req.mode === 'navigate') {
     // The newest page when online; this build's page when not.
-    e.respondWith(fetch(req).catch(() => caches.open(CACHE).then((c) => c.match('./').then((r) => r || c.match(req, { ignoreSearch: true })))));
+    e.respondWith(fetch(req).catch(() => caches.open(CACHE).then((c) => c.match('./', { ignoreVary: true }).then((r) => r || c.match(req, { ignoreSearch: true, ignoreVary: true })))));
     return;
   }
-  e.respondWith(caches.open(CACHE).then((c) => c.match(req).then((r) => r || fetch(req))));
+  // ignoreVary: a host's Vary (Origin on some servers) differs between how install stored a file and how a crossorigin module script asks for it.
+  e.respondWith(caches.open(CACHE).then((c) => c.match(req, { ignoreVary: true }).then((r) => r || fetch(req))));
 });
 `;
 }
