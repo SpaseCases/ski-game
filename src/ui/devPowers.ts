@@ -79,7 +79,7 @@ function controlsTable(): HTMLElement {
   const rows: [string[], string[], string][] = [
     [[DEV_CODES.fly], [DEV_PADS.fly], 'Take off into flight. Flying: glide down and land (you ride away, no crash). Gliding: fly on.'],
     [['ArrowLeft', 'ArrowRight'], ['PadLSLeft', 'PadLSRight'], 'Flying: turn'],
-    [['ArrowUp', 'ArrowDown'], ['PadLSUp', 'PadLSDown'], 'Flying: climb or dive'],
+    [['ArrowUp', 'ArrowDown'], ['PadLSUp', 'PadLSDown'], 'Flying: climb or dive (a dive drops almost straight down; Shift or RT held: a fast dive)'],
     [['ShiftLeft'], ['PadRT'], 'Flying: fast (held)'],
     [[DEV_CODES.space], [DEV_PADS.space], 'Flying: hover (held)'],
     [[DEV_CODES.aim], [DEV_PADS.aim], 'Hold to look through the scope; the arrows or the left stick aim (Shift or RT held: fine) and the rider coasts straight'],
