@@ -1,6 +1,6 @@
 import { BOARD_TYPES, boardType } from '../core/boards.ts';
-import { boardGear, customGraphic, customId, EDIT_PALETTE, gearBoard, gearType, graphicFromText, setSlotText, slotText, type Gear } from '../core/customSkis.ts';
-import { setWearSlotText, wearCells, wearFromText, wearPattern, wearSlot, wearSlotText, wornOutfit } from '../core/customWear.ts';
+import { boardGear, customGraphic, customId, gearBoard, gearType, graphicFromText, setSlotText, slotText, type Gear } from '../core/customSkis.ts';
+import { setWearSlotText, wearCells, wearFromText, wearPalette, wearPattern, wearSlot, wearSlotText, wornOutfit } from '../core/customWear.ts';
 import { GARMENTS, isCustomPattern, outfitFrom, type Garment, type Outfit } from '../core/outfit.ts';
 import { CUSTOM_SLOTS, SKI_TYPES, skiType, type SkiId } from '../core/skis.ts';
 import type { MarketItem } from '../online/market.ts';
@@ -30,7 +30,6 @@ export interface GlueHooks {
   slotsChanged: () => void;
 }
 
-const EDIT_HEXES = EDIT_PALETTE.map((c) => c.hex);
 /** Thumbnails' scale, canvas pixels a meter (the longest ski is about 160 px). */
 const PX_PER_M = 84;
 const BOARD_MAX_HALF = Math.max(...BOARD_TYPES.flatMap((t) => t.model.width.map(([, hw]) => hw)));
@@ -104,7 +103,7 @@ export function marketThumb(it: MarketItem): HTMLElement {
   } else if (it.kind === 'jacket' || it.kind === 'pants') {
     const read = wearFromText(it.kind, it.data);
     if (read) {
-      drawWear(canvas, wearPanels(it.kind), wearOffsets(it.kind), read.cells, EDIT_HEXES, WEAR_PX, EMPTY);
+      drawWear(canvas, wearPanels(it.kind), wearOffsets(it.kind), read.cells, read.colors, WEAR_PX, EMPTY);
       return canvas;
     }
   }
@@ -129,7 +128,7 @@ export function slotShare(kind: SlotKind, gearOrGarment: Gear | Garment, slot: n
     const cells = wearCells(kind, slot);
     if (!data || !cells) return null;
     const canvas = document.createElement('canvas');
-    drawWear(canvas, wearPanels(kind), wearOffsets(kind), cells, EDIT_HEXES, WEAR_PX, EMPTY);
+    drawWear(canvas, wearPanels(kind), wearOffsets(kind), cells, wearPalette(kind, slot), WEAR_PX, EMPTY);
     return { kind, type: '', data, look: '', what: `${kind === 'jacket' ? 'Jacket' : 'Pants'}: Custom ${slot + 1}`, thumb: canvas };
   }
   const gear = gearOrGarment as Gear;
@@ -174,7 +173,7 @@ async function slotFor(kind: SlotKind, gear: Gear | null, pick: SlotPick): Promi
     const painted = kind === 'jacket' || kind === 'pants' ? wearCells(kind, slot) !== null : customGraphic(gear!, slot) !== null;
     if (!painted) return slot;
     const canvas = document.createElement('canvas');
-    if (kind === 'jacket' || kind === 'pants') drawWear(canvas, wearPanels(kind), wearOffsets(kind), wearCells(kind, slot), EDIT_HEXES, WEAR_PX, EMPTY);
+    if (kind === 'jacket' || kind === 'pants') drawWear(canvas, wearPanels(kind), wearOffsets(kind), wearCells(kind, slot), wearPalette(kind, slot), WEAR_PX, EMPTY);
     else paintGear(canvas, gear!, customGraphic(gear!, slot) ?? EMPTY_GRAPHIC);
     thumbs.push(canvas);
   }

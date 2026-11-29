@@ -1599,6 +1599,12 @@ body {
   display: none;
 }
 
+/* Milestone 32: Delete under Share; its first click arms it, in the flag orange. */
+.ski-custom-acts .ski-delete.is-armed {
+  background: var(--flag);
+  color: var(--ink);
+}
+
 /*
  * The ski editor. The grid lies on a bench (the darker enamel) with a ruler
  * under it like a tape: the ends named, and the boots' place marked in the
@@ -1852,6 +1858,154 @@ body {
   display: grid;
   grid-template-columns: repeat(16, minmax(0, 1fr));
   gap: 4px;
+}
+
+/*
+ * Milestone 32: the slot's own colors (a row of chips like the palette's,
+ * dashed where a place is free) and the picker under them, in the editor's
+ * own style: a shade square and a hue strip with their marks, then the Hex
+ * box, the color they make and Add.
+ */
+.editor-own {
+  margin-top: 4px;
+}
+
+/* Mirror ends, sides and across on one row across both columns of the tools. */
+.editor-mirrors {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 4px;
+}
+
+.editor-mirrors .paint-part {
+  margin-right: 4px;
+}
+
+.editor-mirrors .editor-tool {
+  flex: 1;
+}
+
+.editor-own-gap {
+  aspect-ratio: 1;
+  min-width: 0;
+  max-height: 26px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.22);
+  background: repeating-linear-gradient(135deg, transparent 0 3px, rgb(255 255 255 / 0.07) 3px 5px);
+}
+
+.editor-own-gap[hidden],
+.editor-own .chip[hidden] {
+  display: none;
+}
+
+.editor-hex {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.editor-hex-box {
+  position: relative;
+  flex: none;
+  line-height: 0;
+}
+
+.editor-hex-box canvas {
+  display: block;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.25);
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.editor-hex-box canvas:focus {
+  outline: 3px solid var(--flag);
+  outline-offset: 2px;
+}
+
+.editor-hex-square {
+  width: 120px;
+  height: 64px;
+}
+
+.editor-hex-strip {
+  width: 16px;
+  height: 64px;
+}
+
+/* The shade's ring and the hue's bar, dark on light so they show on any color. */
+.editor-hex-ring {
+  position: absolute;
+  left: calc(var(--hex-x, 1) * 100%);
+  top: calc(var(--hex-y, 0) * 100%);
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--snow);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #142030;
+  pointer-events: none;
+}
+
+.editor-hex-bar {
+  position: absolute;
+  left: -3px;
+  right: -3px;
+  top: calc(var(--hex-hue, 0) * 100%);
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--snow);
+  box-shadow: 0 0 0 1px #142030;
+  pointer-events: none;
+}
+
+/* The box with its label beside it, then the color it makes and Add: as tall as the square. */
+.editor-hex-side {
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+}
+
+.editor-hex-input.text-box {
+  width: 6.4em;
+  min-height: 30px;
+  padding: 3px 8px;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-hex-row {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+}
+
+.editor-hex-preview.editor-swatch {
+  width: 30px;
+  height: 30px;
+}
+
+.editor-hex-add.editor-tool {
+  justify-content: center;
+  padding: 4px 14px;
+}
+
+.editor-hex-note {
+  min-height: 0;
+  margin: 4px 0 0;
+  color: var(--frost);
+  font-size: 13px;
+}
+
+.editor-hex-note:empty {
+  display: none;
 }
 
 .editor-tools {

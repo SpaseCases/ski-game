@@ -88,6 +88,8 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 - **Still needs play-testing:** all of its Check list in the milestone's section below.
 
 - **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
+- **Built on the PC (2026-11-29)** on `claude/m32-editors` from main `7e721e4`, instead of waiting for the cloud branch; a pull request is open for review, not merged. Case's picks: Mirror across and Same on both, last one on wins, key A, skis only; Delete empties the slot after one "Sure?", worn slots go back to stock or plain; PR 3's box and 8 own colors a slot, with a shade square and hue strip of the game's own in place of the browser's picker; shared designs keep the exact hex. PR 3's core and editor code was ported (not merged) without its snapping and its market cards. Also fixed: other riders' painted skis and boards drew stock in a lobby (src/multiplayer/looks.ts `sentGraphics`).
+- **To do after merging:** deploy the Worker (`cd worker && npm run deploy`, with Case's OK, right after the push), or the market refuses shares with own colors; then close PR 3.
 
 ### Milestone 33: multiplayer lobbies and other riders: reviewed and merged (2026-11-28)
 
@@ -182,7 +184,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 - **PR 3,** `claude/cosmetics-polish`, "Cosmetics polish: hex colors in the editors, ski bottoms in the marketplace":
   - It does milestone 32's item 3 (the hex picker: new src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors, src/multiplayer/looks.ts) and milestone 31's item 1 (ski bottoms in the market: src/ui/marketGlue.ts, marketPanel.ts, market.css).
   - It conflicts with PR 6 in market.css and marketGlue.ts, and it duplicates milestone 32.
-  - **Decide after milestone 32's review:** close it if 32's picker is the one kept, or take its picker into 32's branch if it's better.
+  - **Decided (2026-11-29):** milestone 32 took its box, its row of own colors and its save format (without the snapping); close it once 32 merges.
   - It may change what a saved design stores, so check old saves, the market and looks in a lobby.
 - **PR 4,** `claude/phone-screens`, "Phones: fit the screen, a sideways sign, install and play offline": this is early milestone 36 work, plus an installable app and offline play.
   - New: src/ui/phone.css, src/ui/phone.ts, src/core/offline.ts (a service worker, on touch screens only), tools/vite/offline.js, public/manifest.webmanifest, the icons and tools/icons/icons.ts.
@@ -228,7 +230,7 @@ Decided on 2026-11-28:
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
-| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | yes (the market takes own hex colors) | built on branch `claude/m32-editors` (PC session, 2026-11-29), pull request open, not merged; Worker not deployed |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
