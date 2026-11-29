@@ -25,7 +25,7 @@ Take one pull request at a time, in the merge order below:
 5. **Milestone 32,** once its branch is on GitHub. Bring it up to date with main first: it changes the editors, and possibly how the market packs designs, which 31 changed.
 6. **PR 3:** kept open as milestone 32's reference for the hex picker (Case, 2026-11-28; see 32's "Already built"); close it once 32 lands.
 7. **PR 5:** close it; main already has the fix.
-8. **PR 4:** kept open as milestone 36's reference (Case, 2026-11-28; see 36's "Already built"); close it once 36 lands.
+8. **PR 4:** closed 2026-11-29 once milestone 36 landed (f330c71); its branch is kept.
 
 A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code conflicts, only the docs. With the docs merged by hand, the title reads Play, Lobbies, Locker, Market, Settings, Cheats, Leaderboards: check that the title still fits 1366×768, and ask Case about the button order.
 
@@ -234,7 +234,7 @@ Decided on 2026-11-28:
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
-| 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | committed 2026-11-29 (the commit "Polish pass: milestone 36, mobile screens"), not pushed; PR 4 still open |
+| 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
 | 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
 
 ---
