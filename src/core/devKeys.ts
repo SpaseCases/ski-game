@@ -5,8 +5,12 @@
 // until the step reads them, and nothing while a menu is open or a box is
 // being typed in.
 
-/** The keys: take off and land, aim (held), fire; Space hovers while flying and fires while aiming. */
-export const DEV_CODES = { fly: 'KeyY', aim: 'KeyU', fire: 'KeyI', space: 'Space' } as const;
+/**
+ * The keys: take off and land, aim (held), fire; Space hovers while flying
+ * and fires while aiming. Milestone 35 (the user's pick): flight is on O, in
+ * a row with U and I; Y is the chat's (milestone 27), for everyone.
+ */
+export const DEV_CODES = { fly: 'KeyO', aim: 'KeyU', fire: 'KeyI', space: 'Space' } as const;
 
 export type DevKey = keyof typeof DEV_CODES;
 
