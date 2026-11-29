@@ -1,5 +1,169 @@
 # Polish pass: milestones 28 to 36
 
+## Cloud-built milestones waiting on review (added 2026-11-28)
+
+Cloud sessions built milestones 30, 31, 32, 33 and 35, each on its own branch. Milestones 30, 31, 33 and 35 have open pull requests that aren't merged. None of them has been play-tested, since the cloud has no browser. **They are built, not finished:** each one is done only after the PC session reviews it, Case says OK, and it's merged. The branches for 30, 31, 33 and 35 all start from `74a5fd0`, today's main, and each one also edits this file's status row and GAME_DESIGN.md's milestone list. Older pull requests 3, 4 and 5 (from 2026-11-24, based on `8830941`) are listed after them.
+
+### Review directions (for the PC session)
+
+Take one pull request at a time, in the merge order below:
+
+1. **Check out** its branch (`git fetch` first; `git switch <branch>`).
+2. **Read it for bugs:** the whole diff against main (`git diff main...<branch>`), plus each changed file around the change. Check the rules in CLAUDE.md: Worker-only online access, lazy chunks, obfuscation's `EXCLUDE` list for per-frame code, no allocation per frame, every number in config.ts, and try/catch on storage.
+3. **Play-test it in the browser:** Playwright (or the built-in browser) on `npm run dev`, plus a production build (`npm run build`, `npm run preview`) where frame time matters. Run the milestone's Check list (its section below) plus the "still needs play-testing" items listed here. Use the local Worker (`npm run dev` in worker/) and `?boards=test` for anything online, never the real collections. Check storage blocked, `embed-test.html` and the console every time. Run the sim baseline (byte-identical apart from what the PR says changes).
+4. **Fix issues on that branch:** commit to the branch, not to main. Push the branch only if Case says to.
+5. **Report to Case:** what was read, what was played and seen (with screenshots), what was fixed, what's still unchecked, and any choice that needs Case.
+6. **Merge only after Case says OK:** one pull request at a time. Before merging, bring the branch up to date with main (merge main into it) and resolve the conflicts on the branch. For this file's status row, keep main's wording and mark the milestone with its merge commit. For GAME_DESIGN.md's milestone list, keep every entry in milestone order. Then build and run a quick play-test again. Then merge, and push only when Case says to: pushing deploys the game to Pages and Firebase.
+7. **Deploy the Worker** after a merge that needs it (`cd worker && npm run deploy`), only with Case's OK, right after the push that carries it. Then mark the row here.
+
+### Merge order
+
+1. **PR 7, milestone 30:** it merges cleanly onto main, has no Worker change, and is mostly sim and maps code that no other pull request touches.
+2. **PR 6, milestone 31,** then deploy the Worker.
+3. **PR 8, milestone 33,** then deploy the Worker. It goes after 31 because both add a title button after Play, and it touches the most shared files (main.ts, style.css, config.ts, cornerMap.ts).
+4. **PR 9, milestone 35:** small, and no Worker change.
+5. **Milestone 32,** once its branch is on GitHub. Bring it up to date with main first: it changes the editors, and possibly how the market packs designs, which 31 changed.
+6. **PR 3:** decide after 32 (see below); most likely close it.
+7. **PR 5:** close it; main already has the fix.
+8. **PR 4:** hold it for milestone 36 (see below).
+
+A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code conflicts, only the docs. With the docs merged by hand, the title reads Play, Lobbies, Locker, Market, Settings, Cheats, Leaderboards: check that the title still fits 1366×768, and ask Case about the button order.
+
+### Milestone 30: avalanches and Proving Ground collision: built by cloud, waiting on review
+
+- **Pull request:** PR 7, branch `claude/m30-avalanches`, commits `3a97d51` (odds and cooldown), `47bf68a` (crack drape), `07893c0` (collision), plus docs.
+- **What was done:**
+  - Freeride's avalanche zones overlap, so one descent rolled up to 4 zones at 1 in 2. Now the odds are 1 in 5 (`chance` 0.2), with one roll a pass, and a release quiets every zone touching it for 2 minutes (Case: "Share it").
+  - The gap after a slide was the crack and front pieces floating up to 7.45 m over gullies. Each piece is now draped on the snow every 1.5 m.
+  - Every map's lift stations and huts are solid, as the boxes they're drawn as (Case: "All maps"). Proving Ground's booth and wheel housing are solid, and you still ski in under the housing.
+- **Main files changed:** src/sim/avalanche.ts, src/render/avalancheView.ts, src/sim/lift.ts (`stationObstacles`), src/sim/obstacles.ts (`boxObstacles`), src/maps/build.ts (lifts now built before obstacles), src/maps/decor.ts, src/config.ts (`avalanche`, `lift.housing` / `booth`, `obstacleBox`), tools/sim/avalanche.ts.
+- **Known conflicts:**
+  - Only docs (GAME_DESIGN.md, this file's status row).
+  - config.ts is also edited by 33 and 35, but it merged cleanly in the trial.
+  - `config.lift.housing` / `booth` must match `render/expressLift.ts station()` by hand.
+- **Deploy:** push only. No Worker or Firestore change.
+- **Still needs play-testing:**
+  - Ride Freeride's North face over and over and count the releases (no two in a row).
+  - Screenshots of the crack and the front on the snow across a gully and a rib.
+  - Ride into the Proving Ground booth and housing from every side, and ski under the housing.
+  - Freeride's lift stations and the huts on Big Air, Freeride, Proving Ground and Slalom.
+  - Frame time while a slide runs, on a production build (Low, CPU 4×). The cloud measured all 12 zones at once at 0.38 ms on a desktop.
+  - The embed and the console.
+
+### Milestone 31: marketplace: built by cloud, waiting on review
+
+- **Pull request:** PR 6, branch `claude/m31-marketplace`, one commit per item: `f28a312` (cards), `d14c47c` (creator delete), `a6376c6` (false offline), `693a493` (second hide stays), `9e732b6` (Market on the title), plus docs.
+- **What was done:**
+  - Skis and boards stand tips up, with tops and bases side by side, on narrower cards.
+  - Creators can delete their own designs with fewer than 3 uses. "Yours" means the board name it was shared under; anyone who types that name can delete it too.
+  - The false "Marketplace offline": `forget()` deleted up to 200 Cache API pages, which ran past Workers Free's 50 subrequests a request, so the Worker answered 502 after saving. Now it tracks at most 40 keys. This came from reading the code and wasn't reproduced locally.
+  - A design hidden twice stays hidden (`strikes`; the dev can Bring back).
+  - A Market plank on the title opens the Locker's Market tab.
+- **Main files changed:** worker/src/market.ts (routes `POST /v1/market/delete` and `/v1/market/restore`, strikes, the cron's paging), worker/src/store.ts, worker/src/firestore.ts, src/online/market.ts, src/online/marketRules.ts, src/ui/marketPanel.ts, src/ui/marketGlue.ts (`paintUpright`), src/ui/marketSigns.ts, src/ui/market.css, src/ui/lockerMenu.ts, src/ui/mainMenus.ts (title only), src/main.ts.
+- **Known conflicts:**
+  - Docs (GAME_DESIGN.md, this file).
+  - The title in src/ui/mainMenus.ts and src/main.ts with PR 8 (both add a button after Play). It merged cleanly in the trial, but check the order.
+  - PR 3 conflicts with it in src/ui/market.css and src/ui/marketGlue.ts (both redo the market's ski art).
+- **Deploy:** push, then the Worker (`cd worker && npm run deploy`). Delete, Bring back and the offline fix need it; without it, those routes answer 404. No Firestore index or rules change: the cron reuses the `hidden + hiddenAt` index. After deploying, check the Worker's Cloudflare logs around a share for subrequest errors.
+- **Still needs play-testing:**
+  - Against the local Worker:
+    - an upload with the network list open;
+    - deleting your own design at 0, 2 and 3 uses from the UI;
+    - a report, then the return, then a second report.
+  - The Market from the title and from the Locker.
+  - The cards' look, on skis, boards and jackets.
+  - The Worker stopped (it says offline).
+  - Storage blocked, the embed and the console.
+
+### Milestone 32: editors and custom slots: built by cloud, waiting on review
+
+- **Branch:** `claude/m32-editors`. As of 2026-11-28 it is **not on GitHub** (no branch, no pull request), so it can't be reviewed yet. The cloud session needs to push it and open a pull request.
+- **What it should hold:** Mirror across in the ski editor; deleting a custom slot; a hex color picker in both editors. If the saved format changes, the Worker's checks and src/multiplayer/looks.ts change too, and that means a Worker deploy.
+- **Known conflicts:** it overlaps PR 3, which also adds a hex color picker (src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors). If milestone 32's packing changed, it may also overlap milestone 31's market files.
+- **Deploy:** the Worker, only if the designs' format changed.
+- **Still needs play-testing:** all of its Check list in the milestone's section below.
+
+### Milestone 33: multiplayer lobbies and other riders: built by cloud, waiting on review
+
+- **Pull request:** PR 8, branch `claude/m33-lobbies`. Commits:
+  - `40c6ab4`: the Worker's every-map list;
+  - `6b6c37a`: the Lobbies list;
+  - `1ba4af0`: map select counts;
+  - `abe8475`: riders on the corner map;
+  - `32a0d9e`: the Locker preview;
+  - `822b39c` and `f974517`: docs.
+- **What was done:**
+  - The Lobbies list (on the title after Play, and in the pause grid after Map select) shows every open lobby on every map, with its title, map, riders and ping. It refreshes every 30 s or on Refresh. Full lobbies are greyed, and private ones stay out.
+  - Map select shows counts only while Ride with others is on. The game makes one every-map request every 30 s.
+  - Other riders show on the corner map as jacket-color dots (with names on the full trail map).
+  - The Locker preview hides other riders.
+  - The Worker: each lobby also reports to `lobbies-all`, and `GET /v1/mp/lobbies` with no map returns every map's lobbies. With the old Worker, the game falls back to one request per map.
+- **Main files changed:** worker/src/lobbies.ts, worker/src/room.ts, worker/src/index.ts, worker/test/mp.test.mjs, src/online/mpRules.ts, src/multiplayer/index.ts, src/multiplayer/screens.ts, src/multiplayer/multiplayer.css, src/ui/cornerMap.ts (a `Float32Array` of spots), src/ui/trailMap.ts, src/ui/mapSelect.ts, src/ui/mainMenus.ts, src/main.ts, src/style.css, src/config.ts.
+- **Known conflicts:**
+  - With PR 6: the title button after Play, in src/ui/mainMenus.ts and src/main.ts.
+  - With PR 3 and PR 5: src/style.css.
+  - With PR 7 and PR 9: src/config.ts.
+  - With PR 4: src/main.ts.
+  - Docs with every other pull request.
+  - In the trial merge after 30 and 31, the code merged cleanly.
+- **Deploy:** push, then the Worker (`cd worker && npm run deploy`).
+- **Still needs play-testing:**
+  - Three tabs against the local Worker:
+    - lobbies open on two maps;
+    - the list from the title and from the pause menu;
+    - joining from it, and a full lobby;
+    - the counts on map select;
+    - riders on the corner map and the trail map;
+    - the Locker preview with others nearby.
+  - The first load unchanged (the multiplayer chunk isn't fetched until it's needed).
+  - The Worker stopped (plain words).
+  - The READS quota with a school's worth of polling.
+  - Corner-map frame time on a production build.
+  - The embed and the console.
+
+### Milestone 35: dev powers: built by cloud, waiting on review
+
+- **Pull request:** PR 9, branch `claude/project-thread-9z8t5a`, commits `689be42` (mouse aim), `96e2196` (faster dive), `24b6692` (flight on O), plus docs.
+- **What was done:**
+  - While scoped, the aim follows the mouse (no pointer lock; `movementX/Y` over the canvas). The cursor is hidden, and an edge turn applies within 16 px of the window's edge. CLAUDE.md gets a dev-only exception.
+  - Down dives at 30 m/s, and Shift + Down (RT) at 70, mostly straight down. The landing glide sinks faster the higher you are.
+  - Dev flight takes off on O (the controller keeps Y). Y opens only the chat.
+  - Nobody without the dev unlock gets anything new.
+- **Main files changed:** src/core/devKeys.ts (`DevMouse`, `DEV_CODES.fly` → `KeyO`), src/render/devPowers.ts, src/sim/flight.ts, src/ui/devScope.ts, src/ui/devPowers.ts, src/config.ts (`dev.scope.mouse`, `fastDive`, `diveAccel`, `diveForward`), CLAUDE.md.
+- **Known conflicts:**
+  - Docs: in the trial (after 30), ARCHITECTURE.md and GAME_DESIGN.md conflicted.
+  - src/config.ts with 30 and 33, which merged cleanly.
+  - CLAUDE.md's mouse rule changes: Case should confirm the wording.
+- **Deploy:** push only. No Worker change.
+- **Still needs play-testing:** with a throwaway test nickname's hash, put back before committing:
+  - the mouse aim and the edge turn, and the keys and the mouse together;
+  - `movementX` at Windows display scales other than 100%;
+  - diving to the snow on each kind of ground;
+  - O taking off;
+  - Y opening the chat in a local lobby while O flies;
+  - nothing new in Controls without the unlock;
+  - scoped frame time on a production build (Low, CPU 4×);
+  - the embed and the console.
+
+### Older pull requests 3, 4 and 5 (2026-11-24, not part of a numbered milestone)
+
+- **PR 5,** `claude/pause-lobby-fix`, "Lobby button only in a lobby": main already has this exact fix (`.plank[hidden]` in src/style.css, milestone 29, `9fcba95`). **Close it unmerged.**
+- **PR 3,** `claude/cosmetics-polish`, "Cosmetics polish: hex colors in the editors, ski bottoms in the marketplace":
+  - It does milestone 32's item 3 (the hex picker: new src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors, src/multiplayer/looks.ts) and milestone 31's item 1 (ski bottoms in the market: src/ui/marketGlue.ts, marketPanel.ts, market.css).
+  - It conflicts with PR 6 in market.css and marketGlue.ts, and it duplicates milestone 32.
+  - **Decide after milestone 32's review:** close it if 32's picker is the one kept, or take its picker into 32's branch if it's better.
+  - It may change what a saved design stores, so check old saves, the market and looks in a lobby.
+- **PR 4,** `claude/phone-screens`, "Phones: fit the screen, a sideways sign, install and play offline": this is early milestone 36 work, plus an installable app and offline play.
+  - New: src/ui/phone.css, src/ui/phone.ts, src/core/offline.ts (a service worker, on touch screens only), tools/vite/offline.js, public/manifest.webmanifest, the icons and tools/icons/icons.ts.
+  - Changed: index.html (the viewport and the rotate sign), src/boot.ts, src/main.ts, firebase.json (`sw.js` with no cache), vite.config.ts.
+  - The offline copy isn't in milestone 36's plan, and a service worker can keep serving a stale build: Case decides whether it stays.
+  - In the trial merge after 30 to 35 it merged cleanly. Against main alone it conflicts in src/main.ts.
+  - **Hold it** until milestone 36, then review it as that milestone's starting point: its sizes, the 1366×768 baseline unchanged, phones at the sizes in 36's Check list.
+  - Its firebase.json change also applies to the five mirror sites.
+- Also on GitHub, with no pull request: `claude/worker-deploy-workflow` (`38e8842`), a manual GitHub Actions workflow to deploy the Worker from a phone. CLAUDE.md says the Worker is deployed by hand and never by the workflow, and the workflow would need a Cloudflare token kept as a GitHub secret. It needs Case's decision before anything is done with it.
+
+---
+
 Planned 2026-11-19 from the user's polish list. Each milestone reads one code area once. Order: 28 → 36. 34 (snowballs) comes after 33 because both read the multiplayer code and 34 builds on the rifle's ray; 36 (mobile screens) goes last because it touches every screen the others change. Added to on 2026-11-28 (after milestone 28): new items in 31, 32 and 33, and milestones 34 to 36 (the old 33, snowballs, is now 34).
 
 **How to start one:** in a fresh chat, type `Read docs/polish-milestones.md and complete milestone 28` (or 29, 30 and so on).
@@ -29,8 +193,12 @@ Decided on 2026-11-28:
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | not started |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | not started |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | not started |
+| 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | built by cloud, waiting on review (PR 7) |
+| 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | built by cloud, waiting on review (PR 6) |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | built by cloud, waiting on review (branch claude/m32-editors, not on GitHub yet) |
+| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | built by cloud, waiting on review (PR 8) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
-| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | not started |
+| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | built by cloud, waiting on review (PR 9) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
 
 ---
