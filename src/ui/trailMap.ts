@@ -639,7 +639,6 @@ export function drawFlags(g: CanvasRenderingContext2D, map: MapDef, f: Frame, pa
   });
 }
 
-/** The rider: a dot with an arrow pointing the way they face (radians), labeled You. */
 /** The other riders in a lobby: a dot in each one's jacket color with the name over it, faded while away. */
 function drawOthers(g: CanvasRenderingContext2D, f: Frame, others: readonly MapRider[]): void {
   g.save();
@@ -667,6 +666,7 @@ function drawOthers(g: CanvasRenderingContext2D, f: Frame, others: readonly MapR
   g.restore();
 }
 
+/** The rider: a dot with an arrow pointing the way they face (radians), labeled You. */
 function drawRider(g: CanvasRenderingContext2D, f: Frame, at: XZ, heading: number): void {
   const px = (p: XZ): [number, number] => toPage(f, p.x, p.z);
   {
