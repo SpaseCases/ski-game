@@ -29,7 +29,7 @@ Take one pull request at a time, in the merge order below:
 
 A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code conflicts, only the docs. With the docs merged by hand, the title reads Play, Lobbies, Locker, Market, Settings, Cheats, Leaderboards: check that the title still fits 1366×768, and ask Case about the button order.
 
-### Milestone 30: avalanches and Proving Ground collision: built by cloud, waiting on review
+### Milestone 30: avalanches and Proving Ground collision: reviewed and merged (2026-11-28)
 
 - **Pull request:** PR 7, branch `claude/m30-avalanches`, commits `3a97d51` (odds and cooldown), `47bf68a` (crack drape), `07893c0` (collision), plus docs.
 - **What was done:**
@@ -49,6 +49,8 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - Freeride's lift stations and the huts on Big Air, Freeride, Proving Ground and Slalom.
   - Frame time while a slide runs, on a production build (Low, CPU 4×). The cloud measured all 12 zones at once at 0.38 ms on a desktop.
   - The embed and the console.
+
+- **Review (2026-11-28, PC session):** no bugs found, nothing changed on the branch. Build clean; the sim baseline differs only in the avalanche tool and Freeride's fall-line runs (a hut near one start is now a box; the PR body said that tool was unchanged). Forced releases quiet their neighbours for 120 s, the 1-in-5 roll fired on the 2nd entry, then none in 10 more. Booths stop riders 3 to 5 m from their middle from 8 sides; riders still load at the mat and ski under the housing. Crack and front drape on the snow. All 12 slides at once cost about 0.3 ms a frame at CPU 4× (dev build). Map load unchanged, embed fine, console clean. Not checked: production frame time, storage blocked (untouched), Freeride's stations and huts one by one.
 
 ### Milestone 31: marketplace: built by cloud, waiting on review
 
@@ -189,7 +191,7 @@ Decided on 2026-11-28:
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
-| 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | built by cloud, waiting on review (PR 7) |
+| 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged into main 2026-11-28, not pushed yet |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | built by cloud, waiting on review (PR 6) |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | built by cloud, waiting on review (branch claude/m32-editors, not on GitHub yet) |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | built by cloud, waiting on review (PR 8) |
