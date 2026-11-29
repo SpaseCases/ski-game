@@ -11,7 +11,7 @@ import { boardGear, customId, deleteCustom, EDIT_PALETTE, OWN_COLORS, gearBoard,
 import { WEAR_TRIMS, wearSize } from './render/wearPanels.ts';
 import { deleteWear, loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
 import { BOARD_TYPES, boardType, mainColor, type BoardId } from './core/boards.ts';
-import { CUSTOM_PATTERNS, GARMENTS, HEADWEAR, loadOutfit, outfitFrom, PALETTE, PATTERNS, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
+import { GARMENTS, HEADWEAR, loadOutfit, LOOK_PATTERNS, outfitFrom, PALETTE, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
 import { SKI_TYPES, skiType, type SkiId } from './core/skis.ts';
 import {
   decorDensity,
@@ -624,7 +624,7 @@ function loadOnline(): Promise<Online> {
           palette: PALETTE.map((c) => c.hex),
           headwear: HEADWEAR.map((h) => h.id),
           // The stock patterns, then the painted slots (milestone 23 part 2: digits 4 to 6, which an older game draws plain).
-          patterns: [...PATTERNS.map((x) => x.id), ...CUSTOM_PATTERNS],
+          patterns: LOOK_PATTERNS,
           skis: SKI_TYPES.map((x) => x.id),
           boards: BOARD_TYPES.map((t) => ({ id: t.id, graphics: t.graphics.map((g) => g.id), colors: t.graphics.map((g) => mainColor(t, g)) })),
         },

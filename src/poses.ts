@@ -193,6 +193,9 @@ const PATTERN_LOOKS: Record<string, Partial<Outfit>> = {
   stripes: { jacket: '#22395e', jacketAccent: '#f1c93b', pants: '#2c3037', pantsAccent: '#ece8de' },
   blocks: { jacket: '#ece8de', jacketAccent: '#d33a3f', pants: '#2f5a45', pantsAccent: '#b8e330' },
   plaid: { jacket: '#d33a3f', jacketAccent: '#2c3037', pants: '#22395e', pantsAccent: '#8cc9e0' },
+  camo: { jacket: '#677a52', jacketAccent: '#2f5a45', pants: '#c8b07e', pantsAccent: '#677a52' },
+  // Milestone 37's Grands look: the So Faded jacket over dark pants, hood up.
+  faded: { pantsPattern: 'plain', pants: '#2c3037', headwear: 'hood' },
 };
 const LOOKS: (Entry | null)[] = [
   ...HEADWEAR.map(({ id, name }) => ({ name, note: 'Headwear', pose: STANCE, airborne: false, outfit: { headwear: id, ...HAT_COLORS[id] } })),
@@ -211,6 +214,9 @@ const LOOKS: (Entry | null)[] = [
     airborne: false,
     outfit: { jacketPattern: id, pantsPattern: id, ...PATTERN_LOOKS[id] },
   })),
+  // Milestone 37: the avalanche pack, from behind-ish in the stance and riding.
+  { name: 'Avy pack', note: 'The pack on, in its two colors', pose: STANCE, airborne: false, outfit: { pack: true } },
+  { name: 'Avy pack, riding', note: 'Carving, as the game draws it', ride: { speed: 12, lean: 0.85 }, airborne: false, outfit: { pack: true, headwear: 'hood', jacketPattern: 'faded' } },
   ...(['fullface', 'beanie', 'cap', 'bucket', 'hood', 'santa'] as const).map((id) => ({
     name: `${HEADWEAR.find((h) => h.id === id)!.name}, tucked`,
     note: 'Head down in a tuck',

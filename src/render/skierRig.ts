@@ -30,6 +30,7 @@ import { clothMaterial } from './cloth.ts';
 import type { PoseBuffer } from './poseBlend.ts';
 import { buildSkiGeometry } from './skiModel.ts';
 import type { PoseDef, Vec3 } from './skierPoses.ts';
+import { FADED_COLORS, FADED_CUFF, FADED_LINING, FADED_POCKET, printShades } from './camo.ts';
 import { BODY_PANEL, CUFFS, LEG_LEFT, LEG_RIGHT, POCKETS, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, WEAR_SPLIT, wearArt, wearOffsets, wearPanels } from './wearPanels.ts';
 
 // Low-poly freeskier: a roomy shell jacket down to the thighs, wide pants over
@@ -177,7 +178,7 @@ export class SkierRig {
 
     // The seat of the pants, under the jacket's hem.
     this.pelvis = add(buildPelvis(pants));
-    this.torso = add(buildTorso(jacket, outfit.headwear === 'hood'));
+    this.torso = add(buildTorso(jacket, outfit.headwear === 'hood', outfit));
     this.hem = new JacketLower(jacket);
     this.root.add(this.hem.mesh);
     this.head = add(buildHead(outfit));
@@ -207,6 +208,11 @@ export class SkierRig {
   /** Whether the skier carries poles (without them, the push is a skating step: see SkierView). A board never has them. */
   get hasPoles(): boolean {
     return this.outfit.poles && !this.boardMode;
+  }
+
+  /** How far the avalanche pack stands off the back (0 without it): the dev model slung there moves out by this. */
+  get packDepth(): number {
+    return this.outfit.pack ? PACK_DEPTH : 0;
   }
 
   /** True while riding a snowboard (setBoard). */
@@ -249,7 +255,7 @@ export class SkierRig {
       swap([this.pelvis], buildPelvis(pants));
       this.thighs.forEach((m, i) => swap([m], buildThigh(pants, i === 0 ? -1 : 1)));
     }
-    if (jacketChanged || hoodChanged) swap([this.torso], buildTorso(jacket, next.headwear === 'hood'));
+    if (jacketChanged || hoodChanged || changed('pack', 'packColor', 'packAccent')) swap([this.torso], buildTorso(jacket, next.headwear === 'hood', next));
     if (jacketChanged) {
       if (this.hem.recolor(jacket)) this.refitHem();
       this.upperArms.forEach((m, i) => swap([m], buildUpperArm(jacket, i === 0 ? -1 : 1)));
@@ -262,8 +268,8 @@ export class SkierRig {
         swap([m], this.boardMode ? buildBoardFoot(side, c.boots) : buildFoot(c.boots, buildSki(next, side)));
       });
     }
-    // The hood is the jacket's color.
-    if (changed('helmet', 'goggleFrame', 'goggleLens', 'goggleStrap', 'gaiter', 'headwear') || (next.headwear === 'hood' && changed('jacket'))) {
+    // The hood is the jacket's colors and pattern (milestone 37).
+    if (changed('helmet', 'goggleFrame', 'goggleLens', 'goggleStrap', 'gaiter', 'headwear') || (next.headwear === 'hood' && jacketChanged)) {
       swap([this.head], buildHead(next));
       this.setHeadwear();
     }
@@ -298,10 +304,12 @@ export class SkierRig {
       this.setShins(w, c.boots);
       return;
     }
-    swap([this.torso], buildTorso(w, this.outfit.headwear === 'hood'));
+    swap([this.torso], buildTorso(w, this.outfit.headwear === 'hood', this.outfit));
     if (this.hem.recolor(w)) this.refitHem();
     this.upperArms.forEach((m, i) => swap([m], buildUpperArm(w, i === 0 ? -1 : 1)));
     this.setForearms(w, c.mittens);
+    // The hood up shows the painted squares too.
+    if (this.outfit.headwear === 'hood') swap([this.head], buildHead(this.outfit));
   }
 
   /** Fits a lower jacket made again to the pose last applied (the stage's rig is posed only when its ride changes). */
@@ -625,18 +633,31 @@ interface Wear {
   squares: SquareColor | null;
   /** A painted garment's trims in their own colors (render/wearPanels.ts WEAR_TRIMS), null where they keep the garment's. */
   trims: (Color | null)[];
+  /** The hood's lining (milestone 37): a lighter shade of the jacket, or So Faded's grey. */
+  lining: Color;
 }
 type SquareColor = (panel: number, row: number, col: number) => Color;
 
 function wear(o: Outfit, garment: Garment): Wear {
   const g = GARMENTS.find((x) => x.id === garment)!;
   let pattern = o[g.pattern];
-  const base = new Color(o[garment]);
-  const accent = new Color(o[g.accent]);
+  const faded = pattern === 'faded';
+  // So Faded (milestone 37) keeps its own browns, whatever the Locker's colors.
+  const base = new Color(faded ? FADED_COLORS[1]! : o[garment]);
+  const accent = new Color(faded ? FADED_COLORS[4]! : o[g.accent]);
   const dark = base.clone().lerp(accent, 0.5).multiplyScalar(0.55);
   let squares: SquareColor | null = null;
   let trims: (Color | null)[] = [];
-  if (isCustomPattern(pattern)) {
+  const lining = faded ? new Color(FADED_LINING) : shade(base, 0.7);
+  if (pattern === 'camo' || faded) {
+    // The generated prints: a shade per square, on a painted garment's faces.
+    const shades = printShades(garment, faded ? 'faded' : 'camo');
+    const colors = faded ? FADED_COLORS.map((hex) => new Color(hex)) : [base, base.clone().lerp(accent, 0.5), accent, dark];
+    const panels = wearPanels(garment);
+    const at = wearOffsets(garment);
+    squares = (panel, row, col) => colors[shades[at[panel]! + row * panels[panel]!.cols + col]!] ?? base;
+    if (faded) trims = [new Color(FADED_CUFF), new Color(FADED_POCKET)];
+  } else if (isCustomPattern(pattern)) {
     // A custom slot with no squares (never painted, or not loaded: the pose gallery) is plain.
     const art = wearArt(garment, pattern);
     if (art) {
@@ -650,7 +671,7 @@ function wear(o: Outfit, garment: Garment): Wear {
       trims = art.trims.map((t) => palette[t] ?? null);
     } else pattern = 'plain';
   }
-  return { pattern, base, accent, dark, squares, trims };
+  return { pattern, base, accent, dark, squares, trims, lining };
 }
 
 /**
@@ -1020,9 +1041,11 @@ function buildPelvis(pants: Wear): BufferGeometry {
  * jacket is a JacketLower. Stripes are two bands round the chest; blocks
  * color the shoulders.
  */
-function buildTorso(w: Wear, hoodUp: boolean): BufferGeometry {
+function buildTorso(w: Wear, hoodUp: boolean, o: Outfit): BufferGeometry {
   const jacket = w.base;
   const dark = shade(jacket, 0.78);
+  // Milestone 37: the chest pocket takes the jacket's pocket trim when it has one.
+  const pocket = w.trims[POCKETS] ?? dark;
   const shell = BODY.spine - TORSO_BOTTOM;
   // Stripes and blocks need the shell cut into rows; the bands are whole rows.
   const shellRows = w.pattern === 'stripes' ? CHEST_ROWS : w.pattern === 'blocks' ? YOKE_ROWS : rows(w, shell);
@@ -1042,18 +1065,90 @@ function buildTorso(w: Wear, hoodUp: boolean): BufferGeometry {
     paint(garmentPrism(w, JACKET.waist, JACKET.chest, shell, LOWER_SEGMENTS, shellRows).translate(0, TORSO_BOTTOM, 0).scale(1, 1, JACKET.depth), body),
     paint(prism(0.116, 0.106, 0.09, 12).translate(0, 0.49, 0.008).scale(1, 1, 0.95), jacket),
     paint(new BoxGeometry(0.014, 0.21, 0.012).translate(0, 0.405, -0.155), FIXED.zip),
-    paint(new BoxGeometry(0.11, 0.085, 0.012).translate(-0.11, 0.38, -0.15), dark),
+    paint(new BoxGeometry(0.11, 0.085, 0.012).translate(-0.11, 0.38, -0.15), pocket),
     // Drawcord toggles hanging from the collar.
     paint(new BoxGeometry(0.012, 0.022, 0.012).translate(-0.03, 0.47, -0.118), FIXED.zip),
     paint(new BoxGeometry(0.012, 0.022, 0.012).translate(0.03, 0.47, -0.118), FIXED.zip),
   ];
+  if (w.pattern === 'faded') {
+    // So Faded: two chest pockets, each with a zip down its inner edge.
+    parts.push(paint(new BoxGeometry(0.11, 0.085, 0.012).translate(0.11, 0.38, -0.15), pocket));
+    for (const s of [-1, 1]) parts.push(paint(new BoxGeometry(0.008, 0.08, 0.004).translate(s * 0.062, 0.38, -0.157), FIXED.zip));
+  }
   if (!hoodUp) parts.push(paint(new SphereGeometry(0.135, 12, 8).scale(1.25, 0.6, 0.75).translate(0, 0.53, 0.135), dark));
+  if (o.pack) parts.push(...buildPack(o));
   // The shoulders take the body's top row (by their column round the chest).
   const shoulder = w.pattern === 'blocks' ? w.accent : cloth(w, { radius: 0.1, squares: { ...squares, row: () => 0 } });
   for (const s of [-1, 1]) {
     parts.push(paint(new IcosahedronGeometry(0.1, 1).translate(s * BODY.shoulderWidth, BODY.spine - BODY.shoulderDrop, 0), shoulder));
   }
   return merge(parts);
+}
+
+/**
+ * The avalanche airbag pack (milestone 37), in the chest's frame (+Z
+ * behind, +X the skier's left): its body against the back and the airbag's
+ * zipped lid on top, `front` the z of the body's face against the jacket.
+ * The straps run over the shoulders (`strapX` out from the middle) and down
+ * the chest, closing in toward `strapLow` at the bottom; the trigger handle
+ * hangs on the left strap.
+ */
+const PACK = { width: 0.25, depth: 0.1, bottom: 0.22, top: 0.475, lid: 0.075, front: 0.162, strapX: 0.132, strapLow: 0.106, strapW: 0.046, strapT: 0.014, over: 0.545, chest: -0.152, strapBottom: 0.315 };
+/** The trigger handle's red (the usual color, so it can be found without looking). */
+const PACK_TRIGGER = '#e3392c';
+/** How far the pack stands off the back (the dev model slung there moves out by this: devPowers.ts). */
+export const PACK_DEPTH = PACK.depth;
+const OCT = Math.cos(Math.PI / 8);
+
+/** An eight-sided block with flat faces to the sides, front and back, `taper` its top's share of the bottom. */
+function packBlock(width: number, height: number, depth: number, taper = 1): BufferGeometry {
+  return new CylinderGeometry(taper, 1, height, 8, 1, false, Math.PI / 8).scale(width / 2 / OCT, 1, depth / 2 / OCT);
+}
+
+function buildPack(o: Outfit): BufferGeometry[] {
+  const main = new Color(o.packColor);
+  const second = new Color(o.packAccent);
+  const P = PACK;
+  const z = P.front + P.depth / 2;
+  const back = P.front + P.depth;
+  const bodyTop = P.top - P.lid;
+  const bodyH = bodyTop - P.bottom;
+  const parts = [
+    // The body, and an outer pocket on its back with two compression straps over it.
+    paint(packBlock(P.width, bodyH, P.depth).translate(0, P.bottom + bodyH / 2, z), main),
+    paint(new BoxGeometry(P.width * 0.74, bodyH * 0.62, 0.014).translate(0, P.bottom + bodyH * 0.42, back + 0.004), shade(main, 0.84)),
+    // The airbag's lid, rounding in at the top, and its zip round the back and down both sides.
+    paint(packBlock(P.width * 1.02, P.lid, P.depth * 1.06, 0.82).translate(0, bodyTop + P.lid / 2, z), second),
+    paint(new BoxGeometry(P.width * 0.86, 0.007, 0.006).translate(0, bodyTop + 0.012, back + 0.004), FIXED.zip),
+    paint(new BoxGeometry(0.012, 0.016, 0.006).translate(P.width * 0.3, bodyTop + 0.004, back + 0.007), FIXED.zip),
+  ];
+  for (const s of [-1, 1]) {
+    parts.push(
+      paint(new BoxGeometry(0.022, bodyH * 0.9, 0.006).translate(s * P.width * 0.27, P.bottom + bodyH * 0.48, back + 0.012), second),
+      paint(new BoxGeometry(0.006, 0.007, P.depth * 0.8).translate(s * (P.width / 2 + 0.003), bodyTop + 0.012, z), FIXED.zip),
+      // A shoulder strap: up from the lid, over the shoulder, then down the chest, closing in.
+      paint(new BoxGeometry(P.strapW, 0.06, P.strapT).translate(s * P.strapX, P.over - 0.03, P.front + 0.008), second),
+      paint(new BoxGeometry(P.strapW, P.strapT, P.front - P.chest).translate(s * P.strapX, P.over, (P.front + P.chest) / 2), second),
+      paint(
+        new BoxGeometry(P.strapW, P.over - P.strapBottom, P.strapT)
+          .rotateZ(-s * Math.atan2(P.strapX - P.strapLow, P.over - P.strapBottom))
+          .translate(s * (P.strapX + P.strapLow) / 2, (P.over + P.strapBottom) / 2, P.chest),
+        second,
+      ),
+      // The hip belt's wings, from the pack's bottom corners round to the sides.
+      paint(new BoxGeometry(0.034, 0.045, 0.18).rotateY(-s * 0.585).translate(s * 0.18, 0.325, 0.095), second),
+    );
+  }
+  // The sternum strap and its buckle, then the trigger handle on the left strap: a holster and a red T-grip under it.
+  const at = (y: number): number => P.strapLow + ((y - P.strapBottom) / (P.over - P.strapBottom)) * (P.strapX - P.strapLow);
+  parts.push(
+    paint(new BoxGeometry(2 * at(0.4), 0.012, 0.008).translate(0, 0.4, P.chest - 0.012), second),
+    paint(new BoxGeometry(0.032, 0.022, 0.01).translate(0, 0.4, P.chest - 0.017), FIXED.zip),
+    paint(new BoxGeometry(0.04, 0.034, 0.012).translate(at(0.47), 0.47, P.chest - 0.012), shade(second, 0.7)),
+    paint(new BoxGeometry(0.013, 0.03, 0.012).translate(at(0.44), 0.445, P.chest - 0.016), PACK_TRIGGER),
+    paint(new BoxGeometry(0.052, 0.017, 0.017).translate(at(0.425), 0.425, P.chest - 0.02), PACK_TRIGGER),
+  );
+  return parts;
 }
 
 /** The chest shell's rows for stripes, and which rows are stripes (from the waist up); blocks color the top of YOKE_ROWS. */
@@ -1516,7 +1611,7 @@ function buildHead(o: Outfit): BufferGeometry {
       parts.push(...buildBucket(hat), buildStrap(o.goggleStrap, BUCKET.r - 0.01));
       break;
     case 'hood':
-      parts.push(...buildHelmet(hat, o.goggleStrap, true), ...buildHood(new Color(o.jacket)));
+      parts.push(...buildHelmet(hat, o.goggleStrap, true), ...buildHood(wear(o, 'jacket')));
       break;
     case 'santa':
       parts.push(...buildSantaBase(), buildStrap(o.goggleStrap, SANTA.r - 0.014));
@@ -1880,34 +1975,37 @@ function buildFaceShell(s: FaceShell, columns: number, scale: number, inward: bo
 }
 
 /**
- * The rolled edge round the shell's opening, from the outside over to the
- * lining (`lining` of the way out), bulging `bulge` m out in the middle.
+ * The rolled edge round the shell's opening on the skier's left (+X; the
+ * hood mirrors it with bothSides, so both sides are wound alike), from the
+ * outside over to the lining (`lining` of the way out), bulging `bulge(y)`
+ * m out in the middle.
  */
-function buildFaceRim(s: FaceShell, lining: number, bulge: number): BufferGeometry {
+function buildFaceRim(s: FaceShell, lining: number, bulge: (y: number) => number): BufferGeometry {
   const pos: number[] = [];
   const out = new Vector3();
   const mid = (o: Vector3, l: Vector3): Vector3 => {
     const m = o.clone().add(l).multiplyScalar(0.5);
     const flat = Math.hypot(m.x, m.z);
-    return m.set(m.x * (1 + bulge / flat), m.y, m.z * (1 + bulge / flat));
+    const b = bulge(m.y);
+    return m.set(m.x * (1 + b / flat), m.y, m.z * (1 + b / flat));
   };
-  for (const side of [1, -1]) {
-    for (let j = 1; j < s.rows.length; j++) {
-      const h0 = s.open(s.rows[j - 1]!);
-      const h1 = s.open(s.rows[j]!);
-      if (h0 === 0 && h1 === 0) continue;
-      const o0 = shellPoint(s, side * h0, j - 1, 1);
-      const o1 = shellPoint(s, side * h1, j, 1);
-      const l0 = shellPoint(s, side * h0, j - 1, lining);
-      const l1 = shellPoint(s, side * h1, j, lining);
-      const m0 = mid(o0, l0);
-      const m1 = mid(o1, l1);
-      // Facing into the opening (toward straight ahead) and forward.
-      const a = side * (h0 + h1) * 0.5;
-      out.set(-side * Math.cos(a), 0, -side * Math.sin(a)).add(fc.set(Math.sin(a), 0, -Math.cos(a)));
-      pos.push(...outward(o0, o1, m1, out), ...outward(o0, m1, m0, out));
-      pos.push(...outward(m0, m1, l1, out), ...outward(m0, l1, l0, out));
-    }
+  for (let j = 1; j < s.rows.length; j++) {
+    const h0 = s.open(s.rows[j - 1]!);
+    const h1 = s.open(s.rows[j]!);
+    if (h0 === 0 && h1 === 0) continue;
+    const o0 = shellPoint(s, h0, j - 1, 1);
+    const o1 = shellPoint(s, h1, j, 1);
+    const l0 = shellPoint(s, h0, j - 1, lining);
+    const l1 = shellPoint(s, h1, j, lining);
+    const m0 = mid(o0, l0);
+    const m1 = mid(o1, l1);
+    // Facing into the opening (toward straight ahead) and forward.
+    const a = (h0 + h1) * 0.5;
+    out.set(-Math.cos(a), 0, -Math.sin(a)).add(fc.set(Math.sin(a), 0, -Math.cos(a)));
+    // Copied: outward() reuses fc, so the next row mustn't read it.
+    const facing = out.clone();
+    pos.push(...outward(o0, o1, m1, facing), ...outward(o0, m1, m0, facing));
+    pos.push(...outward(m0, m1, l1, facing), ...outward(m0, l1, l0, facing));
   }
   const g = new BufferGeometry();
   g.setAttribute('position', new Float32BufferAttribute(pos, 3));
@@ -1916,26 +2014,33 @@ function buildFaceRim(s: FaceShell, lining: number, bulge: number): BufferGeomet
 }
 
 /**
- * Hood up over the helmet: the jacket's hood, puffy and roomy round the
- * helmet, its oval opening framing the goggles and the gaiter down to the
- * chin, where it closes into the collar. Lined in a darker shade (looking
- * in at the opening shows cloth, not nothing), with a rolled hem round the
- * opening.
+ * Hood up over the helmet (reworked in milestone 37: it was far too big and
+ * stood off the jacket): snug over the crown, about 2 cm clear of the
+ * helmet, fuller at the back where a hood hangs, its roomy oval opening
+ * framing the goggles and the gaiter down to the chin, tapering at the
+ * bottom into the collar. A small peak juts over the brow (the rim's roll
+ * grows there), a seam ridge runs over the top from the brow to the back,
+ * the hem round the opening is a little lighter, and two drawcords hang at
+ * the chin. Lined only where the opening shows the inside, in a lighter
+ * shade of the jacket (So Faded: its grey). The shell takes the jacket's
+ * pattern: plaid's check, blocks' second color (as the shoulders), and a
+ * painted or printed jacket's body squares, its top rows down the hood.
  */
 const HOOD_PROFILE: readonly (readonly [number, number])[] = [
-  [0.001, 0.368],
-  [0.062, 0.356],
-  [0.1, 0.335],
-  [0.127, 0.31],
-  [0.145, 0.285],
-  [0.155, 0.26],
-  [0.162, 0.21],
-  [0.162, 0.16],
-  [0.156, 0.11],
-  [0.15, 0.06],
-  [0.15, 0.035],
-  [0.157, 0.01],
-  [0.176, -0.025],
+  [0.001, 0.35],
+  [0.058, 0.341],
+  [0.094, 0.323],
+  [0.119, 0.299],
+  [0.136, 0.271],
+  [0.146, 0.241],
+  [0.151, 0.205],
+  [0.149, 0.17],
+  [0.143, 0.135],
+  [0.136, 0.1],
+  [0.13, 0.065],
+  [0.126, 0.035],
+  [0.126, 0.01],
+  [0.128, -0.022],
 ];
 /** The hood's radius at height y (from HOOD_PROFILE). */
 function hoodRadiusAt(y: number): number {
@@ -1946,25 +2051,168 @@ function hoodRadiusAt(y: number): number {
   }
   return HOOD_PROFILE[HOOD_PROFILE.length - 1]![0];
 }
-/** `wide`: the opening's half-angle at its widest; it runs from `chin` up to `brow`. */
-const HOOD = { long: 1.12, back: 0.012, lining: 0.9, wide: 1.0, chin: 0.035, brow: 0.29, hem: 0.009 };
+/**
+ * `long` and `back` stretch and move it like the helmet (a little more);
+ * `full`: how much roomier the back is; the opening's half-angle at its
+ * widest (`wide`), from `chin` up to `brow`; the lining `lining` of the way
+ * out, reaching `liningSpan` rad in from the opening's edge in
+ * `liningColumns`; the rim's roll (`hem`) and the peak's (`peak`, over the
+ * top `peakRise` m of the opening); the seam's half-width and height.
+ */
+const HOOD = {
+  long: 1.1,
+  back: 0.014,
+  full: 0.08,
+  wide: 1.12,
+  chin: 0.015,
+  brow: 0.3,
+  lining: 0.93,
+  liningSpan: 0.95,
+  liningColumns: 3,
+  hem: 0.006,
+  peak: 0.016,
+  peakRise: 0.07,
+  seam: 0.007,
+  seamUp: 0.004,
+  columns: 16,
+};
 const HOOD_SHELL: FaceShell = {
-  rows: [-0.025, 0.01, 0.035, 0.06, 0.085, 0.11, 0.135, 0.16, 0.185, 0.21, 0.235, 0.26, 0.285, 0.31, 0.335, 0.356, 0.368],
-  // A little roomier at the back, where a hood hangs off the head.
-  radius: (a, y) => hoodRadiusAt(y) * (1 + 0.06 * Math.max(0, -Math.cos(a))),
+  rows: [-0.022, 0.005, 0.03, 0.055, 0.08, 0.105, 0.13, 0.155, 0.18, 0.205, 0.23, 0.255, 0.28, 0.3, 0.318, 0.333, 0.344, 0.35],
+  radius: (a, y) => hoodRadiusAt(y) * (1 + HOOD.full * Math.max(0, -Math.cos(a))),
   open: (y) => {
     const t = (2 * y - HOOD.chin - HOOD.brow) / (HOOD.brow - HOOD.chin);
     return Math.abs(t) >= 1 ? 0 : HOOD.wide * (1 - t * t) ** 0.4;
   },
 };
+const WHITE = new Color('#ffffff');
 
-function buildHood(jacket: Color): BufferGeometry[] {
+function buildHood(w: Wear): BufferGeometry[] {
   const fit = (g: BufferGeometry): BufferGeometry => g.scale(1, 1, HOOD.long).translate(0, 0, HOOD.back);
-  return [
-    paint(fit(buildFaceShell(HOOD_SHELL, 12, 1, false)), jacket),
-    paint(fit(buildFaceShell(HOOD_SHELL, 6, HOOD.lining, true)), shade(jacket, 0.5)),
-    paint(fit(buildFaceRim(HOOD_SHELL, HOOD.lining, HOOD.hem)), shade(jacket, 0.84)),
+  const hem = w.base.clone().lerp(WHITE, 0.16);
+  const cord = (x: number): BufferGeometry[] => [
+    paint(fit(new BoxGeometry(0.006, 0.07, 0.006).translate(x, 0.02, -0.122)), FIXED.zip),
+    paint(fit(new BoxGeometry(0.013, 0.02, 0.013).translate(x, -0.02, -0.122)), FIXED.zip),
   ];
+  return [
+    paint(fit(buildFaceShell(HOOD_SHELL, HOOD.columns, 1, false)), hoodCloth(w)),
+    paint(fit(bothSides(buildHoodLining(HOOD_SHELL))), w.lining),
+    paint(fit(bothSides(buildFaceRim(HOOD_SHELL, HOOD.lining, hoodRoll))), hem),
+    paint(fit(buildHoodSeam(HOOD_SHELL)), shade(w.base, 0.82)),
+    ...cord(-0.058),
+    ...cord(0.058),
+  ];
+}
+
+/** The rim's roll at height y: the hem, growing into the peak over the top of the opening. */
+function hoodRoll(y: number): number {
+  return HOOD.hem + HOOD.peak * smooth01((y - (HOOD.brow - HOOD.peakRise)) / HOOD.peakRise);
+}
+
+/** The hood shell's color per face: from the jacket's pattern (see buildHood). */
+function hoodCloth(w: Wear): Color | FaceColor {
+  switch (w.pattern) {
+    case 'plain':
+    case 'stripes':
+      return w.base;
+    case 'blocks':
+      return w.accent;
+    case 'plaid':
+      return (c) => plaidCell(w, Math.floor((around(c) * 0.14) / PLAID_BAND), Math.floor(c.y / PLAID_ROW));
+    default: {
+      const square = w.squares;
+      if (!square) return w.base;
+      const cols = BODY_COLS;
+      const top = HOOD_SHELL.rows[HOOD_SHELL.rows.length - 1]!;
+      return (c) => {
+        // Round from the back through the skier's right (as the body panel), its top rows down the hood.
+        const col = Math.min(cols - 1, Math.floor(((around(c) + Math.PI) / TAU) * cols));
+        const row = Math.min(HOOD_ROWS - 1, Math.max(0, Math.floor(((top - c.y) / (top - HOOD_SHELL.rows[0]!)) * HOOD_ROWS)));
+        return square(BODY_PANEL, row, ((col % cols) + cols) % cols);
+      };
+    }
+  }
+}
+/** The body panel's columns, and how many of its top rows run down the hood. */
+const BODY_COLS = wearPanels('jacket')[BODY_PANEL]!.cols;
+const HOOD_ROWS = 8;
+
+/** A geometry built on the skier's left (+X) side, with its mirror on the right. */
+function bothSides(left: BufferGeometry): BufferGeometry {
+  const right = left.clone().scale(-1, 1, 1);
+  flipWinding(right);
+  right.computeVertexNormals();
+  const g = mergeGeometries([left, right]);
+  if (!g) throw new Error('Skier: could not mirror a part');
+  left.dispose();
+  right.dispose();
+  return g;
+}
+
+/**
+ * The lining on the skier's left (mirrored by bothSides): from the opening's
+ * edge `liningSpan` rad round, on every ring the opening shows into
+ * (above the brow and below the chin, from straight ahead), facing in.
+ */
+function buildHoodLining(s: FaceShell): BufferGeometry {
+  const n = HOOD.liningColumns;
+  const ring = (j: number): Vector3[] => {
+    const from = s.open(s.rows[j]!);
+    const points: Vector3[] = [];
+    for (let i = 0; i <= n; i++) points.push(shellPoint(s, from + (HOOD.liningSpan * i) / n, j, HOOD.lining));
+    return points;
+  };
+  const pos: number[] = [];
+  const out = new Vector3();
+  let lower = ring(0);
+  for (let j = 1; j < s.rows.length; j++) {
+    const upper = ring(j);
+    for (let i = 0; i < n; i++) {
+      const a0 = lower[i]!;
+      const a1 = lower[i + 1]!;
+      const b0 = upper[i]!;
+      const b1 = upper[i + 1]!;
+      out.copy(a0).add(b1).setY(0).multiplyScalar(-1);
+      pos.push(...outward(a0, a1, b1, out), ...outward(a0, b1, b0, out));
+    }
+    lower = upper;
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+/**
+ * The seam over the top: a low ridge on the middle line from the brow over
+ * the crown and down the back, where the hood's two halves are sewn.
+ */
+function buildHoodSeam(s: FaceShell): BufferGeometry {
+  const line: Vector3[] = [];
+  const last = s.rows.length - 1;
+  // Up the back from the hood's middle height, then over the top and down the front to the brow.
+  for (let j = 4; j <= last; j++) line.push(shellPoint(s, Math.PI, j, 1));
+  for (let j = last - 1; j >= 0 && s.rows[j]! >= HOOD.brow; j--) line.push(shellPoint(s, 0, j, 1));
+  const pos: number[] = [];
+  const out = new Vector3();
+  const middle = new Vector3(0, GOGGLE_Y, 0);
+  const lift = (p: Vector3, k: number): Vector3 => p.clone().add(out.copy(p).sub(middle).normalize().multiplyScalar(k));
+  for (let i = 1; i < line.length; i++) {
+    const p0 = line[i - 1]!;
+    const p1 = line[i]!;
+    const r0 = lift(p0, HOOD.seamUp);
+    const r1 = lift(p1, HOOD.seamUp);
+    for (const x of [-HOOD.seam, HOOD.seam]) {
+      const e0 = lift(p0.clone().setX(x), 0.0005);
+      const e1 = lift(p1.clone().setX(x), 0.0005);
+      out.copy(p0).add(p1).multiplyScalar(0.5).sub(middle);
+      out.x += x * 4;
+      pos.push(...outward(e0, e1, r1, out), ...outward(e0, r1, r0, out));
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /**
@@ -2308,7 +2556,7 @@ function carvedPanel(top: AngleFn, bottom: AngleFn, a0: number, a1: number, segm
  * -X (out and forward).
  */
 function buildUpperArm(w: Wear, side: number): BufferGeometry {
-  // The pocket takes the sleeve's color.
+  // The pocket takes the sleeve's color, or the jacket's pocket trim (milestone 37).
   const jacket = w.pattern === 'blocks' ? w.accent : w.base;
   const length = BODY.upperArm;
   // Stripes: two bands round the sleeve (whole rows); blocks: the whole upper sleeve.
@@ -2332,7 +2580,7 @@ function buildUpperArm(w: Wear, side: number): BufferGeometry {
     const pocket = (g: BufferGeometry, out: number, y: number): BufferGeometry =>
       g.rotateY(face).translate(Math.cos(face) * out, y, -Math.sin(face) * out);
     parts.push(
-      paint(pocket(new BoxGeometry(0.02, 0.08, 0.07), 0.074, 0.11), shade(jacket, 0.88)),
+      paint(pocket(new BoxGeometry(0.02, 0.08, 0.07), 0.074, 0.11), w.trims[POCKETS] ?? shade(jacket, 0.88)),
       paint(pocket(new BoxGeometry(0.022, 0.006, 0.06), 0.076, 0.075), FIXED.zip),
     );
   }
@@ -2353,7 +2601,8 @@ function buildForearm(w: Wear, mitten: Color, side: number): BufferGeometry {
   const squares: Squares = { panel: side < 0 ? SLEEVE_LEFT : SLEEVE_RIGHT, grid: fineGrid(grid), rows: n * F, row: (r) => rows(w, BODY.upperArm) * F + r, col: FOREARM_COLS[side < 0 ? 0 : 1] };
   return merge([
     paint(garmentPrism(w, 0.076, 0.084, f, grid.sides, n), cloth(w, { grid, squares })),
-    paint(prism(0.087, 0.087, 0.025, 9).translate(0, f - 0.03, 0), shade(jacket, 0.78)),
+    // The cuff: the jacket's cuff trim when it has one (milestone 37).
+    paint(prism(0.087, 0.087, 0.025, 9).translate(0, f - 0.03, 0), w.trims[CUFFS] ?? shade(jacket, 0.78)),
     paint(prism(0.058, 0.056, 0.05, 10).translate(0, f - 0.01, 0), shade(mitten, 0.74)),
     // A big mitt with a clear thumb, and a darker band over the knuckles.
     paint(new CapsuleGeometry(0.045, 0.055, 3, 10).scale(1.05, 1, 0.84).translate(0, f + BODY.hand, 0), mitten),

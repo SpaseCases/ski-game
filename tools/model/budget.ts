@@ -141,3 +141,17 @@ for (const t of BOARD_TYPES) {
   const base = count(DEFAULT_OUTFIT);
   console.log(`dev powers: carried model 1 draw call, ${tris} triangles; default rider with it ${base.calls + 1} draw calls, ${base.tris + tris} triangles`);
 }
+
+// Milestone 37's avalanche pack: merged into the torso (no draw call of its
+// own). The default rider with it, and with the worst look above (the hood,
+// a painted jacket and pants, the big ski). After the dev line, so every line
+// above stays the same.
+{
+  const big = SKI_TYPES.find((t) => t.id === 'big')!;
+  const plain = count({ ...DEFAULT_OUTFIT, pack: true });
+  const base = count(DEFAULT_OUTFIT);
+  const worstLook = { ...DEFAULT_OUTFIT, headwear: 'hood' as const, jacketPattern: 'faded' as const, pantsPattern: 'faded' as const, ski: big.id, skiGraphic: big.graphics[0]!.id };
+  const w0 = count(worstLook);
+  const w1 = count({ ...worstLook, pack: true });
+  console.log(`avy pack: default rider ${plain.calls} draw calls, ${plain.tris} triangles (+${plain.tris - base.tris}); hood, So Faded, big ski ${w1.calls} draw calls, ${w1.tris} triangles (+${w1.tris - w0.tris})`);
+}

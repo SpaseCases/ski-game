@@ -6,7 +6,8 @@
 // and where the editor draws it. A garment's squares are one array of
 // palette indices, panel after panel, each row by row. render/skierRig.ts
 // paints its faces from it (the garment's own Locker color still colors the
-// collar, cuffs, pockets, hood and hem trim); core/customWear.ts keeps the
+// collar and hem trim, and the cuffs and pockets unless they have their own;
+// since milestone 37 the hood takes the body's squares); core/customWear.ts keeps the
 // slots and saves them; ui/wearEditor.ts paints them. Kept free of imports
 // and text: it sits in the chunk the pose gallery shares, and the rig reads
 // it per face only when a garment is rebuilt.
@@ -103,9 +104,11 @@ export function layoutSize(garment: WearGarment): { width: number; height: numbe
 /**
  * The trims a painted garment can color on their own (the user's ask): the
  * pants' cuffs (the folds at the hem) and pockets (the cargo pockets and
- * their flaps). The jacket has none; its trims keep its Locker color.
+ * their flaps); since milestone 37 the jacket's too, its cuffs (the band at
+ * each wrist) and pockets (the chest pocket and the one on the left arm).
+ * A slot saved before then has no jacket trims, so they keep its color.
  */
-export const WEAR_TRIMS: Record<WearGarment, number> = { jacket: 0, pants: 2 };
+export const WEAR_TRIMS: Record<WearGarment, number> = { jacket: 2, pants: 2 };
 export const CUFFS = 0;
 export const POCKETS = 1;
 

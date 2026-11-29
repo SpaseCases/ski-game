@@ -66,7 +66,7 @@ const HINTS = [
   [['Esc'], 'Done'],
 ] as const;
 /** The pants' too: their cuffs and pockets. */
-const PANTS_HINTS = [...HINTS.slice(0, 6), [['C', 'O'], 'Cuffs, pockets'], ...HINTS.slice(6)] as const;
+const TRIM_HINTS = [...HINTS.slice(0, 6), [['C', 'O'], 'Cuffs, pockets'], ...HINTS.slice(6)] as const;
 
 export class WearEditorScreen implements Screen, StageWindow {
   readonly el: HTMLElement;
@@ -175,7 +175,7 @@ export class WearEditorScreen implements Screen, StageWindow {
       swatch.className = pattern ? 'pattern-swatch' : 'editor-blank';
       const name = pattern ? PATTERNS.find((p) => p.id === pattern)!.name : 'Blank';
       tile.append(swatch, text(name));
-      tile.title = pattern ? `${name} in the garment’s two colors` : 'Every square in the picked color';
+      tile.title = pattern === 'faded' ? `${name} in its own browns, cuffs and pockets too` : pattern ? `${name} in the garment’s two colors` : 'Every square in the picked color';
       tile.addEventListener('click', () => this.startFrom(pattern));
       this.starts.appendChild(tile);
       this.startSwatches.push({ el: swatch, pattern });
@@ -243,10 +243,10 @@ export class WearEditorScreen implements Screen, StageWindow {
     const clear = toolButton('Clear', '', () => this.fillAll());
     clear.title = 'Paint every square in the picked color';
     tools.append(this.mirrorButton, this.undoButton, clear);
-    // The pants' cuffs and pockets in the picked color (pressed again, back to the pants' own color).
+    // The cuffs and pockets in the picked color (pressed again, back to the garment's own color): the pants', and the jacket's since milestone 37.
     for (const [name, key, title] of [
-      ['Cuffs', 'C', 'The folds at the hem take the picked color (again: the pants color)'],
-      ['Pockets', 'O', 'The pockets and their flaps take the picked color (again: the pants color)'],
+      ['Cuffs', 'C', 'The cuffs take the picked color (again: the garment’s own color)'],
+      ['Pockets', 'O', 'The pockets take the picked color (again: the garment’s own color)'],
     ] as const) {
       const i = this.trimButtons.length;
       const button = toolButton(name, key, () => this.setTrim(i));
@@ -331,9 +331,9 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.el.setAttribute('aria-label', heading);
     this.sub.textContent =
       garment === 'jacket'
-        ? `Custom ${slot + 1} for your jacket: every square of it, laid flat with the front in the middle. The collar, cuffs, pockets, hood and hem stay your jacket color. It saves as you paint.`
+        ? `Custom ${slot + 1} for your jacket: every square of it, laid flat with the front in the middle. The hood takes the body’s squares; Cuffs and Pockets give the cuffs and pockets a color of their own; the collar and hem stay your jacket color. It saves as you paint.`
         : `Custom ${slot + 1} for your pants: the seat and both legs, hip to hem, laid flat with the front in the middle. Cuffs and Pockets give the hem's folds and the pockets a color of their own. It saves as you paint.`;
-    setHints(this.foot, garment === 'pants' ? PANTS_HINTS : HINTS, EDITOR_PAD_HINTS);
+    setHints(this.foot, TRIM_HINTS, EDITOR_PAD_HINTS);
     saveCustomWear();
     this.hooks.wear(garment, slot);
   }
@@ -426,7 +426,6 @@ export class WearEditorScreen implements Screen, StageWindow {
         return true;
       case 'c':
       case 'o':
-        if (this.garment !== 'pants') return false;
         this.setTrim(key === 'c' ? CUFFS : POCKETS);
         return true;
       case 'i': {
@@ -483,7 +482,8 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.remember();
     const o = this.hooks.get();
     const g = GARMENTS.find((x) => x.id === this.garment)!;
-    fillStock(this.garment, this.slot, pattern, o[g.id], o[g.accent]);
+    fillStock(this.garment, this.slot, pattern, o[g.id], o[g.accent], (i) => this.undo.some((u) => u.cells.includes(i) || u.trims.includes(i)));
+    this.sync();
     this.changed();
     this.save();
   }
@@ -506,7 +506,7 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.sync();
   }
 
-  /** A trim (the pants' cuffs or pockets) in the picked color, or back to the pants' own color when it already has it. */
+  /** A trim (the cuffs or pockets) in the picked color, or back to the garment's own color when it already has it. */
   private setTrim(i: number): void {
     const t = wearTrims(this.garment, this.slot);
     if (i >= t.length) return;

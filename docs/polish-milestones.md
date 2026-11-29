@@ -178,6 +178,27 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - **Not checked:** a real mouse at a Windows display scale (the PR's note on `movementX` in device pixels; `dev.scope.mouse` tunes it).
   - **Deploy after merging:** push only.
 
+### Milestone 37: cosmetics: built by cloud, waiting on review (2026-11-29)
+
+- **Branch:** `claude/project-thread-pce6sv`, from main at the merged M32 (PR 11). One pull request; not merged, not play-tested (the cloud has no browser, Case's choice).
+- **Case's asks (2026-11-29):** the hood is too big, sits badly on the jacket and doesn't take its patterns; the jacket's cuffs and pockets can't be colored (also in the custom design system); a new camo design; his own jacket, the Armada Grands 3L in So Faded, nearly one for one; a toggleable avy backpack in a main and a second color; the marketplace to show each design's author.
+- **What was done:**
+  - **Hood:** `render/skierRig.ts buildHood` (and `HOOD_PROFILE`, `HOOD`, `HOOD_SHELL`, `hoodCloth`, `buildHoodLining`, `buildHoodSeam`, `bothSides`, `hoodRoll`). About 2 cm over the helmet instead of 4, sitting into the collar, a small peak, a seam down the back, a lighter hem, two drawcords, a lining only round the opening (light grey on So Faded), and the jacket's pattern on it (stripes and plain in the jacket color, blocks in the second color, plaid by angle and height, painted designs and the prints from the body panel's squares). `buildFaceRim` now builds one side and mirrors it, which fixes the jagged triangles on one side of the opening. The head rebuilds when the jacket changes with the hood up, and in `repaintWear`.
+  - **Jacket cuffs and pockets:** `WEAR_TRIMS.jacket` and `marketRules.ts WEAR_TRIM_COUNT.jacket` are 2 (the pants' format: `cells|trims|own`, so older slots load with no trims). `buildForearm` (cuffs), `buildTorso` (chest pocket) and `buildUpperArm` (sleeve pocket) read `Wear.trims`. The garment editor's Cuffs (C) and Pockets (O) now work on the jacket (`ui/wearEditor.ts`).
+  - **Camo and So Faded:** `render/camo.ts printShades`, `PATTERNS` and `LOOK_PATTERNS` in `core/outfit.ts` (`ownColors`: So Faded ignores the Locker colors, which the Locker greys out and the second color hides), `wear()` in the rig, `customWear.ts fillStock`/`fillPrint` (the editor's Start from, exact colors as the slot's own), `lockerMenu.ts patternSwatch`, `online/look.ts`. So Faded also adds a second chest pocket and two chest zips. It's an approximation in the game's own colors and code, no Armada logos or art.
+  - **Avy pack:** `Outfit.pack`, `packColor` (default Cherry), `packAccent` (default Coal), `PACK_PARTS`; `skierRig.ts buildPack` merged into the torso (no new draw call), rebuilt on a pack change; the Locker's Avy pack Off / On switch and two color rows; three characters appended to a look when it's on; the dev model on the back moves out by `SkierRig.packDepth` (`render/devPowers.ts`).
+  - **Market author:** `ui/marketPanel.ts` and `ui/market.css` `.mk-author`: the "by name" was at the end of a one-line, cut-off description on narrow cards; it's its own line now. The Worker already sends the name: no Worker change.
+- **Format changes (additive, Case asked for them):** the outfit gains `pack`, `packColor`, `packAccent` (older saves, looks and other games read none); a look gains three characters with the pack on (LOOK_FORMAT already allows 24); pattern ids `camo` and `faded` (an older game reads them as plain).
+- **Worker deploy needed:** for a jacket share that colors its cuffs or pockets (`WEAR_TRIM_COUNT`), and an outfit share carrying one. The deployed Worker refuses those until `cd worker && npm run deploy`. Everything else works without it.
+- **Checks run in the cloud:** `npm run build` clean; every sim output byte-identical to the baseline; budget: hood 6,818 → 7,114 triangles, worst stock look 9,208 (hood, plaid, big ski) → 9,504 for plaid, but the new prints use painted-garment faces, so the worst look is now So Faded with the hood and the big ski at 12,944 (a painted garment was already 12,908); the pack adds 304 and no draw call. Clearance: the hood's points inside the body 3,546 → 4,104 (helmet baseline 4,998); with the pack on 4,872 (the pack's top sits low so the hood clears it in a tuck).
+- **Still needs play-testing (PC session):**
+  - The hood from the front, three-quarter, side and back in a few jacket colors and each pattern, in the Locker and riding; nothing poking through the helmet or goggles.
+  - So Faded next to photos of the real jacket; Camo in a few color pairs.
+  - The pack in the Locker and riding, with the hood up and down, every grab and the tuck (arms and hood against it), on skis and a board; the dev rifle slung over it.
+  - Jacket cuffs and pockets in the editor, saved, reloaded, shared to the market (`?boards=test`, local Worker) and used.
+  - Market cards' author line at the narrowest card width; the leaderboard look with the pack.
+  - Frame time on a production build at Low (CPU 4×); storage blocked; the embed; the console.
+
 ### Older pull requests 3, 4 and 5 (2026-11-24, not part of a numbered milestone)
 
 - **PR 5,** `claude/pause-lobby-fix`, "Lobby button only in a lobby": main already has this exact fix (`.plank[hidden]` in src/style.css, milestone 29, `9fcba95`). **Close it unmerged.**
@@ -235,7 +256,7 @@ Decided on 2026-11-28:
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
-| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), a Camo pattern, his Armada Grands 3L in So Faded, an avy airbag pack in two colors, the marketplace's author | yes (the market takes jacket trims) | built by cloud on branch `claude/project-thread-pce6sv` (2026-11-29), PR open, not merged or play-tested |
 
 ---
 

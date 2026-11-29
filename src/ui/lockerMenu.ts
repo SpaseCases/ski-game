@@ -6,10 +6,13 @@ import {
   GARMENTS,
   HEADWEAR,
   isCustomPattern,
+  ownColors,
+  PACK_PARTS,
   PALETTE,
   PATTERNS,
   WEAR_SLOTS,
   type ColorPart,
+  type PackPart,
   type Garment,
   type Headwear,
   type Outfit,
@@ -19,6 +22,7 @@ import { BOARD_TYPES, boardGraphic, boardStats, boardType, type BoardId } from '
 import { boardGear, customGraphic, customId, gearBoard, gearType, type Gear } from '../core/customSkis.ts';
 import { wearCells, wearPalette, wearPattern } from '../core/customWear.ts';
 import { wearOffsets, wearPanels } from '../render/wearPanels.ts';
+import { FADED_COLORS } from '../render/camo.ts';
 import {
   CUSTOM_SLOTS,
   riseAt,
@@ -148,6 +152,9 @@ export class LockerScreen implements Screen, StageWindow {
   private readonly panels: HTMLElement[] = [];
   private readonly headwear = new Map<Headwear, HTMLButtonElement>();
   private readonly rows = new Map<ColorPart, PaintRow>();
+  /** The avalanche pack (milestone 37): Off / On, and its two colors' strips (shown while it's on). */
+  private readonly packButtons: HTMLButtonElement[] = [];
+  private readonly packRows = new Map<PackPart, PaintRow>();
   /** Each garment's pattern tiles and second-color strip. */
   private readonly patterns = new Map<Garment, { name: HTMLElement; tiles: Map<Pattern, HTMLButtonElement>; accent: PaintRow }>();
   /** Each garment's custom slots: the pick button, its note and its thumbnail. */
@@ -303,6 +310,19 @@ export class LockerScreen implements Screen, StageWindow {
       this.rows.set(id, row);
       const garment = GARMENTS.find((g) => g.id === id);
       if (garment) this.buildPattern(panel, garment);
+    }
+
+    // Milestone 37: an avalanche airbag pack on the back, in a main and a second color.
+    const pack = switchRow('Avy pack', 'pack-row', [
+      ['Off', () => this.pick({ pack: false })],
+      ['On', () => this.pick({ pack: true })],
+    ]);
+    this.packButtons.push(...pack.buttons);
+    panel.appendChild(pack.row);
+    for (const { id, name } of PACK_PARTS) {
+      const row = paintRow(name, (hex) => this.pick({ [id]: hex }));
+      panel.appendChild(row.row);
+      this.packRows.set(id, row);
     }
   }
 
@@ -696,8 +716,17 @@ export class LockerScreen implements Screen, StageWindow {
       const r = this.rows.get(id)!;
       for (const [hex, chip] of r.chips) chip.setAttribute('aria-pressed', String(o[id] === hex));
       const hidden = o.headwear === 'pumpkin' && (id === 'helmet' || id === 'goggleFrame' || id === 'goggleLens' || id === 'goggleStrap' || id === 'gaiter');
-      r.row.classList.toggle('is-covered', hidden);
-      r.name.textContent = hidden ? `${colorName(o[id])}, under the pumpkin` : colorName(o[id]);
+      // So Faded (milestone 37) wears its own browns, whatever the garment's color.
+      const own = GARMENTS.some((g) => g.id === id && ownColors(o[g.pattern]));
+      r.row.classList.toggle('is-covered', hidden || own);
+      r.name.textContent = hidden ? `${colorName(o[id])}, under the pumpkin` : own ? `${colorName(o[id])}, under So Faded` : colorName(o[id]);
+    }
+    this.packButtons.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 1) === o.pack)));
+    for (const { id } of PACK_PARTS) {
+      const r = this.packRows.get(id)!;
+      r.row.hidden = !o.pack;
+      for (const [hex, chip] of r.chips) chip.setAttribute('aria-pressed', String(o[id] === hex));
+      r.name.textContent = colorName(o[id]);
     }
     for (const g of GARMENTS) {
       const p = this.patterns.get(g.id)!;
@@ -709,7 +738,7 @@ export class LockerScreen implements Screen, StageWindow {
       const custom = isCustomPattern(pattern);
       p.name.textContent = custom ? `Custom ${pattern.slice(7)}` : PATTERNS.find((x) => x.id === pattern)!.name;
       // A painted garment has no second color (its Start from uses the one kept here).
-      p.accent.row.hidden = pattern === 'plain' || custom;
+      p.accent.row.hidden = pattern === 'plain' || custom || ownColors(pattern);
       for (const [hex, chip] of p.accent.chips) chip.setAttribute('aria-pressed', String(o[g.accent] === hex));
       p.accent.name.textContent = colorName(o[g.accent]);
     }
@@ -887,6 +916,19 @@ export function patternSwatch(pattern: Pattern, base: string, accent: string): s
     const cross = scaleHex(mixHex(base, accent), 0.55);
     const bands = [0, 10, 20].map((x) => `<rect x="${x}" width="5" height="20" fill="${accent}"/>`).join('') + [0, 10].map((y) => `<rect y="${y}" width="30" height="5" fill="${accent}"/>`).join('');
     art = bands + [0, 10, 20].flatMap((x) => [0, 10].map((y) => `<rect x="${x}" y="${y}" width="5" height="5" fill="${cross}"/>`)).join('');
+  } else if (pattern === 'camo') {
+    // Blobs of the blend, the second color and the dark, each over the last.
+    const mid = mixHex(base, accent);
+    const dark = scaleHex(mid, 0.55);
+    art =
+      `<path d="M0 3 Q6 0 11 4 T21 6 Q26 9 30 7 V13 Q24 15 19 12 T8 13 Q3 15 0 12Z" fill="${mid}"/>` +
+      `<path d="M3 15 Q8 10 13 14 T22 16 Q26 19 24 20 H5Z M17 2 Q21 0 25 2 T27 5 Q23 7 19 5Z" fill="${accent}"/>` +
+      `<path d="M9 7 Q12 5 15 8 Q13 10 10 9Z M23 12 Q26 10 28 13 Q26 15 23 14Z M1 17 Q3 15 5 17 Q3 19 1 18Z" fill="${dark}"/>`;
+  } else if (pattern === 'faded') {
+    // So Faded keeps its own browns: soft streaks up to the right, the tan ones lightest.
+    const c = FADED_COLORS;
+    const streak = (y: number, h: number, fill: string): string => `<path d="M-2 ${y + 8} L32 ${y - 8} L32 ${y - 8 + h} L-2 ${y + 8 + h}Z" fill="${fill}"/>`;
+    return `<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="${c[1]}"/>${streak(2, 4, c[0]!)}${streak(8, 3, c[2]!)}${streak(12, 2, c[4]!)}${streak(16, 4, c[3]!)}${streak(22, 3, c[0]!)}</svg>`;
   }
   return `<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="${base}"/>${art}</svg>`;
 }

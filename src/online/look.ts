@@ -7,7 +7,9 @@ import type { Outfit } from '../core/outfit.ts';
 // 1 + the board type's index), the stance (0 regular, 1 goofy) and the
 // board graphic's index; a 13-character look rides skis, and an older game
 // reads only the first 13 (skis). The API allows [a-z0-9]{0,24}
-// (LOOK_FORMAT). Anything unreadable draws as the default look's color, so
+// (LOOK_FORMAT). Since milestone 37, three more after those when the skier
+// wears the avalanche pack: 1, then its two colors as letters (an older
+// game ignores them; a 16-character look has no pack). Anything unreadable draws as the default look's color, so
 // a bad or old look never breaks a board.
 // The palette and lists come from main (setLookTables): importing
 // core/outfit.ts here would split it, with config.ts, into a chunk of its
@@ -48,8 +50,16 @@ export function encodeLook(o: Outfit): string {
   // The ride, stance and board graphic (milestone 22 part 2), after the old 13.
   const type = Math.max(0, tables.boards.findIndex((b) => b.id === o.board));
   const graphic = Math.max(0, tables.boards[type]?.graphics.indexOf(o.boardGraphic) ?? 0);
-  return `${parts}${o.ride === 'board' ? type + 1 : 0}${o.stance === 'goofy' ? 1 : 0}${graphic}`;
+  const pack = o.pack ? `1${letter(o.packColor)}${letter(o.packAccent)}` : '';
+  return `${parts}${o.ride === 'board' ? type + 1 : 0}${o.stance === 'goofy' ? 1 : 0}${graphic}${pack}`;
 }
+
+function letter(hex: string): string {
+  return String.fromCharCode(97 + Math.max(0, tables.palette.indexOf(hex)));
+}
+
+/** The pack's place in a look: after the 13 parts and the ride, stance and board graphic. */
+const PACK_AT = 16;
 
 interface Look {
   colors: Record<string, string>;
@@ -59,6 +69,8 @@ interface Look {
   ski: string;
   /** On a board: the board graphic's main color (null on skis). */
   board: string | null;
+  /** The avalanche pack's two colors (null without one). */
+  pack: readonly [string, string] | null;
 }
 
 function decode(look: string): Look {
@@ -73,16 +85,25 @@ function decode(look: string): Look {
   // A 13-character look, or a ride this game doesn't know, rides skis.
   const type = tables.boards[Number(look.charAt(PARTS.length)) - 1];
   const board = type ? (type.colors[Number(look.charAt(PARTS.length + 2))] ?? type.colors[0] ?? SKI) : null;
-  return { colors, jacketPattern: picks.jacketPattern!, pantsPattern: picks.pantsPattern!, headwear: picks.headwear!, ski: picks.ski!, board };
+  const color = (at: number): string => tables.palette[look.charCodeAt(at) - 97] ?? tables.palette[0]!;
+  const pack = look.charAt(PACK_AT) === '1' ? ([color(PACK_AT + 1), color(PACK_AT + 2)] as const) : null;
+  return { colors, jacketPattern: picks.jacketPattern!, pantsPattern: picks.pantsPattern!, headwear: picks.headwear!, ski: picks.ski!, board, pack };
 }
 
 const PUMPKIN = '#e8761e';
+/** So Faded's base brown, its dark and its tan streak (render/camo.ts FADED_COLORS 1, 0 and 4: not imported, see above). */
+const FADED = ['#4a3426', '#3a2a20', '#a3825f'] as const;
+/** The pack's trigger handle (render/skierRig.ts PACK_TRIGGER). */
+const TRIGGER = '#e3392c';
 const SKI = '#d5dbe2';
 
 /** The tiny skier for a look, as SVG markup (it holds only colors from the palette, never posted text). */
 export function lookSvg(look: string): string {
-  const { colors: c, jacketPattern, pantsPattern, headwear, ski, board } = decode(look);
+  const { colors: c, jacketPattern, pantsPattern, headwear, ski, board, pack } = decode(look);
   const p: string[] = [];
+  // So Faded wears its own browns.
+  if (jacketPattern === 'faded') c.jacket = FADED[0];
+  if (pantsPattern === 'faded') c.pants = FADED[0];
   const rect = (x: number, y: number, w: number, h: number, fill: string): void => {
     p.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`);
   };
@@ -92,8 +113,10 @@ export function lookSvg(look: string): string {
     const half = ski === 'big' ? 9.6 : 8.4;
     rect(10 - half, 22.2, half * 2, 1.4, SKI);
   }
-  // A hood sits behind the head, in the jacket's color.
-  if (headwear === 'hood') p.push(`<circle cx="10" cy="5" r="4.4" fill="${c.jacket}"/>`);
+  // The pack peeks out either side of the jacket, behind it.
+  if (pack) rect(5.4, 8.6, 9.2, 5.6, pack[0]);
+  // A hood sits behind the head, in the jacket's color: snug round it since milestone 37.
+  if (headwear === 'hood') p.push(`<circle cx="10" cy="5" r="3.9" fill="${c.jacket}"/>`);
   // Legs and boots.
   rect(6.9, 15, 2.8, 5.6, c.pants!);
   rect(10.3, 15, 2.8, 5.6, c.pants!);
@@ -105,6 +128,12 @@ export function lookSvg(look: string): string {
     rect(10.3, 18, 2.8, 2.6, c.pantsAccent!);
   } else if (pantsPattern === 'plaid') {
     rect(6.9, 17.4, 6.2, 0.8, c.pantsAccent!);
+  } else if (pantsPattern === 'camo') {
+    rect(6.9, 16, 1.8, 1.6, c.pantsAccent!);
+    rect(11.2, 18.2, 1.9, 1.8, c.pantsAccent!);
+  } else if (pantsPattern === 'faded') {
+    rect(6.9, 17, 2.8, 0.8, FADED[2]);
+    rect(10.3, 16.4, 2.8, 0.8, FADED[2]);
   }
   rect(6.6, 20.4, 3.2, 1.8, c.boots!);
   rect(10.2, 20.4, 3.2, 1.8, c.boots!);
@@ -117,6 +146,18 @@ export function lookSvg(look: string): string {
   else if (jacketPattern === 'plaid') {
     rect(6.2, 11.6, 7.6, 0.8, c.jacketAccent!);
     rect(9.6, 8, 0.8, 7.6, c.jacketAccent!);
+  } else if (jacketPattern === 'camo') {
+    rect(6.2, 9.4, 2.6, 2, c.jacketAccent!);
+    rect(10.6, 12.2, 3.2, 2.2, c.jacketAccent!);
+    rect(8.4, 13.6, 1.8, 1.4, FADED[1]);
+  } else if (jacketPattern === 'faded') {
+    p.push(`<path d="M6.2 13.4 13.8 10.2V11.2L6.2 14.4z" fill="${FADED[2]}"/><path d="M6.2 10.6 11 8.4H12.6L6.2 11.3z" fill="${FADED[1]}"/>`);
+  }
+  // The pack's shoulder straps down the chest, and its red trigger handle on the left one.
+  if (pack) {
+    rect(7.3, 8, 1.1, 5.6, pack[1]);
+    rect(11.6, 8, 1.1, 5.6, pack[1]);
+    rect(11.4, 10.6, 1.5, 1, TRIGGER);
   }
   // The head: the gaiter covers the face, the goggles across it.
   p.push(`<circle cx="10" cy="5" r="3.2" fill="${c.gaiter}"/>`);
