@@ -54,7 +54,7 @@ import {
   type RunState,
 } from './sim/checkpoints.ts';
 import { createRace, resetRace, stepRace, type CourseDef, type RaceState } from './sim/race.ts';
-import { createScore, endCombo, resetScore, stepScore, taintCombo } from './sim/score.ts';
+import { createScore, endCombo, resetScore, snowballCombo, stepScore, taintCombo } from './sim/score.ts';
 import { placeInAvalanches, stepAvalanches } from './sim/avalanche.ts';
 import { copySkierState, createSkierState, knockDown, placeSkierAt, stepSkier } from './sim/skier.ts';
 import { heightAt } from './sim/terrain.ts';
@@ -574,6 +574,22 @@ function loadMultiplayer(): Promise<Multiplayer> {
       toast: (text) => toast.show(text),
       chatKey: () => mainKey(settings.bindings, 'chat'),
       paint: { customId, boardGear, graphicFromText, wearFromText },
+      // Milestone 34, snowballs: their sounds on the game's bus, a burst of snow, and a hit banking the combo (score.ts only).
+      audio: () => sound.engine,
+      puff: (at, share) => {
+        const P = CONFIG.mp.snowball.puff;
+        // A burst on a rider or the snow gets clumps; the throw's small puff is finer.
+        const burst = share >= CONFIG.mp.snowball.snowShare;
+        level?.world.snow.burst(at, P.count * share, P.speed * Math.sqrt(share), P.life, burst ? P.size : P.size * CONFIG.mp.snowball.throwSize, burst ? P.clumps * share : 0);
+      },
+      fleck: (at, vel) => {
+        const T = CONFIG.mp.snowball.trail;
+        const k = T.spread;
+        level?.world.snow.fleck(at, vel.x * 0.15 + (Math.random() - 0.5) * k, vel.y * 0.15 + (Math.random() - 0.5) * k, vel.z * 0.15 + (Math.random() - 0.5) * k, T.life, T.size);
+      },
+      snowballHit: () => {
+        if (scoring()) snowballCombo(score);
+      },
     });
     for (const screen of mp.screens) menus.add(screen);
     return mp;
@@ -1530,6 +1546,8 @@ startLoop(
     if (keys.board.pressed && run.finished) toggleFinishBoard();
     if (keys.camera.pressed) setCameraView(settings.camera === 'first' ? 'chase' : 'first', true);
     if (keys.chat.pressed) mp?.openChat();
+    // Milestone 34: a snowball at the nearest rider ahead (nothing outside a lobby).
+    if (keys.snowball.pressed) mp?.throwBall();
     if (keys.checkpoint.pressed) {
       if (timedRun()) {
         toast.show('No checkpoints on a timed run');

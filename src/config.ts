@@ -1610,5 +1610,54 @@ export const CONFIG = {
     /** Chat lines shown at once, and how long each stays (s). */
     chatLines: 6,
     chatShow: 12,
+    /**
+     * Snowballs (milestone 34, the user's picks): one throw every `every` s
+     * (the Worker passes on one per online/mpRules.ts BALL_GAP_MS, a little
+     * less, so keep this above it), at the nearest rider within `range` m and
+     * `cone`° of where the camera faces (crashed and away riders skipped),
+     * else straight ahead, rising at `aheadUp` of the speed. It flies at
+     * `speed` m/s under `gravity`, aimed `aimHeight` m over the target's
+     * feet where their velocity takes them (at most `maxFlight` s ahead),
+     * and keeps going `after` s past that point before it's dropped. It
+     * hits a body `hitRadius` wide and `hitHeight` tall, tested at `checks`
+     * points along each frame's flight. A hit banks the combo of the rider
+     * hit (the thrower's is untouched).
+     */
+    snowball: {
+      every: 2,
+      range: 40,
+      cone: 60,
+      speed: 30,
+      gravity: 12,
+      aheadUp: 0.18,
+      aimHeight: 1,
+      maxFlight: 2,
+      after: 1.2,
+      hitRadius: 0.8,
+      hitHeight: 1.8,
+      checks: 4,
+      /** Thrown from this high over the feet (m) and this far ahead of them. */
+      handHeight: 1.5,
+      handAhead: 0.35,
+      /** The ball's size (m) and color. */
+      radius: 0.11,
+      color: '#f4f8ff',
+      /**
+       * The burst (render/snowFx.ts burst): fine particles, their speed (m/s),
+       * life (s) and size (m), plus `clumps` heavier chunks of packed snow;
+       * on the snow it's `snowShare` of that, at the throw `throwShare`.
+       */
+      puff: { count: 60, speed: 4.2, life: 0.85, size: 0.17, clumps: 12 },
+      snowShare: 0.6,
+      throwShare: 0.15,
+      /** Flakes shed behind a ball in flight from `from` s after the throw (clear of the thrower's camera): this many a second, living `life` s, `size` m, drifting off at up to `spread` m/s. */
+      trail: { from: 0.1, rate: 50, life: 0.45, size: 0.07, spread: 0.6 },
+      /** The throw's puff is this much finer than a burst. */
+      throwSize: 0.45,
+      /** Heard out to this far (m), and the two sounds' gains. */
+      hearFar: 70,
+      throwGain: 0.35,
+      hitGain: 0.6,
+    },
   },
 };

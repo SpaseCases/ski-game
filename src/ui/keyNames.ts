@@ -69,6 +69,7 @@ export const ACTION_NAMES: Record<Action, string> = {
   board: 'Leaderboard at the finish',
   camera: 'Camera: chase or first person',
   chat: 'Chat (in a lobby)',
+  snowball: 'Snowball (in a lobby)',
   pause: 'Pause',
   grabLeftMute: 'Left mute',
   grabLeftSafety: 'Left safety',

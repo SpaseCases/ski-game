@@ -150,6 +150,31 @@ async function main() {
     w.ws.close();
   } else console.log('skip the developer\'s hit (no worker/.dev.vars)');
 
+  // Snowballs (milestone 34): one throw per 1.8 s a rider, a hit reported only by the rider aimed at, once.
+  const ballsAt = (r) => r.got.filter((m) => m.t === 'b').length;
+  a.json({ t: 'b', to: b.welcome.you, x: 0.6, z: -0.8 });
+  ok(await b.until(() => b.has('b', (m) => m.id === a.welcome.you && m.to === b.welcome.you && m.x === 0.6)), 'a snowball reaches the others, with who threw it and at whom');
+  for (let i = 0; i < 5; i++) a.json({ t: 'b', to: b.welcome.you, x: 0, z: 1 });
+  await sleep(300);
+  ok(ballsAt(b) === 1, `throws within 1.8 s of the last are dropped (${ballsAt(b)} passed on)`);
+  ok(a.closed === null, 'the extra throws don\'t close the connection');
+  a.json({ t: 'b', to: a.welcome.you, x: 0, z: 1 });
+  a.json({ t: 'b', to: 'x' });
+  a.json({ t: 'bh', by: b.welcome.you });
+  await sleep(300);
+  ok(!a.has('bh'), 'a hit by a ball never thrown at you isn\'t passed on');
+  b.json({ t: 'bh', by: a.welcome.you });
+  ok(await a.until(() => a.has('bh', (m) => m.id === b.welcome.you && m.by === a.welcome.you)), 'the rider hit reports it, and the thrower hears');
+  b.json({ t: 'bh', by: a.welcome.you });
+  await sleep(300);
+  ok(a.got.filter((m) => m.t === 'bh').length === 1, 'one ball counts as one hit');
+  await sleep(1600);
+  a.json({ t: 'b', to: 0, x: 1, z: 0 });
+  ok(await b.until(() => ballsAt(b) === 2), 'a throw after the gap passes, at nobody too');
+  b.json({ t: 'bh', by: a.welcome.you });
+  await sleep(300);
+  ok(a.got.filter((m) => m.t === 'bh').length === 1, 'a ball at nobody can\'t be claimed as a hit');
+
   // Leaving, and a rider going silent and coming back.
   b.ws.close();
   ok(await a.until(() => a.has('leave', (m) => m.id === b.welcome.you)), 'A hears B leave');

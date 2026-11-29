@@ -20,6 +20,7 @@ export type Action =
   | 'board'
   | 'camera'
   | 'chat'
+  | 'snowball'
   | 'pause'
   | GrabAction;
 
@@ -63,6 +64,7 @@ export const ACTIONS: readonly Action[] = [
   'board',
   'camera',
   'chat',
+  'snowball',
   'pause',
   ...GRAB_ACTIONS,
 ];
@@ -89,6 +91,8 @@ export const DEFAULT_BINDINGS: Bindings = {
   camera: ['KeyH'],
   // Opens the chat box in a multiplayer lobby (milestone 27).
   chat: ['KeyY'],
+  // Throws a snowball at the nearest rider ahead in a multiplayer lobby (milestone 34).
+  snowball: ['KeyK'],
   // Esc opens the pause menu too, but it isn't a binding: in fullscreen the browser takes it.
   pause: ['KeyP'],
   grabLeftMute: ['KeyA'],
@@ -133,6 +137,8 @@ export const DEFAULT_PAD_BINDINGS: Bindings = {
   camera: ['PadL3'],
   // Chat needs a keyboard: no button.
   chat: [],
+  // Every button is taken: none by default (bind one in Controls).
+  snowball: [],
   pause: ['PadStart'],
   grabLeftMute: ['PadRSLeft'],
   grabLeftSafety: ['PadRSDownLeft'],

@@ -420,6 +420,16 @@ export function endCombo(sc: ScoreState, s: SkierState): void {
   clearTracks(sc);
 }
 
+/**
+ * Hit by a snowball (milestone 34, multiplayer): the live combo banks now,
+ * whatever the skier is doing, and a trick still under way (an air, a rail,
+ * a butter, a wallride) is dropped. Nothing else in the sim is touched.
+ */
+export function snowballCombo(sc: ScoreState): void {
+  if (sc.active) endWith(sc, 'bank');
+  clearTracks(sc);
+}
+
 /** Drops everything without a word (a new map, or scoring switched off). */
 export function resetScore(sc: ScoreState): void {
   clearCombo(sc);

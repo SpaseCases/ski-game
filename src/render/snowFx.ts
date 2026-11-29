@@ -901,6 +901,35 @@ export class SnowFx {
     return 1 + this.weather.gust * 0.6 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1);
   }
 
+  /**
+   * A burst of snow at `at` (milestone 34, a snowball bursting): `count`
+   * fine particles (scaled by the preset's budget) flying out at up to
+   * `speed` m/s, living about `life` s, growing to about `size` m, and
+   * `clumps` heavier chunks that fall faster.
+   */
+  burst(at: Vector3, count: number, speed: number, life: number, size: number, clumps = 0): void {
+    const rate = this.budget.rate;
+    const n = Math.round(count * rate);
+    for (let i = 0; i < n; i++) {
+      randomUnit(this.dir);
+      const out = speed * (0.35 + 0.65 * Math.random());
+      this.spawn(at, this.dir.x * out, this.dir.y * out + speed * 0.3, this.dir.z * out, life * (0.6 + 0.6 * Math.random()), 0.03, size * (0.6 + 0.7 * Math.random()), 0.6, 2, SNOW);
+    }
+    const c = Math.round(clumps * rate);
+    for (let i = 0; i < c; i++) {
+      randomUnit(this.dir);
+      const out = speed * (0.5 + 0.5 * Math.random());
+      const s = size * (0.5 + 0.4 * Math.random());
+      this.spawn(at, this.dir.x * out, Math.abs(this.dir.y) * out + speed * 0.5, this.dir.z * out, life * (0.7 + 0.5 * Math.random()), s, s, 1, 0.6, SNOW);
+    }
+  }
+
+  /** One flake at `at` moving at (vx, vy, vz) (milestone 34, a snowball's trail), thinned by the preset's budget. */
+  fleck(at: Vector3, vx: number, vy: number, vz: number, life: number, size: number): void {
+    if (Math.random() > this.budget.rate) return;
+    this.spawn(at, vx, vy, vz, life * (0.7 + 0.6 * Math.random()), size, size * 1.6, 0.3, 3, SNOW);
+  }
+
   /** Starts a particle in the next slot of the ring. */
   spawn(at: Vector3, vx: number, vy: number, vz: number, life: number, size0: number, size1: number, gravity: number, drag: number, kind: number): void {
     const i = this.next;

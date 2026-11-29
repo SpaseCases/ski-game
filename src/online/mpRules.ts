@@ -79,6 +79,15 @@ export const CHAT_GAP_MS = 2000;
 /** A trick name sent with a banked combo, and the most a combo can score (online/limits.ts). */
 export const TRICK_MAX = 48;
 export const BEST_MAX = 10_000_000;
+/**
+ * Snowballs (milestone 34): the Worker passes on at most one throw per
+ * BALL_GAP_MS a rider (the game waits CONFIG.mp.snowball.every, a little
+ * longer, so the network's jitter never drops a fair throw), and a hit
+ * report only from the rider a ball was thrown at, within BALL_HIT_MS of
+ * the throw, once.
+ */
+export const BALL_GAP_MS = 1800;
+export const BALL_HIT_MS = 4000;
 /** Messages a connection may send in a second (5 states and a keep-alive are normal; this allows a burst). */
 export const RATE_MAX = 20;
 /** Seconds over RATE_MAX in a row before the Worker closes the connection. */

@@ -11,6 +11,9 @@ import { MpHud } from './hud.ts';
 import { freeLook, lookText, paintedLook, paints, setPaintKit, stockLook, type PaintKit } from './looks.ts';
 import { hitAt, Remote, RiderScene, shootRiders, type Detail } from './riders.ts';
 import { LobbyListScreen, RoomScreen, type RoomRider } from './screens.ts';
+import { Snowballs } from './snowballs.ts';
+import { playBall, prepareBallSounds } from './snowSound.ts';
+import type { AudioEngine } from '../audio/engine.ts';
 import { createSample, decodeState, encodeState, sampleFromPose } from './wire.ts';
 
 // Multiplayer (milestone 27): its own lazy chunk, which main imports only
@@ -48,6 +51,12 @@ export interface MultiplayerHooks {
   chatKey(): string;
   /** Reading other riders' painted gear (main's core/customSkis.ts and customWear.ts). */
   paint: PaintKit;
+  /** Milestone 34: the game's sound (snowballs play on its bus), a burst of snow at `at` (`share` of a full one), and this rider hit (the combo banks). */
+  audio(): AudioEngine | null;
+  puff(at: Vector3, share: number): void;
+  /** One flake behind a ball in flight (milestone 34). */
+  fleck(at: Vector3, vel: Vector3): void;
+  snowballHit(): void;
 }
 
 export interface Multiplayer {
@@ -75,6 +84,8 @@ export interface Multiplayer {
   /** The developer's shot along `dir` (unit): the distance to the rider it hits (and the hit is sent), or -1. */
   shoot(from: Vector3, dir: Vector3, range: number): number;
   openChat(): void;
+  /** The snowball key (milestone 34): a throw at the nearest rider ahead, at most every CONFIG.mp.snowball.every s; nothing outside a lobby. */
+  throwBall(): void;
   /** A combo was banked: the lobby hears the best this visit and the last trick. */
   banked(total: number, trick: string): void;
   /** The map being ridden changed (or none): leaving the lobby's map leaves the lobby. */
@@ -129,6 +140,36 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
   let oldList = false;
 
   const myName = (): string => h.name() || standIn;
+
+  // Snowballs (milestone 34). The latest frame's pose, camera and wait, which a throw and a ball aimed here read.
+  const S = M.snowball;
+  let seenPose: SkierPose | null = null;
+  let seenCam: Camera | null = null;
+  let seenWaits = true;
+  let thrownAt = -Infinity;
+  const hand = new Vector3();
+  const facing = new Vector3();
+  const hearFrom = (at: Vector3): number => (seenCam ? seenCam.position.distanceTo(at) : 0);
+  const balls = new Snowballs(h.scene, {
+    hitMe: (thrower, at) => {
+      // This game decided it: the lobby hears, the combo banks, and it shows here.
+      link.sendText(JSON.stringify({ t: 'bh', by: thrower }));
+      h.snowballHit();
+      h.puff(at, 1);
+      playBall(h.audio(), 'hit', 0);
+      hud.line('', `Hit by ${riderById(thrower)?.name ?? 'a snowball'}!`);
+    },
+    splat: (at, onRider) => {
+      h.puff(at, onRider ? 1 : S.snowShare);
+      playBall(h.audio(), 'hit', hearFrom(at));
+    },
+    trail: (at, vel) => h.fleck(at, vel),
+  });
+  /** Another rider's drawn pose, for a ball aimed at them. */
+  const drawnPose = (id: number): SkierPose | null => {
+    const r = riderById(id);
+    return r && r.hasPose && !r.gone ? r.pose : null;
+  };
 
   const link = new Link({
     hello: () => {
@@ -322,9 +363,11 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         const first = !lobby || lobby.code !== m.code;
         lobby = { code: String(m.code), map, title: String(m.title), open: m.open === true, you: Number(m.you) };
         clearRiders();
+        balls.clear();
         if (Array.isArray(m.riders)) for (const r of m.riders as Record<string, unknown>[]) addRider(r);
         link.welcomed();
         h.inLobby(true);
+        prepareBallSounds();
         hasLast = false;
         if (first) {
           hud.line('', `Joined ${lobby.title}. Press ${h.chatKey()} to chat.`);
@@ -391,6 +434,38 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         hud.line('', `Shot by ${String(m.by)}!`);
         return;
       }
+      case 'b': {
+        // Someone threw a snowball (milestone 34): fly it here from them as drawn.
+        const r = riderById(Number(m.id));
+        if (!lobby || !r || !r.hasPose || r.gone || h.currentMap() !== lobby.map) return;
+        const to = Number(m.to) || 0;
+        Snowballs.hand(r.pose, hand);
+        if (to === lobby.you) {
+          // At this rider: aimed at where they really are, and this game decides the hit (none while a menu is open).
+          if (seenPose && !seenWaits) balls.throwAt(r.id, to, true, hand, seenPose.position, seenPose.velocity);
+        } else {
+          const t = to > 0 ? drawnPose(to) : null;
+          if (t) balls.throwAt(r.id, to, false, hand, t.position, t.velocity);
+          else balls.throwAhead(r.id, hand, Number(m.x) || 0, Number(m.z) || 0);
+        }
+        h.puff(hand, S.throwShare);
+        playBall(h.audio(), 'throw', hearFrom(hand));
+        return;
+      }
+      case 'bh': {
+        // A rider said a snowball hit them (their game decides).
+        if (!lobby) return;
+        const target = riderById(Number(m.id));
+        const by = Number(m.by);
+        if (!target) return;
+        if (!balls.confirm(by, target.id) && target.hasPose && h.currentMap() === lobby.map) {
+          h.puff(target.pose.center, 1);
+          playBall(h.audio(), 'hit', hearFrom(target.pose.center));
+        }
+        if (by === lobby.you) hud.line('', `You hit ${target.name}`);
+        else hud.line('', `${riderById(by)?.name ?? 'Someone'} hit ${target.name}`);
+        return;
+      }
       default:
         return;
     }
@@ -401,6 +476,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
     lobby = null;
     joining = '';
     clearRiders();
+    balls.clear();
     hud.close();
     if (was) h.inLobby(false);
     room.update();
@@ -463,6 +539,9 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
     leave,
     frame(pose, camera, realDt, waits, alone) {
       const now = performance.now() / 1000;
+      seenPose = pose;
+      seenCam = camera;
+      seenWaits = waits;
       if (!lobby) {
         if (riders.length) clearRiders();
         return;
@@ -500,8 +579,46 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         }
       }
       const hf = h.hf();
-      if (h.currentMap() !== lobby.map || alone) scene.hide(riders);
+      const here = h.currentMap() === lobby.map;
+      if (!here || alone) scene.hide(riders);
       else scene.frame(riders, camera, hf, h.detail(), now, realDt);
+      // Snowballs fly on real time; none aimed here counts while the game waits (a menu open).
+      if (waits) balls.dropMine();
+      balls.frame(realDt, here ? hf : null, here ? pose : null, drawnPose, here && !alone);
+    },
+    throwBall() {
+      const me = seenPose;
+      const cam = seenCam;
+      if (!lobby || link.state !== 'joined' || h.currentMap() !== lobby.map || !me || !cam || seenWaits || me.bailed) return;
+      const now = performance.now() / 1000;
+      if (now - thrownAt < S.every) return;
+      thrownAt = now;
+      Snowballs.hand(me, hand);
+      // Where the camera faces, flat (the rider's heading if it looks straight down).
+      cam.getWorldDirection(facing);
+      facing.y = 0;
+      if (facing.lengthSq() < 1e-6) facing.set(-Math.sin(me.yaw), 0, -Math.cos(me.yaw));
+      facing.normalize();
+      // The nearest rider within range and the cone ahead.
+      const cone = Math.cos((S.cone * Math.PI) / 180);
+      let target: Remote | null = null;
+      let nearest = S.range;
+      for (const r of riders) {
+        if (r.gone || !r.hasPose || r.away || r.pose.bailed) continue;
+        const p = r.pose.position;
+        const dx = p.x - me.position.x;
+        const dz = p.z - me.position.z;
+        const flat = Math.hypot(dx, dz);
+        const d = Math.hypot(flat, p.y - me.position.y);
+        if (d >= nearest || flat < 0.01 || (dx * facing.x + dz * facing.z) / flat < cone) continue;
+        target = r;
+        nearest = d;
+      }
+      if (target) balls.throwAt(lobby.you, target.id, false, hand, target.pose.position, target.pose.velocity);
+      else balls.throwAhead(lobby.you, hand, facing.x, facing.z);
+      link.sendText(JSON.stringify({ t: 'b', to: target?.id ?? 0, x: Math.round(facing.x * 1000) / 1000, z: Math.round(facing.z * 1000) / 1000 }));
+      h.puff(hand, S.throwShare);
+      playBall(h.audio(), 'throw', 0);
     },
     riderSpots(out, stride, max) {
       if (!lobby || h.currentMap() !== lobby.map) return 0;
@@ -559,6 +676,8 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       return {
         state: link.state,
         lobby,
+        balls: balls.flying,
+        thrownAgo: Math.round((now - thrownAt) * 10) / 10,
         riders: riders.map((r) => ({
           id: r.id,
           name: r.name,

@@ -2,7 +2,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { nameProblem, tidyName } from '../../src/core/playerName.ts';
 import { OUTFIT_MAX } from '../../src/online/limits.ts';
 import {
-  BEST_MAX, CHAT_GAP_MS, chatAllowed, CLOSE, HEADER_BYTES, KIND_STATE, LIST_ALL, RATE_MAX, RATE_STRIKES, REPORT_EVERY_S, ROOM_MAX, SAMPLE_BYTES,
+  BALL_GAP_MS, BALL_HIT_MS, BEST_MAX, CHAT_GAP_MS, chatAllowed, CLOSE, HEADER_BYTES, KIND_STATE, LIST_ALL, RATE_MAX, RATE_STRIKES, REPORT_EVERY_S, ROOM_MAX, SAMPLE_BYTES,
   SILENT_CLOSE_S, STAND_IN_NAME, STATE_MAX, STATE_MIN, stateLength, TEXT_MAX, tidyChat, TOKEN_FORMAT, trickOk,
 } from '../../src/online/mpRules.ts';
 import type { Lobbies } from './lobbies.ts';
@@ -14,7 +14,8 @@ import type { Lobbies } from './lobbies.ts';
 // A lobby relays each rider's state (a small binary message, 5 a second:
 // src/online/mpRules.ts) to everyone else in it, stamped with the rider's id,
 // and passes on chat (slurs refused, one line every 2 s), banked scores and
-// the developer's hits. It checks every message (sizes, layout, names, rates)
+// the developer's hits, and (milestone 34) snowballs: a throw at most every
+// BALL_GAP_MS a rider, a hit reported only by the rider hit. It checks every message (sizes, layout, names, rates)
 // and closes a connection that floods it. A quiet rider isn't dropped: a
 // hidden tab or a closed lid goes silent, and the games mark them away
 // themselves; only SILENT_CLOSE_S of silence closes one here. Lobby details
@@ -85,6 +86,9 @@ interface Live {
   chatAt: number;
   last: number;
   saved: number;
+  /** Snowballs (milestone 34): when this rider last threw, and their last few throws at someone (whom, when, a hit reported yet). */
+  ballAt: number;
+  balls: { to: number; at: number; hit: boolean }[];
 }
 
 export class Room extends DurableObject<RoomEnv> {
@@ -228,6 +232,31 @@ export class Room extends DurableObject<RoomEnv> {
         if (target) send(target, { t: 'hit', by: seat.name, x, z });
         return;
       }
+      case 'b': {
+        // A snowball (milestone 34): at most one per BALL_GAP_MS (extras are dropped quietly), passed on to everyone else.
+        // `to` is the rider aimed at (0: nobody, thrown straight ahead); x, z the flat way it was thrown.
+        const to = m.to;
+        if (typeof to !== 'number' || !Number.isInteger(to) || to < 0 || to > 255 || to === seat.id) return;
+        if (now - live.ballAt < BALL_GAP_MS) return;
+        live.ballAt = now;
+        if (to > 0) {
+          live.balls.push({ to, at: now, hit: false });
+          if (live.balls.length > 3) live.balls.shift();
+        }
+        this.toOthers(ws, JSON.stringify({ t: 'b', id: seat.id, to, x: clampUnit(m.x), z: clampUnit(m.z) }));
+        return;
+      }
+      case 'bh': {
+        // Hit by a snowball: only the rider it was thrown at says so (their own game decides), within BALL_HIT_MS of the throw, once.
+        const by = m.by;
+        if (typeof by !== 'number' || !Number.isInteger(by)) return;
+        const thrower = this.riders().find((r) => seatOf(r).id === by);
+        const ball = thrower ? this.live.get(thrower)?.balls.find((b) => b.to === seat.id && !b.hit && now - b.at < BALL_HIT_MS) : undefined;
+        if (!ball) return;
+        ball.hit = true;
+        this.toOthers(ws, JSON.stringify({ t: 'bh', id: seat.id, by }));
+        return;
+      }
       default:
         return;
     }
@@ -309,7 +338,7 @@ export class Room extends DurableObject<RoomEnv> {
   private liveOf(ws: WebSocket, seat: Seat): Live {
     let live = this.live.get(ws);
     if (!live) {
-      live = { second: 0, count: 0, strikes: 0, chatAt: 0, last: seat.last ?? Date.now(), saved: Date.now() };
+      live = { second: 0, count: 0, strikes: 0, chatAt: 0, last: seat.last ?? Date.now(), saved: Date.now(), ballAt: 0, balls: [] };
       this.live.set(ws, live);
     }
     return live;
