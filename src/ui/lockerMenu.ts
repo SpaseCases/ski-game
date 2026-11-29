@@ -671,11 +671,20 @@ export class LockerScreen implements Screen, StageWindow {
     this.sync();
   }
 
-  private showTab(index: number): void {
-    const was = this.onMarket();
+  /** Milestone 31: the title's Market button opens the Locker on its Market tab (call before the Locker is pushed: enter() mounts the market). */
+  selectMarket(): void {
+    this.selectTab(MARKET_TAB);
+  }
+
+  private selectTab(index: number): void {
     this.tabs.forEach((t, i) => t.setAttribute('aria-selected', String(i === index)));
     this.panels.forEach((p, i) => (p.hidden = i !== index));
     setHints(this.foot, index === MARKET_TAB ? MARKET_HINTS : index === 1 ? (this.hooks.get().ride === 'board' ? BOARD_HINTS : SKI_HINTS) : OUTFIT_HINTS);
+  }
+
+  private showTab(index: number): void {
+    const was = this.onMarket();
+    this.selectTab(index);
     this.hooks.skisShown(index === 1);
     // The constructor shows the first tab before the hooks may run anything.
     if (index === MARKET_TAB) this.hooks.market(this.panels[MARKET_TAB]!);

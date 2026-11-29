@@ -26,6 +26,7 @@
 }
 
 .lobby-row-title {
+  margin-right: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -41,6 +42,37 @@
 .lobby-row[aria-disabled='true'] {
   opacity: 0.55;
   cursor: default;
+}
+
+/* The Lobbies list (milestone 33): a lobby's map, and its ping, after the count. */
+.lobby-row-map {
+  flex: none;
+  color: var(--frost);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.lobby-row-ping {
+  flex: none;
+  min-width: 6ch;
+  text-align: right;
+  color: var(--frost);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}
+
+.lobby-row-ping.is-slow {
+  color: #f0b14a;
+}
+
+.lobby-make-note[hidden],
+.lobby-make[hidden] {
+  display: none;
+}
+
+/* Refresh, beside Back. */
+.board-link.lobby-refresh {
+  margin-left: auto;
 }
 
 .lobby-note {

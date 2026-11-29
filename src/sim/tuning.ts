@@ -51,6 +51,14 @@ let skiScale: Scale = {};
  */
 export const RIDE: { board: boolean; goofy: boolean; type: BoardId } = { board: false, goofy: false, type: 'park' };
 
+/**
+ * Steering (milestone 29): with `invertSwitch` on (Settings, off by
+ * default), left and right swap on the snow while riding switch (see
+ * SkierState.ridingSwitch). Spins in the air and turning on rails keep the
+ * keys' own way. Off, the sim is exactly as before.
+ */
+export const STEER: { invertSwitch: boolean } = { invertSwitch: false };
+
 /** Rides on a ski: pass its block from CONFIG.skis (the same object, so the tuning panel's edits to it apply). */
 export function setSkiScale(scale: Scale): void {
   skiScale = scale;

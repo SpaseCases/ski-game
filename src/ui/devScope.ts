@@ -8,6 +8,8 @@
 const RING = 'min(88vmin, 92vw)';
 /** What a shot hit, by sim/shot.ts's HIT kind (none, snow, hard, tree, rail). */
 const KINDS = ['', 'snow', 'rock or wall', 'tree', 'rail', 'rider'];
+/** The rule that hides the cursor while scoped, added the first time. */
+let cursorRule: HTMLStyleElement | null = null;
 
 export class DevScope {
   private readonly el: HTMLElement;
@@ -52,11 +54,17 @@ export class DevScope {
     this.el = el;
   }
 
-  /** Shows the ring (looking through it) or hides it. */
+  /** Shows the ring (looking through it) or hides it; the cursor hides over the game while it shows (milestone 35: the mouse aims). */
   show(on: boolean): void {
     if (on === this.shown) return;
     this.shown = on;
     this.el.style.opacity = on ? '1' : '0';
+    if (on && !cursorRule) {
+      cursorRule = document.createElement('style');
+      cursorRule.textContent = 'html.dev-scoped #app canvas{cursor:none!important}';
+      document.head.appendChild(cursorRule);
+    }
+    document.documentElement.classList.toggle('dev-scoped', on);
   }
 
   /** The last shot's distance in meters and what it hit, or none (a miss: nothing within reach). */

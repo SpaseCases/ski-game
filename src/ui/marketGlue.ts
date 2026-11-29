@@ -56,6 +56,38 @@ function paintGear(canvas: HTMLCanvasElement, gear: Gear, g: Parameters<typeof p
 }
 
 const EMPTY_GRAPHIC = { id: 'empty', name: 'Empty', base: EMPTY, layers: [{ fill: EMPTY }] };
+/** Canvas pixels between the tops and the bases on a market card (milestone 31). */
+const FACES_GAP = 6;
+
+/**
+ * Milestone 31: a market card's picture of a ski pair or a board, standing
+ * tips up, the tops on the left and the bases beside them (a pair shows both
+ * skis each way; a board its one board). Painted lying down by the Locker's
+ * painter, then turned a quarter: a right angle keeps every pixel.
+ */
+function paintUpright(canvas: HTMLCanvasElement, gear: Gear, g: Parameters<typeof paintSkis>[2]): void {
+  const board = gearBoard(gear);
+  const faces = [false, true].map((base) => {
+    const c = document.createElement('canvas');
+    if (board) paintSkis(c, boardType(board), g, base, PX_PER_M, [1], BOARD_MAX_HALF);
+    else paintSkis(c, skiType(gear as SkiId), g, base, PX_PER_M);
+    return c;
+  });
+  const [top, base] = faces as [HTMLCanvasElement, HTMLCanvasElement];
+  canvas.width = top.height + FACES_GAP + base.height;
+  canvas.height = top.width;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.imageSmoothingEnabled = false;
+  let x = 0;
+  for (const face of faces) {
+    // A quarter turn the other way round: the tip (the right end) goes up, the top row (the left ski) goes left.
+    ctx.setTransform(0, -1, 1, 0, x, face.width);
+    ctx.drawImage(face, 0, 0);
+    x += face.height + FACES_GAP;
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+}
 
 /** A ski, board or garment item's thumbnail (an outfit's is drawn by the online chunk); a "?" when this game can't read it. */
 export function marketThumb(it: MarketItem): HTMLElement {
@@ -64,7 +96,8 @@ export function marketThumb(it: MarketItem): HTMLElement {
     const gear = gearOf(it.kind, it.type);
     const g = gear ? graphicFromText(gear, it.data) : null;
     if (gear && g) {
-      paintGear(canvas, gear, g);
+      paintUpright(canvas, gear, g);
+      canvas.className = 'mk-upright';
       return canvas;
     }
   } else if (it.kind === 'jacket' || it.kind === 'pants') {

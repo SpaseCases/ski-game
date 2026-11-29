@@ -94,12 +94,18 @@ export interface LobbyEntry {
   title: string;
   riders: number;
   max: number;
+  /** The lobby's map (in the every-map list; a Worker from before milestone 33 leaves it out). */
+  map?: string;
   /** When the lobby last reported (ms, the Worker's clock). */
   at: number;
 }
 
 /** The most lobbies one map's list shows. */
 export const LIST_MAX_LOBBIES = 40;
+/** The most the every-map list shows (milestone 33: every open lobby, so a class's whole set fits). */
+export const LIST_ALL_MAX = 120;
+/** The every-map list's object (worker/src/lobbies.ts): every open lobby reports there as well as to its map's. */
+export const LIST_ALL = 'lobbies-all';
 
 /** WebSocket close codes the game reads (4000 to 4999 are ours). */
 export const CLOSE = {

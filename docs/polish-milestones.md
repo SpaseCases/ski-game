@@ -1,6 +1,207 @@
 # Polish pass: milestones 28 to 36
 
-Planned 2026-11-19 from the user's polish list. Each milestone reads one code area once. Order: 28 → 36. 34 (snowballs) comes after 33 because both read the multiplayer code and 34 builds on the rifle's ray; 36 (mobile screens) goes last because it touches every screen the others change. Added to on 2026-11-28 (after milestone 28): new items in 31, 32 and 33, and milestones 34 to 36 (the old 33, snowballs, is now 34).
+## Cloud-built milestones waiting on review (added 2026-11-28)
+
+Cloud sessions built milestones 30, 31, 32, 33 and 35, each on its own branch. Milestones 30, 31, 33 and 35 have open pull requests that aren't merged. None of them has been play-tested, since the cloud has no browser. **They are built, not finished:** each one is done only after the PC session reviews it, Case says OK, and it's merged. The branches for 30, 31, 33 and 35 all start from `74a5fd0`, today's main, and each one also edits this file's status row and GAME_DESIGN.md's milestone list. Older pull requests 3, 4 and 5 (from 2026-11-24, based on `8830941`) are listed after them.
+
+### Review directions (for the PC session)
+
+Take one pull request at a time, in the merge order below:
+
+1. **Check out** its branch (`git fetch` first; `git switch <branch>`).
+2. **Read it for bugs:** the whole diff against main (`git diff main...<branch>`), plus each changed file around the change. Check the rules in CLAUDE.md: Worker-only online access, lazy chunks, obfuscation's `EXCLUDE` list for per-frame code, no allocation per frame, every number in config.ts, and try/catch on storage.
+3. **Play-test it in the browser:** Playwright (or the built-in browser) on `npm run dev`, plus a production build (`npm run build`, `npm run preview`) where frame time matters. Run the milestone's Check list (its section below) plus the "still needs play-testing" items listed here. Use the local Worker (`npm run dev` in worker/) and `?boards=test` for anything online, never the real collections. Check storage blocked, `embed-test.html` and the console every time. Run the sim baseline (byte-identical apart from what the PR says changes).
+4. **Fix issues on that branch:** commit to the branch, not to main. Push the branch only if Case says to.
+5. **Report to Case:** what was read, what was played and seen (with screenshots), what was fixed, what's still unchecked, and any choice that needs Case.
+6. **Merge only after Case says OK:** one pull request at a time. Before merging, bring the branch up to date with main (merge main into it) and resolve the conflicts on the branch. For this file's status row, keep main's wording and mark the milestone with its merge commit. For GAME_DESIGN.md's milestone list, keep every entry in milestone order. Then build and run a quick play-test again. Then merge, and push only when Case says to: pushing deploys the game to Pages and Firebase.
+7. **Deploy the Worker** after a merge that needs it (`cd worker && npm run deploy`), only with Case's OK, right after the push that carries it. Then mark the row here.
+
+### Merge order
+
+1. **PR 7, milestone 30:** it merges cleanly onto main, has no Worker change, and is mostly sim and maps code that no other pull request touches.
+2. **PR 6, milestone 31,** then deploy the Worker.
+3. **PR 8, milestone 33,** then deploy the Worker. It goes after 31 because both add a title button after Play, and it touches the most shared files (main.ts, style.css, config.ts, cornerMap.ts).
+4. **PR 9, milestone 35:** small, and no Worker change.
+5. **Milestone 32,** once its branch is on GitHub. Bring it up to date with main first: it changes the editors, and possibly how the market packs designs, which 31 changed.
+6. **PR 3:** kept open as milestone 32's reference for the hex picker (Case, 2026-11-28; see 32's "Already built"); close it once 32 lands.
+7. **PR 5:** close it; main already has the fix.
+8. **PR 4:** kept open as milestone 36's reference (Case, 2026-11-28; see 36's "Already built"); close it once 36 lands.
+
+A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code conflicts, only the docs. With the docs merged by hand, the title reads Play, Lobbies, Locker, Market, Settings, Cheats, Leaderboards: check that the title still fits 1366×768, and ask Case about the button order.
+
+### Milestone 30: avalanches and Proving Ground collision: reviewed and merged (2026-11-28)
+
+- **Pull request:** PR 7, branch `claude/m30-avalanches`, commits `3a97d51` (odds and cooldown), `47bf68a` (crack drape), `07893c0` (collision), plus docs.
+- **What was done:**
+  - Freeride's avalanche zones overlap, so one descent rolled up to 4 zones at 1 in 2. Now the odds are 1 in 5 (`chance` 0.2), with one roll a pass, and a release quiets every zone touching it for 2 minutes (Case: "Share it").
+  - The gap after a slide was the crack and front pieces floating up to 7.45 m over gullies. Each piece is now draped on the snow every 1.5 m.
+  - Every map's lift stations and huts are solid, as the boxes they're drawn as (Case: "All maps"). Proving Ground's booth and wheel housing are solid, and you still ski in under the housing.
+- **Main files changed:** src/sim/avalanche.ts, src/render/avalancheView.ts, src/sim/lift.ts (`stationObstacles`), src/sim/obstacles.ts (`boxObstacles`), src/maps/build.ts (lifts now built before obstacles), src/maps/decor.ts, src/config.ts (`avalanche`, `lift.housing` / `booth`, `obstacleBox`), tools/sim/avalanche.ts.
+- **Known conflicts:**
+  - Only docs (GAME_DESIGN.md, this file's status row).
+  - config.ts is also edited by 33 and 35, but it merged cleanly in the trial.
+  - `config.lift.housing` / `booth` must match `render/expressLift.ts station()` by hand.
+- **Deploy:** push only. No Worker or Firestore change.
+- **Still needs play-testing:**
+  - Ride Freeride's North face over and over and count the releases (no two in a row).
+  - Screenshots of the crack and the front on the snow across a gully and a rib.
+  - Ride into the Proving Ground booth and housing from every side, and ski under the housing.
+  - Freeride's lift stations and the huts on Big Air, Freeride, Proving Ground and Slalom.
+  - Frame time while a slide runs, on a production build (Low, CPU 4×). The cloud measured all 12 zones at once at 0.38 ms on a desktop.
+  - The embed and the console.
+
+- **Review (2026-11-28, PC session):** no bugs found, nothing changed on the branch. Build clean; the sim baseline differs only in the avalanche tool and Freeride's fall-line runs (a hut near one start is now a box; the PR body said that tool was unchanged). Forced releases quiet their neighbours for 120 s, the 1-in-5 roll fired on the 2nd entry, then none in 10 more. Booths stop riders 3 to 5 m from their middle from 8 sides; riders still load at the mat and ski under the housing. Crack and front drape on the snow. All 12 slides at once cost about 0.3 ms a frame at CPU 4× (dev build). Map load unchanged, embed fine, console clean. Not checked: production frame time, storage blocked (untouched), Freeride's stations and huts one by one.
+
+### Milestone 31: marketplace: reviewed and merged (2026-11-28)
+
+- **Pull request:** PR 6, branch `claude/m31-marketplace`, one commit per item: `f28a312` (cards), `d14c47c` (creator delete), `a6376c6` (false offline), `693a493` (second hide stays), `9e732b6` (Market on the title), plus docs.
+- **What was done:**
+  - Skis and boards stand tips up, with tops and bases side by side, on narrower cards.
+  - Creators can delete their own designs with fewer than 3 uses. "Yours" means the board name it was shared under; anyone who types that name can delete it too.
+  - The false "Marketplace offline": `forget()` deleted up to 200 Cache API pages, which ran past Workers Free's 50 subrequests a request, so the Worker answered 502 after saving. Now it tracks at most 40 keys. This came from reading the code and wasn't reproduced locally.
+  - A design hidden twice stays hidden (`strikes`; the dev can Bring back).
+  - A Market plank on the title opens the Locker's Market tab.
+- **Main files changed:** worker/src/market.ts (routes `POST /v1/market/delete` and `/v1/market/restore`, strikes, the cron's paging), worker/src/store.ts, worker/src/firestore.ts, src/online/market.ts, src/online/marketRules.ts, src/ui/marketPanel.ts, src/ui/marketGlue.ts (`paintUpright`), src/ui/marketSigns.ts, src/ui/market.css, src/ui/lockerMenu.ts, src/ui/mainMenus.ts (title only), src/main.ts.
+- **Known conflicts:**
+  - Docs (GAME_DESIGN.md, this file).
+  - The title in src/ui/mainMenus.ts and src/main.ts with PR 8 (both add a button after Play). It merged cleanly in the trial, but check the order.
+  - PR 3 conflicts with it in src/ui/market.css and src/ui/marketGlue.ts (both redo the market's ski art).
+- **Deploy:** push, then the Worker (`cd worker && npm run deploy`). Delete, Bring back and the offline fix need it; without it, those routes answer 404. No Firestore index or rules change: the cron reuses the `hidden + hiddenAt` index. After deploying, check the Worker's Cloudflare logs around a share for subrequest errors.
+- **Still needs play-testing:**
+  - Against the local Worker:
+    - an upload with the network list open;
+    - deleting your own design at 0, 2 and 3 uses from the UI;
+    - a report, then the return, then a second report.
+  - The Market from the title and from the Locker.
+  - The cards' look, on skis, boards and jackets.
+  - The Worker stopped (it says offline).
+  - Storage blocked, the embed and the console.
+
+- **Review (2026-11-28, PC session):** no code bugs. Worker logic on MemoryStore with a moved clock: delete at 0/2 uses 200, 3 uses 409, wrong name 403, gone 404; first hide back after a week, second stays, Bring back keeps the strikes; 150 kept items ahead still let 15 back day 1 and 5 day 2. In the browser (local Worker, ?boards=test): the title Market opens the Market tab, Delete only on your own under 3 uses, the 3rd-use race says it stays, Report counts, a share through the Share sign answers 200; storage blocked and Worker stopped both behave. Fixed on the branch at Case's request: every card picture as tall as the upright skis (no space under jacket cards), garments and outfits fill it, and the grid packs densely (no holes beside two-column jacket cards). Not checked: the false-offline fix itself (wrangler dev has no subrequest limit; check the Cloudflare logs after the deploy). The title in the embed already overflowed on main and scrolls; the Market plank adds 58 px (revisit with PR 8).
+
+### Milestone 32: editors and custom slots: not on GitHub (checked 2026-11-28)
+
+- **Branch:** `claude/m32-editors`. As of 2026-11-28 it is **not on GitHub** (no branch, no pull request), so it can't be reviewed yet. The cloud session needs to push it and open a pull request.
+- **What it should hold:** Mirror across in the ski editor; deleting a custom slot; a hex color picker in both editors. If the saved format changes, the Worker's checks and src/multiplayer/looks.ts change too, and that means a Worker deploy.
+- **Known conflicts:** it overlaps PR 3, which also adds a hex color picker (src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors). If milestone 32's packing changed, it may also overlap milestone 31's market files.
+- **Deploy:** the Worker, only if the designs' format changed.
+- **Still needs play-testing:** all of its Check list in the milestone's section below.
+
+- **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
+
+### Milestone 33: multiplayer lobbies and other riders: reviewed and merged (2026-11-28)
+
+- **Pull request:** PR 8, branch `claude/m33-lobbies`. Commits:
+  - `40c6ab4`: the Worker's every-map list;
+  - `6b6c37a`: the Lobbies list;
+  - `1ba4af0`: map select counts;
+  - `abe8475`: riders on the corner map;
+  - `32a0d9e`: the Locker preview;
+  - `822b39c` and `f974517`: docs.
+- **What was done:**
+  - The Lobbies list (on the title after Play, and in the pause grid after Map select) shows every open lobby on every map, with its title, map, riders and ping. It refreshes every 30 s or on Refresh. Full lobbies are greyed, and private ones stay out.
+  - Map select shows counts only while Ride with others is on. The game makes one every-map request every 30 s.
+  - Other riders show on the corner map as jacket-color dots (with names on the full trail map).
+  - The Locker preview hides other riders.
+  - The Worker: each lobby also reports to `lobbies-all`, and `GET /v1/mp/lobbies` with no map returns every map's lobbies. With the old Worker, the game falls back to one request per map.
+- **Main files changed:** worker/src/lobbies.ts, worker/src/room.ts, worker/src/index.ts, worker/test/mp.test.mjs, src/online/mpRules.ts, src/multiplayer/index.ts, src/multiplayer/screens.ts, src/multiplayer/multiplayer.css, src/ui/cornerMap.ts (a `Float32Array` of spots), src/ui/trailMap.ts, src/ui/mapSelect.ts, src/ui/mainMenus.ts, src/main.ts, src/style.css, src/config.ts.
+- **Known conflicts:**
+  - With PR 6: the title button after Play, in src/ui/mainMenus.ts and src/main.ts.
+  - With PR 3 and PR 5: src/style.css.
+  - With PR 7 and PR 9: src/config.ts.
+  - With PR 4: src/main.ts.
+  - Docs with every other pull request.
+  - In the trial merge after 30 and 31, the code merged cleanly.
+- **Deploy:** push, then the Worker (`cd worker && npm run deploy`).
+- **Still needs play-testing:**
+  - Three tabs against the local Worker:
+    - lobbies open on two maps;
+    - the list from the title and from the pause menu;
+    - joining from it, and a full lobby;
+    - the counts on map select;
+    - riders on the corner map and the trail map;
+    - the Locker preview with others nearby.
+  - The first load unchanged (the multiplayer chunk isn't fetched until it's needed).
+  - The Worker stopped (plain words).
+  - The READS quota with a school's worth of polling.
+  - Corner-map frame time on a production build.
+  - The embed and the console.
+
+- **Review (2026-11-28, PC session; not merged):**
+  - **Code:** no bugs. Fixed on the branch: a doc comment in `trailMap.ts` left above the wrong function (`ac8be3e`). Every-map list costs one more Durable Object request per lobby report, and the map select counts ask every 30 s only while shown with Ride with others on.
+  - **Checks:** build and Worker `tsc` clean; `npm run test:mp` 0 failures; sim outputs and images match main from before milestone 30 apart from file paths.
+  - **Two browsers, local Worker:** map select counts ("1 open lobby · 1 rider"); the title's Lobbies list shows the lobby with its map, riders and ping (8 ms); picking it loads Freeride and joins; the other rider's dot on the corner map in their jacket color; the trail map's "Other riders" key; pause's Lobbies list says "You're here" and won't join; the Locker preview shows only you. The same with the second rider's storage blocked. Consoles clean.
+  - **Worker stopped:** Lobbies says "Can't reach multiplayer. This network may block it."; map select says "Lobbies offline". The live Worker (before this PR) answers 400 to the no-map list, which is what turns on the PR's one-request-per-map fallback.
+  - **The title (with PR 6):** 7 planks run 97 px past 1366×768, 198 px past a Chromebook browser window (1366×657) and past the embed. Main with 6 already overflows by 39 and 140. A proposal is on the local branch `claude/title-grid-proposal` (`a86cc0f`, on a trial merge of main into PR 8): Play stays a plank and the other six go in a 3-across grid of small buttons like pause's (milestone 29). It fits 1366×768, 1366×657, 1280×720 and the embed. Case picked the grid (2026-11-28): merged with PR 8, then asked for full-size planks again (the title scrolls on short windows), and for pause's Map select to join the riding planks so its grid is an even 3 × 2. Milestone 36 decides the title on phones.
+  - **Not checked:** frame time with riders on the corner map on a production build; a full 16-rider lobby.
+  - **Deploy after merging:** push, then the Worker (`cd worker && npm run deploy`).
+
+### Milestone 35: dev powers: reviewed and merged (2026-11-28)
+
+- **Pull request:** PR 9, branch `claude/project-thread-9z8t5a`, commits `689be42` (mouse aim), `96e2196` (faster dive), `24b6692` (flight on O), plus docs.
+- **What was done:**
+  - While scoped, the aim follows the mouse (no pointer lock; `movementX/Y` over the canvas). The cursor is hidden, and an edge turn applies within 16 px of the window's edge. CLAUDE.md gets a dev-only exception.
+  - Down dives at 30 m/s, and Shift + Down (RT) at 70, mostly straight down. The landing glide sinks faster the higher you are.
+  - Dev flight takes off on O (the controller keeps Y). Y opens only the chat.
+  - Nobody without the dev unlock gets anything new.
+- **Main files changed:** src/core/devKeys.ts (`DevMouse`, `DEV_CODES.fly` → `KeyO`), src/render/devPowers.ts, src/sim/flight.ts, src/ui/devScope.ts, src/ui/devPowers.ts, src/config.ts (`dev.scope.mouse`, `fastDive`, `diveAccel`, `diveForward`), CLAUDE.md.
+- **Known conflicts:**
+  - Docs: in the trial (after 30), ARCHITECTURE.md and GAME_DESIGN.md conflicted.
+  - src/config.ts with 30 and 33, which merged cleanly.
+  - CLAUDE.md's mouse rule changes: Case should confirm the wording.
+- **Deploy:** push only. No Worker change.
+- **Still needs play-testing:** with a throwaway test nickname's hash, put back before committing:
+  - the mouse aim and the edge turn, and the keys and the mouse together;
+  - `movementX` at Windows display scales other than 100%;
+  - diving to the snow on each kind of ground;
+  - O taking off;
+  - Y opening the chat in a local lobby while O flies;
+  - nothing new in Controls without the unlock;
+  - scoped frame time on a production build (Low, CPU 4×);
+  - the embed and the console.
+
+- **Review (2026-11-28, PC session; not merged):**
+  - **Code:** no bugs. The branch was brought up to main by a cloud session (`84f30d2`), so it already has 30 and 31.
+  - **Checks:** build clean; every sim, map and model output identical to main except `tools/sim/flight.ts` (faster landings, 0 problems).
+  - **Browser, throwaway dev nickname** (hash put back, nothing committed with it, the Worker's code check answered by the test):
+    - O takes off; a dive sinks at 30 m/s, Shift + Down at 70.
+    - From 187 m a dive reaches the snow in 6.9 s, 23 m ahead.
+    - The landing glide from 141 m rides away after 7.5 s, 25 m ahead.
+    - Scoped, the mouse aim keeps the point under the cursor: 200 px turns 5.2°, against 5.2° expected.
+    - Held at the window's edge, the aim turns 40° in 2 s.
+    - The cursor hides while scoped and comes back after.
+    - In a lobby, Y opens the chat and doesn't fly.
+    - Not the developer: O does nothing, the cursor stays, and the dev chunk never loads.
+  - **Production build, Low, CPU 4×:** scoped with the mouse moving, p50 10.3 ms, p95 14.3, worst 17.3 (riding: 10.6, 14.7, 28.5); none over 33 ms.
+  - **Not checked:** a real mouse at a Windows display scale (the PR's note on `movementX` in device pixels; `dev.scope.mouse` tunes it).
+  - **Deploy after merging:** push only.
+
+### Older pull requests 3, 4 and 5 (2026-11-24, not part of a numbered milestone)
+
+- **PR 5,** `claude/pause-lobby-fix`, "Lobby button only in a lobby": main already has this exact fix (`.plank[hidden]` in src/style.css, milestone 29, `9fcba95`). **Close it unmerged.**
+- **PR 3,** `claude/cosmetics-polish`, "Cosmetics polish: hex colors in the editors, ski bottoms in the marketplace":
+  - It does milestone 32's item 3 (the hex picker: new src/ui/hexColors.ts, src/core/customSkis.ts, customWear.ts, the editors, src/multiplayer/looks.ts) and milestone 31's item 1 (ski bottoms in the market: src/ui/marketGlue.ts, marketPanel.ts, market.css).
+  - It conflicts with PR 6 in market.css and marketGlue.ts, and it duplicates milestone 32.
+  - **Decide after milestone 32's review:** close it if 32's picker is the one kept, or take its picker into 32's branch if it's better.
+  - It may change what a saved design stores, so check old saves, the market and looks in a lobby.
+- **PR 4,** `claude/phone-screens`, "Phones: fit the screen, a sideways sign, install and play offline": this is early milestone 36 work, plus an installable app and offline play.
+  - New: src/ui/phone.css, src/ui/phone.ts, src/core/offline.ts (a service worker, on touch screens only), tools/vite/offline.js, public/manifest.webmanifest, the icons and tools/icons/icons.ts.
+  - Changed: index.html (the viewport and the rotate sign), src/boot.ts, src/main.ts, firebase.json (`sw.js` with no cache), vite.config.ts.
+  - The offline copy isn't in milestone 36's plan, and a service worker can keep serving a stale build: Case decides whether it stays.
+  - In the trial merge after 30 to 35 it merged cleanly. Against main alone it conflicts in src/main.ts.
+  - **Hold it** until milestone 36, then review it as that milestone's starting point: its sizes, the 1366×768 baseline unchanged, phones at the sizes in 36's Check list.
+  - Its firebase.json change also applies to the five mirror sites.
+- Also on GitHub, with no pull request: `claude/worker-deploy-workflow` (`38e8842`), a manual GitHub Actions workflow to deploy the Worker from a phone. CLAUDE.md says the Worker is deployed by hand and never by the workflow, and the workflow would need a Cloudflare token kept as a GitHub secret. It needs Case's decision before anything is done with it.
+- **Review of 3, 4 and 5 and the workflow (2026-11-28, PC session; nothing merged or closed):**
+  - **Trial merges onto main** (with 30 and 31 in): PR 3 conflicts in src/ui/market.css and src/ui/marketGlue.ts (its ski-bottom cards against milestone 31's); PR 4 in src/main.ts; PR 5 merges cleanly but only moves the same `.plank[hidden]` rule main has, so closing it loses nothing.
+  - **PR 3 on its own branch, in the browser:** the ski editor's Hex box takes a code (`12a` becomes `#1122AA`, one of the 8 own colors); a bad code says how to type one; painting with it works; Share says "Your own hex colors share as the nearest palette colors" and the thumbnail shows the snapped color. Saves and the look saved under a board name keep the hex as a `/rrggbb` ending; the market and multiplayer get the nearest palette colors, so the Worker needs no change. Its ski-bottom half is superseded by milestone 31.
+  - **PR 4 on its own branch:** phone sizes fit (844×390 sideways: the title in two columns, nothing scrolls; 390×844 upright: the "Turn your phone sideways" sign). The offline worker registers only on production builds, outside an embed, on a touch screen or the installed app, 8 s after the game starts. **Bug found and fixed on the branch (`ee1c380`):** offline, a tap on the start screen did nothing because the cached `main-*.js` and the modulepreload polyfill didn't match on a host that answers `Vary: Origin`; the worker now matches with `ignoreVary`. After the fix, offline reload: the title and map select load, no failed requests. A touch Chromebook in tablet mode counts as a phone (`pointer: coarse`) and gets the offline copy too.
+  - **`claude/worker-deploy-workflow`:** manual only (`workflow_dispatch`), typecheck then `npm run deploy`, two repo secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). Sound, but it changes the "Worker by hand from the PC" rule: Case's call.
+  - **The other remote branches** (`clever-wozniak-yep7cl`, `dev-powers-polish`, `gallant-euler-gkc7c0`, `mp-polish`, `sweet-tesla-cjfk3p`) are already in main: safe to delete when Case wants.
+
+---
+
+Planned 2026-11-19 from the user's polish list. Each milestone reads one code area once. Order: 28 → 37. 34 (snowballs) comes after 33 because both read the multiplayer code and 34 builds on the rifle's ray; 36 (mobile screens) goes last because it touches every screen the others change. Added to on 2026-11-28 (after milestone 28): new items in 31, 32 and 33, and milestones 34 to 36 (the old 33, snowballs, is now 34).
 
 **How to start one:** in a fresh chat, type `Read docs/polish-milestones.md and complete milestone 28` (or 29, 30 and so on).
 
@@ -24,14 +225,15 @@ Decided on 2026-11-28:
 | # | Milestone | Items | Worker deploy | Status |
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
-| 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | not started |
-| 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | not started |
-| 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | not started |
-| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | not started |
-| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | not started |
+| 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
+| 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
+| 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
+| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
-| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | not started |
+| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
 
 ---
 
@@ -174,6 +376,15 @@ The items:
 2. **Delete a design from a custom slot.**
 3. **A hex color picker** in the cosmetic creators (the ski and board editor, and the jacket and pants editor): pick any color by its hex code, not only the editor palette. Saved slots store indices into `EDIT_PALETTE` today, so this changes what a slot saves. Check first how designs travel: the marketplace uploads (src/online/marketRules.ts, limits.ts, the Worker's checks) and the looks other riders see in multiplayer (src/multiplayer/looks.ts). If they carry palette indices, a hex color needs a format both the game and the Worker accept, with old designs still loading: tell me what has to change, since that means a Worker deploy.
 
+**Already built: PR 3** (branch `claude/cosmetics-polish`, `32aac9c`, built 2026-11-24 on an older main, not merged). It has a working hex picker for item 3. Use it as a starting point and a reference, not a spec: Case's answers to the questions below decide what's kept, and the questions are still asked (put its choices in the options, with their trade-offs).
+
+* **What it does:** src/ui/hexColors.ts, under the palette in both editors: a Hex box (`12a` reads as `#1122aa`), the browser's color input and Add, then a row of the slot's own colors (`OWN_COLORS`, 8 a slot) after `EDIT_PALETTE`. A code that is a palette color picks that chip; with all 8 used, paint over one to free it.
+* **Its save format:** a slot still stores palette indices; its own colors extend the slot's palette and save as a `/rrggbb…` ending on ski and board slots (src/core/customSkis.ts: `encode`, `paletteFrom`, `snapMap`), and the same way for the wear (src/core/customWear.ts). Old saves load unchanged.
+* **How it travels:** market shares and multiplayer looks go "plain" (`slotText(gear, slot, true)`): each own color snapped to the nearest `EDIT_PALETTE` color, so the Worker needs no change, but a shared design loses its exact hex. The look saved under a board name keeps the ending (check the worst case against `SKIS_MAX`).
+* **Tested 2026-11-28 on its own branch:** typing a code, short codes, the bad-code note, painting with it, the Share sign's "Your own hex colors share as the nearest palette colors". Not tested: the wear editor, a reload, storage blocked, a lobby.
+* **Leave out:** its ski bottoms in the market (marketGlue.ts, marketPanel.ts, market.css). Milestone 31's upright cards with tops and bases already do that, and these files conflict.
+* **How to use it:** read `git diff main...origin/claude/cosmetics-polish -- src/ui/hexColors.ts src/core src/ui/skiEditor.ts src/ui/wearEditor.ts src/multiplayer/looks.ts src/style.css`, then build item 3 on today's main, taking the parts that fit Case's answers (port them, don't merge the branch). Ask Case whether shared designs keep the exact hex (a market and Worker format change, then a Worker deploy) or snap as PR 3 does. Close PR 3 once this milestone lands.
+
 Ask me with AskUserQuestion, recommending one option each time. At least:
 
 * Item 1: how it goes with "Same on both" (they can't both be on: which wins), whether it also works on a board (across the board's two halves), its key.
@@ -184,7 +395,7 @@ Build: every stroke still saves at once; storage blocked still works for the vis
 
 Check: npm run build with zero errors; Playwright play-test (mirror across in side by side and one ski at a time, with Mirror ends and sides on and off; delete a slot that's worn and one that isn't, on skis, a board and the wear; hex colors typed and picked, saved, and if the format changed, uploaded to the local Worker and seen from another tab in a lobby); reload to check what was saved; storage blocked; the embed; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push, and if the Worker changed do NOT deploy it: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push, and if the Worker changed do NOT deploy it: ask me first. Mark its Status row in this file in the same commit.
 
 ---
 
@@ -243,7 +454,7 @@ Build: the multiplayer code stays in its lazy chunk, which solo riding never fet
 
 Check: npm run build with zero errors; the baseline byte-identical riding alone; with the local Worker (`npm run dev` in worker/), two Playwright tabs in one lobby: throws, hits, misses, a hit mid-combo, spam held to the limit; the quota message; leaving and rejoining; frame time on a production build (Low, CPU 4×); the embed; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push and do NOT deploy the Worker: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push and do NOT deploy the Worker: ask me first. Mark its Status row in this file in the same commit.
 
 ---
 
@@ -289,6 +500,19 @@ Before editing src:
 
 The item: **mobile friendly screens.** The game, the menus and the HUD fit landscape phones and tablets (the aspect ratio and the screen sizing), from a small phone (about 640×360 CSS px) up to a tablet, with nothing cut off, overlapping or too small to tap. Held upright, a "turn your phone sideways" note shows instead. Controls aren't part of it: a controller covers riding, and the menus already take taps as clicks. Desktop and the 1366×768 Chromebook look exactly as they do now.
 
+**Already built: PR 4** (branch `claude/phone-screens`, `bec3bd8`, plus a fix from the 2026-11-28 review, `ee1c380`; built 2026-11-24 on an older main, not merged). It is early work on this milestone. Use it as a starting point and a reference, not a spec: Case's answers to the questions below decide what's kept, and the questions are still asked (put its choices in the options, with their trade-offs).
+
+* **What it does:**
+  * src/ui/phone.css: safe-area padding (index.html's viewport has `viewport-fit=cover`), tighter menus sideways, the title in two columns on a sideways phone, rules behind `(pointer: coarse)` and short heights.
+  * src/ui/phone.ts: `isTouchScreen`, and `menuPadY`, which the Locker and both editors use to fit their grids.
+  * src/boot.ts: "Tap" for "Click" on a touch screen, and the upright sign "Turn your phone sideways" with "Play upright anyway".
+  * Small changes in src/ui/hints.ts, lockerMenu.ts, skiEditor.ts and wearEditor.ts.
+* **Beyond this milestone's plan:** an installable app that plays offline: public/manifest.webmanifest and icons (tools/icons/icons.ts), tools/vite/offline.js writing dist/sw.js, src/core/offline.ts registering it, and firebase.json serving `sw.js` with no cache on all six sites. It registers only on a production build, outside an embed, on a touch screen or the installed app, 8 s after the game starts. Ask Case whether it stays. The review found that offline, a tap on the start screen did nothing (the cache needs `ignoreVary`, fixed in `ee1c380`).
+* **Watch for:** a touch Chromebook in tablet mode counts as a phone (`pointer: coarse`), so it gets the phone layout and the offline copy. Check that the 1366×768 Chromebook look is unchanged with touch.
+* **Tested 2026-11-28 on its own branch:** 844×390 (the title fits, no scroll), 390×844 (the sign), and the offline reload after the fix. Not tested: every other screen and size in Check, a real phone.
+* **Out of date:** its two-column title came before milestone 33's title grid (Play, then a 3-across grid of small buttons): the desktop title is back to full-size planks (Case, 2026-11-28), so the phone title is milestone 36's own call. It conflicts with today's src/main.ts.
+* **How to use it:** read `git diff main...origin/claude/phone-screens`, then build this milestone on today's main, taking the parts that fit Case's answers (port them, don't merge the branch). Close PR 4 once this milestone lands.
+
 Ask me with AskUserQuestion, recommending one option each time. At least:
 
 * The smallest screen to support, and how the HUD (score, run, corner map, toasts, chat) shrinks on it.
@@ -301,4 +525,65 @@ Build: CSS media queries and container sizes, no new dependency; nothing loads e
 
 Check: npm run build with zero errors; Playwright at 640×360, 740×360, 844×390, 915×412, 1024×768 and 1366×768, plus upright 390×844 (the note), with screenshots of the title, map select, the pause menu, Settings, the Locker, both editors, the market, the leaderboards, the lobbies, the HUD while riding and the finish board; 1366×768 matching the baseline screenshots; touch emulation tapping through the menus; the embed at a phone size; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.
+
+---
+
+## Milestone 37: Cosmetics: the hood and other fixes
+
+Added 2026-11-29 at Case's request: "add a small cosmetic milestone to fix the hood up decoration among other things, as the current hood up looks terrible". Small: one look, done well, plus whatever else Case lists.
+
+Start milestone 37 (Cosmetics: the hood and other fixes) of the polish pass in docs/polish-milestones.md.
+
+Before editing src:
+
+* Check git state and what the milestones before it left (32 and 36 may change the Locker and the looks).
+* Read CLAUDE.md (low-poly, flat-shaded, vertex colors, the triangle budget), ARCHITECTURE.md (Rendering: the skier model), the skill `.claude/skills/threejs-geometry` only if needed, and these files: src/render/skierRig.ts (`buildHood`, `HOOD_PROFILE`, `HOOD`, `HOOD_SHELL`, `buildFaceShell`, `buildFaceRim`, `buildHelmet` with `hooded`, `buildTorso`'s `hoodUp` (the rolled hood behind the neck when it's down), the head's `case 'hood'`, and the full-face helmet that shares the shell code), src/core/outfit.ts (the headwear list), src/ui/lockerMenu.ts (`ICONS.hood`, the tile drawing), src/online/look.ts (the hood in the small look drawing), src/poses.ts (the pose showcase's hood entries), and tools/model/budget.ts and tools/model/clearance.ts. Don't explore the whole codebase.
+* Record a baseline before editing src: every sim output stays byte-identical, and tools/model/budget.ts's numbers for every look (the hood's triangles today).
+* Take baseline screenshots of the hood (a bright jacket, say red) in the Locker preview and riding: front, three-quarter, side, back three-quarter, and in first person if it shows there. Freeze the rider first (teleport before each shot): on a slope the rider slides away between shots.
+
+What's wrong with it now (seen 2026-11-28 in the dev build, red jacket):
+
+* **Front:** the opening is small and deep, so the face is a dark tunnel. The goggles are half hidden, and the dark lining (half the jacket's shade) reads as a hole. It looks like a cowl, not a ski hood.
+* **Shape:** a tall, smooth egg sitting straight on the shoulders, bigger than the helmet it covers, with no seam, peak or drawstring to read as a hood. Flat shading shows its rings as bands.
+* **The opening's edge:** jagged dark triangles along one side of the rim (`buildFaceRim`). Check the winding of each side (`side` 1 and -1) and whether its lining faces in.
+* **Where it meets the jacket:** it drops into the collar with no neck or join, so from the back it looks like a ball on the shoulders.
+
+Item 1: **rework Hood up** so it reads as a ski jacket's hood pulled up over a helmet:
+
+* a roomier opening that frames the goggles and gaiter (the goggles' lens and frame clearly visible from the front and three-quarter);
+* a hood-shaped silhouette: close over the crown, a little peak or brim over the brow, fuller at the back of the head and tapering into the collar;
+* detail that reads at riding distance in a few triangles: a seam or ridge over the top, the hem in a lighter shade, maybe drawstring ends;
+* the lining only where you'd see it, not as a black hole;
+* the jacket's pattern (stripes, blocks, plaid) colors it, or a solid jacket color: say which and why;
+* no gaps or bad triangles from any angle, and nothing pokes through the helmet or the goggles (tools/model/clearance.ts).
+
+Item 2: **other small cosmetic fixes**, from Case's list (ask for it first). Candidates seen while looking at the hood, for Case to pick or drop:
+
+* the Hood up tile's icon in the Locker (`ICONS.hood`) to match the new shape;
+* the small look drawing's hood (src/online/look.ts) on the leaderboards and the market;
+* the hood down: the rolled hood behind the neck (`buildTorso`) is a plain flattened sphere;
+* the other headwear looked fine at riding distance; check them up close in the Locker.
+
+Ask me with AskUserQuestion, recommending one option each time, with mockups (screenshots of two or three shapes you've tried in the dev build):
+
+* Item 2's list: which of the candidates, and what else.
+* The hood's look: snug or roomy, with or without a brim, seam and drawstrings, and how deep the opening sits.
+* The hood's colors: the jacket's pattern on it, or the plain jacket color with a lighter hem.
+* Whether the hood down changes too.
+
+Build:
+
+* Low-poly and flat-shaded, vertex colors only. Stay within the skier's triangle budget: tools/model/budget.ts's worst look must not grow by more than a few hundred triangles; say the before and after.
+* The rig builds the head once per outfit change, never per frame.
+* The outfit's saved format doesn't change (`headwear: 'hood'` stays), so old saves, saved looks and multiplayer looks show the new hood with no Worker change. If anything does change the format, stop and ask me first.
+
+Check:
+
+* npm run build with zero errors; every sim output byte-identical; tools/model/budget.ts and clearance.ts clean.
+* Screenshots of the new hood from the same angles as the baseline, in three jacket colors and with a pattern; the Locker preview; riding (chase camera and first person); a remote rider in a lobby (another tab) at the near and far detail levels.
+* The Locker tile and the small look drawing if they changed; the pose showcase (poses.html) for the hood entries.
+* The frame time on a production build at Low with CPU 4× looks the same as before.
+* Storage blocked, the embed, console clean.
+
+Update GAME_DESIGN.md (the Locker's headwear) and ARCHITECTURE.md if the head's parts move, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.

@@ -21,6 +21,15 @@ export interface ShareRequest {
   thumb?: HTMLElement;
 }
 
+/** A share that got no clear answer: the Worker may have written it (milestone 31: the false "offline"). */
+const UNSURE_TEXT = 'No answer from the marketplace. It may have shared anyway: look in the Market in a minute before sharing it again.';
+
+/** Whether a failed share was sent but got no clear answer: the 8 s timeout, or the Worker failing (5xx). A failed fetch (offline, blocked) is a plain offline. */
+function unsure(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status >= 500;
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
 const TITLE_NOTE = `${TITLE_MIN} to ${TITLE_MAX} letters, digits, spaces and - _ ' ! .`;
 
 export class ShareSign implements Screen {
@@ -155,6 +164,8 @@ export class ShareSign implements Screen {
       else if (err instanceof ApiError && err.status === 429) this.note.textContent = 'Too many at once: wait a moment and try again.';
       else if (err instanceof ApiError && err.code === 'title') this.note.textContent = "Pick a different title: that one isn't allowed.";
       else if (err instanceof ApiError && err.status === 400) this.note.textContent = "The marketplace can't take this one.";
+      // Sent, but no clear answer (it timed out, or the Worker failed after writing): it may well be shared.
+      else if (unsure(err)) this.note.textContent = UNSURE_TEXT;
       else this.note.textContent = MARKET_OFFLINE_TEXT;
     } finally {
       this.busy = false;

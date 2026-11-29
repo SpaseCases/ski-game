@@ -48,7 +48,11 @@ class PlankScreen implements Screen {
 
 export interface TitleActions {
   play: () => void;
+  /** Milestone 33: every map's open lobbies (loads the multiplayer chunk when picked). */
+  lobbies: () => void;
   locker: () => void;
+  /** Milestone 31: the Locker, opened on its Market tab. */
+  market: () => void;
   settings: () => void;
   cheats: () => void;
   leaderboards: () => void;
@@ -88,7 +92,9 @@ export class TitleScreen extends PlankScreen {
     this.sub.textContent = 'Freeskiing in a terrain park, on a big mountain, through race gates and off a big air tower.';
     this.sub.hidden = false;
     this.addItem('Play', actions.play);
+    this.addItem('Lobbies', actions.lobbies);
     this.addItem('Locker', actions.locker);
+    this.addItem('Market', actions.market);
     this.addItem('Settings', actions.settings);
     this.addItem('Cheats', actions.cheats);
     this.addItem('Leaderboards', actions.leaderboards);
@@ -237,6 +243,8 @@ export interface PauseActions {
   trailMap: () => void;
   /** The multiplayer lobby you're in (milestone 27). */
   lobby: () => void;
+  /** Milestone 33: every map's open lobbies. */
+  lobbies: () => void;
   /** Leaves the map for the title. */
   mainMenu: () => void;
   /** The weather picked, and picking another (it changes behind the menu at once). */
@@ -266,12 +274,32 @@ export class PauseScreen extends PlankScreen {
     // Enter steps to the next weather, and left and right step either way.
     this.weather = this.addItem('Weather', () => this.stepWeather(1));
     this.weather.classList.add('weather-plank');
+    // Map select with the riding planks (Case, 2026-11-28): the grid below keeps an even six, three across.
     this.addItem('Map select', actions.maps);
-    this.addItem('Leaderboards', actions.leaderboards);
-    this.addItem('Locker', actions.locker);
-    this.addItem('Settings', actions.settings);
-    this.addItem('Cheats', actions.cheats);
-    this.addItem('Main menu', actions.mainMenu);
+    // Milestone 29: the rest as a compact grid of small buttons under the
+    // riding planks (three across), so the menu stays short. Arrows, the
+    // mouse and the pad move into it like any other button.
+    const more = document.createElement('div');
+    more.className = 'pause-more';
+    more.setAttribute('role', 'group');
+    more.setAttribute('aria-label', 'More');
+    for (const [label, pick] of [
+      ['Lobbies', actions.lobbies],
+      ['Leaderboards', actions.leaderboards],
+      ['Locker', actions.locker],
+      ['Settings', actions.settings],
+      ['Cheats', actions.cheats],
+      ['Main menu', actions.mainMenu],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pause-small';
+      b.textContent = label;
+      b.dataset.item = label;
+      b.addEventListener('click', pick);
+      more.appendChild(b);
+    }
+    this.list.after(more);
     setHints(this.foot, [
       [['↑', '↓'], 'Choose'],
       [['Enter'], 'Pick'],

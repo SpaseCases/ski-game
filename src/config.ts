@@ -48,6 +48,13 @@ export const CONFIG = {
     switchEdgeHold: 1,
     switchSpeed: 3,
     /**
+     * Inverted switch steering (milestone 29, a Settings option): riding
+     * counts as switch once the skis slide backwards faster than this (m/s),
+     * and as forwards again once they slide forwards this fast; in between
+     * (slow, sideways, a hockey stop) it stays as it was.
+     */
+    switchSteerSpeed: 1,
+    /**
      * A snowboard's two edges (milestone 22; only a board reads these): grip
      * and edgeHold are multiplied by toeEdge on the toe side and heelEdge on
      * the heel side. 1 here; the board's block (`boards`) sets them.
@@ -255,21 +262,60 @@ export const CONFIG = {
     exitSpeed: 5.5,
     /** Holding the confirm key this long (s) on the chair skips to the top. */
     skipHold: 0.6,
+    /**
+     * What's solid at each station of a lift riders take (milestone 30),
+     * matching render/expressLift.ts station(): change both together. In the
+     * station's own frame, `along` toward the other station and `out` to the
+     * side away from the up cable. The housing over the wheel (`from` to `to`
+     * along, `across` wide, from `above` m over the cable for `height` m:
+     * riders ski in under it) and the operator's booth (centred `out` m to
+     * the side and `along` m in, `across` by `length`, `height` m from the
+     * station's floor).
+     */
+    housing: { from: -8, to: 9, across: 6.9, above: 0.55, height: 2.7 },
+    booth: { out: 6.4, along: 1.5, across: 2.6, length: 3.2, height: 2.95 },
   },
+
+  /**
+   * Something box-shaped drawn (a lift station, a booth) is solid as a few
+   * capsules side by side along its length, none wider than this radius (m),
+   * so its corners stay within about 0.4 m of the drawn ones (milestone 30).
+   */
+  obstacleBox: { strip: 1 },
 
   /**
    * Avalanches (milestone 21, `sim/avalanche.ts`; a map's `avalanches`
    * zones, Freeride's steeps). Read straight from here, not TUNING.
    */
   avalanche: {
-    /** Odds that riding into a loaded zone (onto its snow) cracks it. */
-    chance: 0.5,
+    /**
+     * Odds that riding into a loaded zone (onto its snow) cracks it. One roll
+     * a pass (milestone 30): riding on from a zone straight into one that
+     * touches it doesn't roll again until the rider has left all their snow.
+     */
+    chance: 0.2,
     /** Seed of the rolls' random numbers (each map build starts from it). */
     seed: 2121,
     /** Seconds from the crack (line and sound) until the slab moves. */
     warning: 1,
-    /** Seconds after a release before the slope can slide again (a respawn doesn't reset it). */
+    /**
+     * Seconds after a release before the slope can slide again (a respawn
+     * doesn't reset it). Since milestone 30 the zones touching it (their
+     * snow or run-outs meet) wait as long too.
+     */
     reload: 120,
+    /**
+     * Neighbouring fall lines further apart than this (m) aren't joined
+     * (milestone 30): no zone snow, crack or front between them. Lanes start
+     * LANE_ACROSS (8) m apart and spread where the slope splits.
+     */
+    laneSpread: 20,
+    /**
+     * The crack and the running front are draped on the drawn snow with a
+     * point every this many m across (milestone 30), so they follow gullies
+     * and ridges between lanes instead of floating over or sinking into them.
+     */
+    drape: 1.5,
     /** The crack breaks this far (m, down the fall line) above the rider, across this half-width (m) either side. */
     above: 25,
     halfWidth: 50,
@@ -584,26 +630,37 @@ export const CONFIG = {
     /** Smooth edges (MSAA). It can only be chosen when the WebGL context is made, so a change takes effect from the next start. */
     antialias: { low: false, medium: false, high: true },
     /**
-     * Auto (render/autoQuality.ts): starts on the first rung (or one better
-     * than the rung it settled on last visit) and steps down one rung when
-     * the frames stay over budget while riding. It never steps up mid-visit.
-     * Each rung: the preset for the view (distance, fog and haze), the preset
-     * for the detail (decoration and the snow effects' budget), and a pixel
-     * ratio cap: Medium, then Medium at 1× pixels (only differs on high-DPI
-     * screens, else skipped), then a Low view, then Low.
+     * Auto (render/autoQuality.ts; it climbs since milestone 29): the first
+     * visit starts on rung 0 (Low), later ones where the last settled
+     * (settings.autoLevel). While riding it steps up a rung after
+     * `upWindows` clean windows, and back down if the try falls behind (and
+     * then doesn't try that rung again this visit). Each rung, bottom up:
+     * the preset for the view (distance, fog and haze), the preset for the
+     * detail (decoration and the snow effects' budget), and a pixel ratio
+     * cap. Rungs that draw the same as the one below on a screen (a ratio
+     * over the screen's own) are skipped there. The top is High's view and
+     * detail without smooth edges (antialias is chosen when the WebGL
+     * context is made, so it can't come on mid-visit).
      */
     auto: {
       rungs: [
-        { view: 'medium', detail: 'medium', pixelRatio: 1.5 },
-        { view: 'medium', detail: 'medium', pixelRatio: 1 },
-        { view: 'low', detail: 'medium', pixelRatio: 1 },
         { view: 'low', detail: 'low', pixelRatio: 1 },
+        { view: 'low', detail: 'medium', pixelRatio: 1 },
+        { view: 'medium', detail: 'medium', pixelRatio: 1 },
+        { view: 'medium', detail: 'medium', pixelRatio: 1.5 },
+        { view: 'high', detail: 'high', pixelRatio: 1.5 },
+        { view: 'high', detail: 'high', pixelRatio: 2 },
       ] as readonly { view: 'low' | 'medium' | 'high'; detail: 'low' | 'medium' | 'high'; pixelRatio: number }[],
       /** A frame misses 60 fps when it takes longer than this (ms; a little slack over 16.7). */
       budgetMs: 20,
       /** Seconds of riding judged at a time, and the share of those frames that must miss for a step down. */
       window: 3,
       missShare: 0.5,
+      /** A window with at most this share of frames missing is clean; this many clean windows in a row step up a rung. */
+      upShare: 0.02,
+      upWindows: 2,
+      /** The first window after a step up (or on a remembered rung above Low) steps back down if more than this share of its frames miss. */
+      probeShare: 0.1,
       /** Seconds not judged after a step, a map load, a respawn or a menu, while things settle. */
       settle: 2,
     },
@@ -1381,15 +1438,33 @@ export const CONFIG = {
       turnRate: 1.6,
       /** Climbing on ↑ and diving on ↓ (m/s), reached at `climbAccel` (m/s²). */
       climb: 9,
-      dive: 14,
+      dive: 30,
       climbAccel: 24,
+      /** Milestone 35: ↓ with the pole key held dives at `fastDive` (m/s); speeding up downward goes at `diveAccel` (m/s²). */
+      fastDive: 70,
+      diveAccel: 60,
+      /**
+       * Diving drops mostly straight down (milestone 35): at full dive (and
+       * faster) the speed across the ground eases to this share of what it
+       * would be, slowing at `diveBrake` (m/s²); a gentler sink, part of the
+       * way. The landing glide counts as a full dive.
+       */
+      diveForward: 0.2,
+      diveBrake: 30,
       /** The lift off the snow at take-off (m/s up). */
       liftOff: 6,
       /** Feet kept at least this far over the snow while flying (m); and no higher than `ceiling` m over it. */
       clearance: 0.5,
       ceiling: 300,
-      /** Landing: the glide down to the snow (m/s down), and how much of the speed across the ground it keeps on touching down. */
+      /**
+       * Landing: the glide down to the snow (m/s down), and how much of the
+       * speed across the ground it keeps on touching down. Milestone 35:
+       * high up it sinks faster, `glideHigh` m/s more per meter over the snow,
+       * up to `glideMax` m/s, easing to `glide` near it.
+       */
       glide: 7,
+      glideHigh: 0.3,
+      glideMax: 45,
       landKeep: 1,
       /** How quickly the body turns to the flight's heading and pitch (1/s), and how far it pitches with a climb or dive (rad at full rate). */
       turnBody: 8,
@@ -1404,6 +1479,15 @@ export const CONFIG = {
       aimRate: 0.5,
       /** Fine aiming with the pole key held (rad/s). */
       fineRate: 0.08,
+      /**
+       * The mouse (milestone 35): the aim follows it. At 1 the point under
+       * the cursor stays under it (the scope's view per pixel); fine aim
+       * scales it by fineRate / aimRate. Held within `edge` px of the
+       * window's side, the aim keeps turning that way at `edgeRate` (rad/s).
+       */
+      mouse: 1,
+      edge: 16,
+      edgeRate: 0.35,
       /** Where the aim starts up and down (rad, 0 level): the camera's heading, a touch below the horizon. */
       startPitch: -0.03,
       pitchMin: -1.2,
@@ -1503,8 +1587,10 @@ export const CONFIG = {
     retryFirst: 1,
     retryMax: 15,
     connectTimeout: 10,
-    /** How often the lobby list refreshes while open (s). */
-    listEvery: 5,
+    /** How often the lobby lists refresh while open (s; milestone 33, the user's pick: 30, or the Refresh button). */
+    listEvery: 30,
+    /** How many lobbies' pings each refresh times (one light request each; the first ones listed). */
+    listPings: 10,
     /** Riders drawn in full by detail level (the nearest first); the rest are simple stand-ins, as is anyone past `near` m. Name tags on the nearest `tags`. */
     draw: {
       low: { full: 4, near: 60, tags: 8 },

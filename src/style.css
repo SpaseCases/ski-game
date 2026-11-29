@@ -546,6 +546,44 @@ body {
   outline-offset: 2px;
 }
 
+/* The plank's flex display beats the hidden attribute (the pause menu's Lobby plank). */
+.plank[hidden] {
+  display: none;
+}
+
+/* Pause menu (milestone 29): everything past the riding planks, as a compact grid of small buttons. */
+.pause-more {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.pause-small {
+  min-height: 36px;
+  padding: 6px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--plank);
+  color: var(--snow);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.15;
+  cursor: pointer;
+}
+
+.pause-small:hover {
+  background: var(--plank-hover);
+}
+
+.pause-small:focus {
+  outline: none;
+  background: var(--snow);
+  color: var(--ink);
+  box-shadow: inset 0 -4px 0 var(--flag);
+}
+
 /* Title and pause: a narrow signpost on the left, the mountain or the game beside it. */
 .title-screen,
 .pause-screen {
@@ -721,6 +759,21 @@ body {
   color: var(--frost);
   font-size: 13px;
   line-height: 1.4;
+}
+
+/* Milestone 33: each map's open lobbies and riders, with "Ride with others" on. */
+.map-lobbies {
+  color: var(--frost);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-lobbies.has-riders {
+  color: var(--flag);
+}
+
+.map-lobbies[hidden] {
+  display: none;
 }
 
 .map-badge {
@@ -2589,6 +2642,17 @@ body {
   background: #e53935;
 }
 
+/* Other riders in a lobby (milestone 33): shown in the legend only while some are drawn. */
+.trail-map-legend .tm-other {
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #4a6fa5;
+}
+
+.trail-map-legend [hidden] {
+  display: none;
+}
+
 .trail-map-legend .tm-flag {
   background: #ff7a1a;
   clip-path: polygon(0 0, 100% 35%, 0 70%);
@@ -2666,6 +2730,32 @@ body {
 
 .corner-map-you svg {
   display: block;
+}
+
+/* The other riders in a lobby (milestone 33): a dot in their jacket's color, faded while away, under the rider's own arrow. */
+.corner-map-rider {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+}
+
+.corner-map-rider[hidden] {
+  display: none;
+}
+
+.corner-map-rider-dot {
+  width: 11px;
+  height: 11px;
+  margin: -5.5px 0 0 -5.5px;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: #4a6fa5;
+  box-shadow: 0 1px 2px rgb(20 32 48 / 0.55);
+}
+
+.corner-map-rider-dot.is-away {
+  opacity: 0.45;
 }
 
 /* A small embed: smaller, so it keeps clear of the score in the middle. */

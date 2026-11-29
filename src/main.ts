@@ -13,12 +13,10 @@ import { BOARD_TYPES, mainColor, type BoardId } from './core/boards.ts';
 import { CUSTOM_PATTERNS, GARMENTS, HEADWEAR, loadOutfit, outfitFrom, PALETTE, PATTERNS, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
 import { SKI_TYPES, type SkiId } from './core/skis.ts';
 import {
-  clampRung,
   decorDensity,
   loadSettings,
   pixelRatioFor,
   qualityLevel,
-  sameLevel,
   saveSettings,
   snowBudget,
   urlQuality,
@@ -60,7 +58,7 @@ import { createScore, endCombo, resetScore, stepScore, taintCombo } from './sim/
 import { placeInAvalanches, stepAvalanches } from './sim/avalanche.ts';
 import { copySkierState, createSkierState, knockDown, placeSkierAt, stepSkier } from './sim/skier.ts';
 import { heightAt } from './sim/terrain.ts';
-import { anyCheat, CHEATS, configChanged, rebuildTuning, RIDE, setCheat, setRide, setSkiScale, TUNING } from './sim/tuning.ts';
+import { anyCheat, CHEATS, configChanged, rebuildTuning, RIDE, setCheat, setRide, setSkiScale, STEER, TUNING } from './sim/tuning.ts';
 import { CheatsScreen } from './ui/cheatsMenu.ts';
 import type { TuningPanel } from './ui/tuningPanel.ts';
 import { mountWindowButtons } from './ui/embed.ts';
@@ -90,7 +88,7 @@ import { formatTime, missedText, RaceHud } from './ui/raceHud.ts';
 import { RunHud } from './ui/runHud.ts';
 import { ScoreHud } from './ui/scoreHud.ts';
 import { Toast } from './ui/toast.ts';
-import { CornerMap } from './ui/cornerMap.ts';
+import { CORNER_RIDERS, CornerMap, SPOT_STRIDE } from './ui/cornerMap.ts';
 import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
 
 const app = byId('app');
@@ -111,8 +109,8 @@ else if (urlBoard === 'skis' || urlBoard === '0') outfit = { ...outfit, ride: 's
 setRide(outfit.ride === 'board', outfit.stance === 'goofy', outfit.board);
 /** The preset in use: the saved one, unless the URL names one for this visit. */
 let quality: Quality = urlQuality() ?? settings.quality;
-/** Auto's rung: one better than where it settled last visit (skipping rungs that draw the same here), stepping down while riding if frames are slow. */
-const auto = new AutoQuality(tryBetter(settings.autoRung));
+/** Auto's rung (milestone 29): Low on a first visit, else where the last visit settled; it climbs while riding as frames allow, and steps down if they fall behind. */
+const auto = new AutoQuality(settings.autoLevel);
 /** What the quality setting draws now (Auto's depends on its rung), and what the world was last built for. */
 let drawn: QualityLevel = currentLevel();
 /** The weather, the same on every map: the saved pick, unless the URL names one for this visit. */
@@ -173,6 +171,7 @@ const trailMap = new TrailMap(hud, closeTrailMap);
 /** The small trail map in the HUD's corner (milestone 21): the trail-map key shows and hides it, and the game keeps running. */
 const cornerMap = new CornerMap(hud);
 cornerMap.setShown(settings.cornerMap);
+STEER.invertSwitch = settings.invertSwitch;
 const keyboard = new Keyboard(settings.bindings, settings.padBindings);
 keyboard.setPopWithUp(settings.popWith === 'up');
 keyboard.attach(window);
@@ -230,7 +229,12 @@ void isDevName(settings.name).then((d) => {
 });
 const titleScreen = new TitleScreen({
   play: openMapSelect,
+  lobbies: () => openAllLobbies(),
   locker: openLocker,
+  market: () => {
+    lockerScreen.selectMarket();
+    openLocker();
+  },
   settings: openSettings,
   cheats: openCheats,
   leaderboards: () => openBoards((mapEntry(readStored('map'))?.id ?? MAPS[0]!.id) as MapId),
@@ -273,6 +277,7 @@ const pauseScreen = new PauseScreen({
   },
   trailMap: () => openTrailMap(true),
   lobby: () => mp?.openRoom(),
+  lobbies: () => openAllLobbies(),
   maps: openMapSelect,
   locker: openLocker,
   settings: openSettings,
@@ -291,6 +296,15 @@ mapSelect.onLobbies = (entry) => {
     () => mapSelect.setError("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
   );
 };
+mapSelect.onCounts = async () => (await loadMultiplayer()).lobbyCounts();
+mapSelect.countsEvery = CONFIG.mp.listEvery;
+/** Milestone 33: the Lobbies list of every map's open lobbies (the title's and pause's Lobbies); loads the multiplayer chunk only now. */
+function openAllLobbies(): void {
+  loadMultiplayer().then(
+    (m) => m.openLobbies(''),
+    () => toast.show("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
+  );
+}
 const settingsScreen = new SettingsScreen(
   {
     get: () => ({ ...settings, quality }),
@@ -324,6 +338,16 @@ const settingsScreen = new SettingsScreen(
     setFirstAir: (air) => {
       settings.firstAir = air;
       gameCamera.firstAir = air;
+      saveSettings(settings);
+    },
+    setCornerMap: (on) => {
+      settings.cornerMap = on;
+      cornerMap.setShown(on);
+      saveSettings(settings);
+    },
+    setInvertSwitch: (on) => {
+      settings.invertSwitch = on;
+      STEER.invertSwitch = on;
       saveSettings(settings);
     },
     setBindings,
@@ -601,6 +625,7 @@ function loadOnline(): Promise<Online> {
             }),
           shareOutfit: () => o.openShare({ ...outfitShare(outfit), look: o.lookCode(outfit) }),
           devCode: () => (devName ? settings.devCode : ''),
+          myName: () => settings.name,
         },
       });
       o.finish.setKey(mainInput(settings.bindings, settings.padBindings, 'board'));
@@ -1128,7 +1153,7 @@ function openTrailMap(fromPause = false): void {
   if (fromPause) menus.close();
   trailFromPause = fromPause;
   keyboard.setEnabled(false);
-  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed);
+  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed, mp ? mp.riderMarks() : []);
 }
 
 function closeTrailMap(): void {
@@ -1257,27 +1282,20 @@ function applyQuality(): void {
   auto.hold();
 }
 
-/** Auto settled on a rung: remember it, so the next visit starts near it. */
-function saveAutoRung(): void {
-  if (settings.autoRung === auto.rung) return;
-  settings.autoRung = auto.rung;
+/** Auto settled on a rung: remember it, so the next visit starts there. */
+function saveAutoLevel(): void {
+  if (settings.autoLevel === auto.rung) return;
+  settings.autoLevel = auto.rung;
   saveSettings(settings);
 }
 
-/** The rung to try first: one better than `saved`, past any rung that draws the same as the one above it on this screen. */
-function tryBetter(saved: number): number {
-  const rungs = CONFIG.quality.auto.rungs;
-  let r = clampRung(saved) - 1;
-  while (r > 0 && sameLevel(rungs[r]!, rungs[r - 1]!)) r--;
-  return Math.max(0, r);
-}
-
-/** A level's name for Settings: "Medium", or what it mixes ("Medium, Low view distance"). */
+/** A level's name for Settings: "Medium", or what it mixes ("Medium, Low view distance", "High at 1.5× sharpness"). */
 function levelName(l: QualityLevel): string {
   const name = (p: string): string => p[0]!.toUpperCase() + p.slice(1);
   if (l.view !== l.detail) return `${name(l.detail)}, ${name(l.view)} view distance`;
+  const ratio = pixelRatioFor(l);
   const full = pixelRatioFor({ ...l, pixelRatio: CONFIG.quality.pixelRatio[l.view] });
-  return pixelRatioFor(l) < full ? `${name(l.view)} at 1× sharpness` : name(l.view);
+  return ratio < full ? `${name(l.view)} at ${ratio}× sharpness` : name(l.view);
 }
 
 /** The current preset's view range, in this weather, on the camera and fog. */
@@ -1573,7 +1591,8 @@ startLoop(
         camera.lookAt(freeCamera.at);
       }
       // Multiplayer (milestone 27): this rider's pose out, the others drawn from theirs (after every camera override: name tags face the camera drawn from).
-      mp?.frame(pose, camera, realFrameTime, waits);
+      // Milestone 33: the Locker's preview shows the paused world with only this rider in it.
+      mp?.frame(pose, camera, realFrameTime, waits, stageScreen !== null);
       level.world.view(camera.position.x, camera.position.z, camera.far, snapped || rebuildView, freeCamera !== null);
       rebuildView = false;
       level.world.update(level.run, level.race, frameTime, alpha);
@@ -1613,13 +1632,15 @@ startLoop(
       if (finished) showFinishBoard();
       else online?.finish.hide();
     }
-    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed);
+    // Milestone 33: the other riders in the lobby as dots on the corner map (none outside a lobby).
+    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed, mp ? mp.riderSpots(cornerMap.spots, SPOT_STRIDE, CORNER_RIDERS) : 0);
     fps.frame(realFrameTime);
     // Auto quality judges riding frames only (it holds off after jumps, loads and menus).
     if (quality === 'auto' && level) {
       const judged = auto.frame(realFrameTime, !waits);
-      if (judged === 'down') applyQuality();
-      if (judged !== null) saveAutoRung();
+      // A step up is a try: it's remembered only once a window has judged it.
+      if (judged === 'up' || judged === 'down') applyQuality();
+      if (judged === 'kept' || judged === 'down') saveAutoLevel();
     }
     tuningPanel?.update(pose, skier);
   },

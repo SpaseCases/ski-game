@@ -41,10 +41,17 @@ export interface Settings {
   camera: CameraView;
   /** What first person does in the air. */
   firstAir: FirstAir;
-  /** The small trail map in the HUD's corner (milestone 21): shown, or hidden with the trail-map key. */
+  /** The small trail map in the HUD's corner (milestone 21): shown, or hidden with the trail-map key (or in Settings, since milestone 29). */
   cornerMap: boolean;
-  /** The rung of CONFIG.quality.auto.rungs that Auto settled on (0 = the best); the next visit tries one better. */
-  autoRung: number;
+  /** Milestone 29: left and right swap on the snow while riding switch (sim/tuning.ts STEER). Off by default. */
+  invertSwitch: boolean;
+  /**
+   * The rung of CONFIG.quality.auto.rungs that Auto settled on (0 = Low, the
+   * bottom; milestone 29), where the next visit starts. Before milestone 29
+   * it was `autoRung`, counted from the top: that's no longer read, so an
+   * older save starts on Low once.
+   */
+  autoLevel: number;
   /** The name scores post under on the online leaderboards (see core/playerName.ts), or '' for none: then nothing posts. */
   name: string;
   /** The developer's code (milestone 24, core/devUnlock.ts), saved on the developer's computer; '' everywhere else. */
@@ -63,7 +70,7 @@ function isQuality(value: unknown): value is Quality {
 }
 
 export function defaultSettings(): Settings {
-  return { quality: 'auto', masterVolume: 0.8, sfxVolume: 0.8, muted: false, score: true, crashWait: false, popWith: 'pop', camera: 'chase', firstAir: 'head', cornerMap: true, autoRung: 0, name: '', devCode: '', bindings: { ...DEFAULT_BINDINGS }, padBindings: { ...DEFAULT_PAD_BINDINGS } };
+  return { quality: 'auto', masterVolume: 0.8, sfxVolume: 0.8, muted: false, score: true, crashWait: false, popWith: 'pop', camera: 'chase', firstAir: 'head', cornerMap: true, invertSwitch: false, autoLevel: 0, name: '', devCode: '', bindings: { ...DEFAULT_BINDINGS }, padBindings: { ...DEFAULT_PAD_BINDINGS } };
 }
 
 /** The saved settings, or the defaults for anything not saved (or unreadable). */
@@ -88,7 +95,8 @@ export function loadSettings(): Settings {
   if (saved.camera === 'chase' || saved.camera === 'first') out.camera = saved.camera;
   if (saved.firstAir === 'head' || saved.firstAir === 'level') out.firstAir = saved.firstAir;
   if (typeof saved.cornerMap === 'boolean') out.cornerMap = saved.cornerMap;
-  if (typeof saved.autoRung === 'number' && Number.isInteger(saved.autoRung)) out.autoRung = clampRung(saved.autoRung);
+  if (typeof saved.invertSwitch === 'boolean') out.invertSwitch = saved.invertSwitch;
+  if (typeof saved.autoLevel === 'number' && Number.isInteger(saved.autoLevel)) out.autoLevel = clampRung(saved.autoLevel);
   if (typeof saved.name === 'string' && nameProblem(saved.name) === null) out.name = saved.name;
   if (typeof saved.devCode === 'string' && saved.devCode.length <= 200) out.devCode = saved.devCode;
   out.bindings = readBindings(saved.bindings, DEFAULT_BINDINGS, (k) => k !== 'Escape' && !isPadCode(k));
