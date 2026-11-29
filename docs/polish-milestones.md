@@ -180,7 +180,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 ### Milestone 37: cosmetics: built by cloud, waiting on review (2026-11-29)
 
-- **Branch:** `claude/project-thread-pce6sv`, from main at the merged M32 (PR 11). One pull request; not merged, not play-tested (the cloud has no browser, Case's choice).
+- **Pull request:** PR 12, branch `claude/project-thread-pce6sv`, from main at the merged M32 (PR 11); not merged, not play-tested (the cloud has no browser, Case's choice).
 - **Case's asks (2026-11-29):** the hood is too big, sits badly on the jacket and doesn't take its patterns; the jacket's cuffs and pockets can't be colored (also in the custom design system); a new camo design; his own jacket, the Armada Grands 3L in So Faded, nearly one for one; a toggleable avy backpack in a main and a second color; the marketplace to show each design's author.
 - **What was done:**
   - **Hood:** `render/skierRig.ts buildHood` (and `HOOD_PROFILE`, `HOOD`, `HOOD_SHELL`, `hoodCloth`, `buildHoodLining`, `buildHoodSeam`, `bothSides`, `hoodRoll`). About 2 cm over the helmet instead of 4, sitting into the collar, a small peak, a seam down the back, a lighter hem, two drawcords, a lining only round the opening (light grey on So Faded), and the jacket's pattern on it (stripes and plain in the jacket color, blocks in the second color, plaid by angle and height, painted designs and the prints from the body panel's squares). `buildFaceRim` now builds one side and mirrors it, which fixes the jagged triangles on one side of the opening. The head rebuilds when the jacket changes with the hood up, and in `repaintWear`.
@@ -256,7 +256,7 @@ Decided on 2026-11-28:
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
-| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), a Camo pattern, his Armada Grands 3L in So Faded, an avy airbag pack in two colors, the marketplace's author | yes (the market takes jacket trims) | built by cloud on branch `claude/project-thread-pce6sv` (2026-11-29), PR open, not merged or play-tested |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), a Camo pattern, his Armada Grands 3L in So Faded, an avy airbag pack in two colors, the marketplace's author | yes (the market takes jacket trims) | built by cloud: PR 12, branch `claude/project-thread-pce6sv` (2026-11-29), not merged or play-tested |
 
 ---
 
