@@ -1,6 +1,6 @@
 import { buildAvalanches } from '../sim/avalanche.ts';
 import { buildGaps, type Gaps } from '../sim/gaps.ts';
-import { buildLifts } from '../sim/lift.ts';
+import { buildLifts, stationObstacles } from '../sim/lift.ts';
 import { buildObstacles, type Course } from '../sim/obstacles.ts';
 import { powderArea } from '../sim/powder.ts';
 import { buildRace, type RaceDef } from '../sim/race.ts';
@@ -38,9 +38,12 @@ export function buildMap(map: MapDef): BuiltMap {
   setShapes(hf, [...buildShapes(map.features), ...startShapes(starts), ...townShapes(map.features)]);
   const rails = buildRailShapes([...map.features, ...townRails(map.features)], hf);
   const decor = layoutDecor(map, hf);
-  const obstacles = buildObstacles([...startObstacles(starts), ...townObstacles(map.features, hf), ...decorObstacles(decor)], hf);
-  const course: Course = { hf, rails, obstacles, powder: powderArea(map) };
   const lifts = buildLifts(decor.lines, hf);
+  const obstacles = buildObstacles(
+    [...startObstacles(starts), ...townObstacles(map.features, hf), ...decorObstacles(decor), ...(lifts ? stationObstacles(lifts) : [])],
+    hf,
+  );
+  const course: Course = { hf, rails, obstacles, powder: powderArea(map) };
   if (lifts) course.lifts = lifts;
   const avalanches = buildAvalanches(map.avalanches, hf);
   if (avalanches) course.avalanches = avalanches;

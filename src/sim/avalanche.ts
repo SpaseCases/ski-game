@@ -10,7 +10,10 @@ import { CHEATS } from './tuning.ts';
 // LANE_STEP m, and painted into a grid of cells, each holding the lane and
 // the distance down it, so finding where a rider is on a zone is one lookup.
 //
-// Riding onto a loaded zone's snow rolls the dice (CONFIG.avalanche.chance).
+// Riding onto a loaded zone's snow rolls the dice (CONFIG.avalanche.chance),
+// once a pass (milestone 30): riding on from one zone into another whose
+// snow touches it doesn't roll again until the rider has left them all, and
+// a release keeps the zones touching it quiet for as long as its own reload.
 // A release cracks the slab `above` m up the fall line from the rider,
 // `halfWidth` m either side; after `warning` s its front starts down every
 // lane, building toward the zone's speed, runs past the zone's foot and
@@ -75,6 +78,10 @@ export interface AvalancheZone {
   frontSpeed: number;
   /** The rider has been on this zone's snow since last off it. */
   inside: boolean;
+  /** The zones whose snow (run-outs included) touches this one's (milestone 30): a release here quiets them. */
+  readonly neighbours: readonly number[];
+  /** Seconds this zone stays quiet (can't be set off) because a neighbour slid. */
+  quiet: number;
   /** This slide has caught the rider (it won't again). */
   caught: boolean;
 }
@@ -85,12 +92,35 @@ export interface Avalanches {
   seed: number;
   /** The zone whose slide is carrying the crashed rider along, or -1. */
   carrying: number;
+  /** This pass over zone snow has had its roll (cleared once the rider is off every zone's snow). */
+  rolled: boolean;
 }
 
 /** A map's avalanche zones built on its snow, or undefined when it has none. */
 export function buildAvalanches(defs: readonly AvalancheDef[] | undefined, hf: Heightfield): Avalanches | undefined {
   if (!defs || defs.length === 0) return undefined;
-  return { zones: defs.map((d) => buildZone(d, hf)), seed: CONFIG.avalanche.seed, carrying: -1 };
+  const zones = defs.map((d) => buildZone(d, hf));
+  zones.forEach((zone, i) => {
+    const near: number[] = [];
+    zones.forEach((other, j) => {
+      if (j !== i && touches(zone, other)) near.push(j);
+    });
+    (zone as { neighbours: readonly number[] }).neighbours = near;
+  });
+  return { zones, seed: CONFIG.avalanche.seed, carrying: -1, rolled: false };
+}
+
+/** Whether any cell of a's snow (its run-out included) is on, or next to, a cell of b's. */
+function touches(a: AvalancheZone, b: AvalancheZone): boolean {
+  for (let r = 0; r < a.rows; r++) {
+    for (let c = 0; c < a.cols; c++) {
+      if (a.cellLane[r * a.cols + c]! < 0) continue;
+      const x = a.gridX + (c + 0.5) * CELL;
+      const z = a.gridZ + (r + 0.5) * CELL;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (zoneCell(b, x + dx * CELL, z + dz * CELL) >= 0) return true;
+    }
+  }
+  return false;
 }
 
 function buildZone(def: AvalancheDef, hf: Heightfield): AvalancheZone {
@@ -124,7 +154,11 @@ function buildZone(def: AvalancheDef, hf: Heightfield): AvalancheZone {
   const rows = Math.ceil((maxZ - gridZ) / CELL) + 2;
   const cellLane = new Int16Array(cols * rows).fill(-1);
   const cellStep = new Int16Array(cols * rows).fill(-1);
-  // Paint the strip between each pair of neighboring lanes, point by point down them.
+  // Paint the strip between each pair of neighboring lanes, point by point
+  // down them, where they run close enough together (milestone 30: where the
+  // slope splits, lanes run off into different gullies, and painting across
+  // made the zone cover the ridge between them and the next valley's slopes).
+  const spread = CONFIG.avalanche.laneSpread;
   for (let l = 0; l + 1 < lanes; l++) {
     for (let k = 0; k + 1 < steps; k++) {
       for (const dk of [0, 0.5]) {
@@ -134,6 +168,7 @@ function buildZone(def: AvalancheDef, hf: Heightfield): AvalancheZone {
         const az = z[a]! + (z[a + 1]! - z[a]!) * dk;
         const bx = x[b]! + (x[b + 1]! - x[b]!) * dk;
         const bz = z[b]! + (z[b + 1]! - z[b]!) * dk;
+        if (Math.hypot(bx - ax, bz - az) > spread) continue;
         const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (CELL * 0.5)));
         for (let j = 0; j <= n; j++) {
           const t = j / n;
@@ -172,6 +207,8 @@ function buildZone(def: AvalancheDef, hf: Heightfield): AvalancheZone {
     front: 0,
     frontSpeed: 0,
     inside: false,
+    neighbours: [],
+    quiet: 0,
     caught: false,
   };
 }
@@ -282,6 +319,7 @@ export function releaseZone(zone: AvalancheZone, cell: number): void {
  * tool placing a rider): appearing on a zone's snow isn't riding into it.
  */
 export function placeInAvalanches(av: Avalanches, s: SkierState): void {
+  av.rolled = false;
   for (const zone of av.zones) {
     const cell = zoneCell(zone, s.position.x, s.position.z);
     zone.inside = cell >= 0 && inZone(zone, cell);
@@ -304,8 +342,10 @@ export function stepAvalanches(av: Avalanches, s: SkierState, hf: Heightfield, d
   const px = s.position.x;
   const pz = s.position.z;
   const onLift = s.lift >= 0;
+  let onSnow = false;
   for (let zi = 0; zi < av.zones.length; zi++) {
     const zone = av.zones[zi]!;
+    if (zone.quiet > 0) zone.quiet = Math.max(0, zone.quiet - dt);
     // The slide itself.
     if (zone.phase !== LOADED) {
       zone.time += dt;
@@ -332,13 +372,18 @@ export function stepAvalanches(av: Avalanches, s: SkierState, hf: Heightfield, d
     }
     if (onLift) continue;
     const cell = zoneCell(zone, px, pz);
-    // Riding onto its snow: a roll, if it's loaded.
+    if (cell >= 0) onSnow = true;
+    // Riding onto its snow: a roll, if it's loaded, quiet and this pass hasn't had one.
     if (cell < 0 || !inZone(zone, cell)) {
       zone.inside = false;
     } else if (s.grounded && !s.bailed) {
-      if (!zone.inside && zone.phase === LOADED && roll(av) < C.chance) {
-        releaseZone(zone, cell);
-        cracked++;
+      if (!zone.inside && zone.phase === LOADED && zone.quiet <= 0 && !av.rolled) {
+        av.rolled = true;
+        if (roll(av) < C.chance) {
+          releaseZone(zone, cell);
+          for (const n of zone.neighbours) av.zones[n]!.quiet = Math.max(av.zones[n]!.quiet, C.reload);
+          cracked++;
+        }
       }
       zone.inside = true;
     }
@@ -358,6 +403,8 @@ export function stepAvalanches(av: Avalanches, s: SkierState, hf: Heightfield, d
       }
     }
   }
+  // Off every zone's snow: the next zone ridden onto rolls again.
+  if (!onLift && !onSnow) av.rolled = false;
   carry(av, s, dt);
   return cracked;
 }
