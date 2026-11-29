@@ -1587,8 +1587,10 @@ export const CONFIG = {
     retryFirst: 1,
     retryMax: 15,
     connectTimeout: 10,
-    /** How often the lobby list refreshes while open (s). */
-    listEvery: 5,
+    /** How often the lobby lists refresh while open (s; milestone 33, the user's pick: 30, or the Refresh button). */
+    listEvery: 30,
+    /** How many lobbies' pings each refresh times (one light request each; the first ones listed). */
+    listPings: 10,
     /** Riders drawn in full by detail level (the nearest first); the rest are simple stand-ins, as is anyone past `near` m. Name tags on the nearest `tags`. */
     draw: {
       low: { full: 4, near: 60, tags: 8 },
