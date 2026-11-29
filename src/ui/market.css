@@ -124,14 +124,16 @@
   object-fit: contain;
 }
 
-.mk-thumb .lb-look {
-  width: 120px;
-  height: 144px;
-}
-
 .mk-look .lb-look {
   width: 60px;
   height: 72px;
+}
+
+/* On a card, an outfit's skier fills the taller picture too (a vector: still sharp). */
+.mk-thumb .lb-look,
+.mk-thumb .mk-look .lb-look {
+  width: 120px;
+  height: 144px;
 }
 
 .mk-title {
