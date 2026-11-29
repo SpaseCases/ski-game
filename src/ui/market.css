@@ -50,6 +50,8 @@
 .mk-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  /* A two-column jacket card that doesn't fit at a row's end leaves a hole: later cards fill it (arrow keys and the pad move by position, ui/menus.ts). */
+  grid-auto-flow: row dense;
   gap: 8px;
   transition: opacity 0.15s;
 }
@@ -101,8 +103,12 @@
   filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
 }
 
-/* Milestone 31: skis and boards stand tips up (ui/marketGlue.ts paintUpright), so their cards are taller. */
-.mk-thumb:has(.mk-upright) {
+/*
+ * Milestone 31: skis and boards stand tips up (ui/marketGlue.ts paintUpright),
+ * so every card's picture is that tall: a row's cards then line up, with no
+ * empty space under a short jacket, pants or outfit card beside tall skis.
+ */
+.mk-grid .mk-thumb {
   height: 168px;
 }
 
@@ -110,7 +116,19 @@
   max-height: 164px;
 }
 
-.mk-thumb .lb-look,
+/* A garment's unrolled squares fill their picture's width (still pixel-sharp). */
+.mk-thumb-jacket canvas,
+.mk-thumb-pants canvas {
+  width: 100% !important;
+  max-height: 164px;
+  object-fit: contain;
+}
+
+.mk-thumb .lb-look {
+  width: 120px;
+  height: 144px;
+}
+
 .mk-look .lb-look {
   width: 60px;
   height: 72px;
