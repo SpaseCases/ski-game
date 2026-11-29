@@ -229,7 +229,7 @@ Decided on 2026-11-28:
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
-| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged into main 2026-11-28 with the title grid, not pushed yet; Worker deploy after the push |
+| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | reviewed 2026-11-28, waiting on Case's OK (PR 9) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
