@@ -201,7 +201,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 ---
 
-Planned 2026-11-19 from the user's polish list. Each milestone reads one code area once. Order: 28 → 36. 34 (snowballs) comes after 33 because both read the multiplayer code and 34 builds on the rifle's ray; 36 (mobile screens) goes last because it touches every screen the others change. Added to on 2026-11-28 (after milestone 28): new items in 31, 32 and 33, and milestones 34 to 36 (the old 33, snowballs, is now 34).
+Planned 2026-11-19 from the user's polish list. Each milestone reads one code area once. Order: 28 → 37. 34 (snowballs) comes after 33 because both read the multiplayer code and 34 builds on the rifle's ray; 36 (mobile screens) goes last because it touches every screen the others change. Added to on 2026-11-28 (after milestone 28): new items in 31, 32 and 33, and milestones 34 to 36 (the old 33, snowballs, is now 34).
 
 **How to start one:** in a fresh chat, type `Read docs/polish-milestones.md and complete milestone 28` (or 29, 30 and so on).
 
@@ -233,6 +233,7 @@ Decided on 2026-11-28:
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
 
 ---
 
@@ -525,3 +526,64 @@ Build: CSS media queries and container sizes, no new dependency; nothing loads e
 Check: npm run build with zero errors; Playwright at 640×360, 740×360, 844×390, 915×412, 1024×768 and 1366×768, plus upright 390×844 (the note), with screenshots of the title, map select, the pause menu, Settings, the Locker, both editors, the market, the leaderboards, the lobbies, the HUD while riding and the finish board; 1366×768 matching the baseline screenshots; touch emulation tapping through the menus; the embed at a phone size; console clean.
 
 Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.
+
+---
+
+## Milestone 37: Cosmetics: the hood and other fixes
+
+Added 2026-11-29 at Case's request: "add a small cosmetic milestone to fix the hood up decoration among other things, as the current hood up looks terrible". Small: one look, done well, plus whatever else Case lists.
+
+Start milestone 37 (Cosmetics: the hood and other fixes) of the polish pass in docs/polish-milestones.md.
+
+Before editing src:
+
+* Check git state and what the milestones before it left (32 and 36 may change the Locker and the looks).
+* Read CLAUDE.md (low-poly, flat-shaded, vertex colors, the triangle budget), ARCHITECTURE.md (Rendering: the skier model), the skill `.claude/skills/threejs-geometry` only if needed, and these files: src/render/skierRig.ts (`buildHood`, `HOOD_PROFILE`, `HOOD`, `HOOD_SHELL`, `buildFaceShell`, `buildFaceRim`, `buildHelmet` with `hooded`, `buildTorso`'s `hoodUp` (the rolled hood behind the neck when it's down), the head's `case 'hood'`, and the full-face helmet that shares the shell code), src/core/outfit.ts (the headwear list), src/ui/lockerMenu.ts (`ICONS.hood`, the tile drawing), src/online/look.ts (the hood in the small look drawing), src/poses.ts (the pose showcase's hood entries), and tools/model/budget.ts and tools/model/clearance.ts. Don't explore the whole codebase.
+* Record a baseline before editing src: every sim output stays byte-identical, and tools/model/budget.ts's numbers for every look (the hood's triangles today).
+* Take baseline screenshots of the hood (a bright jacket, say red) in the Locker preview and riding: front, three-quarter, side, back three-quarter, and in first person if it shows there. Freeze the rider first (teleport before each shot): on a slope the rider slides away between shots.
+
+What's wrong with it now (seen 2026-11-28 in the dev build, red jacket):
+
+* **Front:** the opening is small and deep, so the face is a dark tunnel. The goggles are half hidden, and the dark lining (half the jacket's shade) reads as a hole. It looks like a cowl, not a ski hood.
+* **Shape:** a tall, smooth egg sitting straight on the shoulders, bigger than the helmet it covers, with no seam, peak or drawstring to read as a hood. Flat shading shows its rings as bands.
+* **The opening's edge:** jagged dark triangles along one side of the rim (`buildFaceRim`). Check the winding of each side (`side` 1 and -1) and whether its lining faces in.
+* **Where it meets the jacket:** it drops into the collar with no neck or join, so from the back it looks like a ball on the shoulders.
+
+Item 1: **rework Hood up** so it reads as a ski jacket's hood pulled up over a helmet:
+
+* a roomier opening that frames the goggles and gaiter (the goggles' lens and frame clearly visible from the front and three-quarter);
+* a hood-shaped silhouette: close over the crown, a little peak or brim over the brow, fuller at the back of the head and tapering into the collar;
+* detail that reads at riding distance in a few triangles: a seam or ridge over the top, the hem in a lighter shade, maybe drawstring ends;
+* the lining only where you'd see it, not as a black hole;
+* the jacket's pattern (stripes, blocks, plaid) colors it, or a solid jacket color: say which and why;
+* no gaps or bad triangles from any angle, and nothing pokes through the helmet or the goggles (tools/model/clearance.ts).
+
+Item 2: **other small cosmetic fixes**, from Case's list (ask for it first). Candidates seen while looking at the hood, for Case to pick or drop:
+
+* the Hood up tile's icon in the Locker (`ICONS.hood`) to match the new shape;
+* the small look drawing's hood (src/online/look.ts) on the leaderboards and the market;
+* the hood down: the rolled hood behind the neck (`buildTorso`) is a plain flattened sphere;
+* the other headwear looked fine at riding distance; check them up close in the Locker.
+
+Ask me with AskUserQuestion, recommending one option each time, with mockups (screenshots of two or three shapes you've tried in the dev build):
+
+* Item 2's list: which of the candidates, and what else.
+* The hood's look: snug or roomy, with or without a brim, seam and drawstrings, and how deep the opening sits.
+* The hood's colors: the jacket's pattern on it, or the plain jacket color with a lighter hem.
+* Whether the hood down changes too.
+
+Build:
+
+* Low-poly and flat-shaded, vertex colors only. Stay within the skier's triangle budget: tools/model/budget.ts's worst look must not grow by more than a few hundred triangles; say the before and after.
+* The rig builds the head once per outfit change, never per frame.
+* The outfit's saved format doesn't change (`headwear: 'hood'` stays), so old saves, saved looks and multiplayer looks show the new hood with no Worker change. If anything does change the format, stop and ask me first.
+
+Check:
+
+* npm run build with zero errors; every sim output byte-identical; tools/model/budget.ts and clearance.ts clean.
+* Screenshots of the new hood from the same angles as the baseline, in three jacket colors and with a pattern; the Locker preview; riding (chase camera and first person); a remote rider in a lobby (another tab) at the near and far detail levels.
+* The Locker tile and the small look drawing if they changed; the pose showcase (poses.html) for the hood entries.
+* The frame time on a production build at Low with CPU 4× looks the same as before.
+* Storage blocked, the embed, console clean.
+
+Update GAME_DESIGN.md (the Locker's headwear) and ARCHITECTURE.md if the head's parts move, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.
