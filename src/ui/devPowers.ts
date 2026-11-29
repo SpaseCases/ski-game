@@ -1,7 +1,7 @@
 import type { Scene } from 'three';
 import { playShot, prepareShot } from '../audio/devShot.ts';
 import type { AudioEngine } from '../audio/engine.ts';
-import { DEV_CODES, DEV_PADS, DevKeys } from '../core/devKeys.ts';
+import { DEV_CODES, DEV_PADS, DevKeys, DevMouse } from '../core/devKeys.ts';
 import { DevPowers } from '../render/devPowers.ts';
 import { DevScope } from './devScope.ts';
 import { keycap, keyName, padcap, padName } from './keyNames.ts';
@@ -45,6 +45,7 @@ export function createDevPowers(h: DevHooks): Dev {
   const keys = new DevKeys(h.listening);
   const powers = new DevPowers(
     keys,
+    new DevMouse(h.listening),
     {
       showScope: (on) => scope.show(on),
       shotAt: (m, kind) => scope.setDistance(m, kind),
@@ -82,7 +83,7 @@ function controlsTable(): HTMLElement {
     [['ArrowUp', 'ArrowDown'], ['PadLSUp', 'PadLSDown'], 'Flying: climb or dive (a dive drops almost straight down; Shift or RT held: a fast dive)'],
     [['ShiftLeft'], ['PadRT'], 'Flying: fast (held)'],
     [[DEV_CODES.space], [DEV_PADS.space], 'Flying: hover (held)'],
-    [[DEV_CODES.aim], [DEV_PADS.aim], 'Hold to look through the scope; the arrows or the left stick aim (Shift or RT held: fine) and the rider coasts straight'],
+    [[DEV_CODES.aim], [DEV_PADS.aim], 'Hold to look through the scope; the mouse, the arrows or the left stick aim (Shift or RT held: fine) and the rider coasts straight. Hold the cursor at the window\'s edge to keep turning'],
     [[DEV_CODES.fire], [DEV_PADS.fire], 'Fire (Space or A too while aiming)'],
   ];
   for (const [codes, pads, what] of rows) {

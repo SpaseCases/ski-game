@@ -1440,6 +1440,15 @@ export const CONFIG = {
       aimRate: 0.5,
       /** Fine aiming with the pole key held (rad/s). */
       fineRate: 0.08,
+      /**
+       * The mouse (milestone 35): the aim follows it. At 1 the point under
+       * the cursor stays under it (the scope's view per pixel); fine aim
+       * scales it by fineRate / aimRate. Held within `edge` px of the
+       * window's side, the aim keeps turning that way at `edgeRate` (rad/s).
+       */
+      mouse: 1,
+      edge: 16,
+      edgeRate: 0.35,
       /** Where the aim starts up and down (rad, 0 level): the camera's heading, a touch below the horizon. */
       startPitch: -0.03,
       pitchMin: -1.2,
