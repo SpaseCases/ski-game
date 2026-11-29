@@ -338,6 +338,8 @@ export interface RoomHooks {
   mute(id: number, muted: boolean): void;
   leave(): void;
   back(): void;
+  /** The snowball tip (milestone 34): which key throws one. */
+  tip(): string;
 }
 
 /** The lobby you're in, from pause. */
@@ -345,6 +347,7 @@ export class RoomScreen implements Screen {
   readonly el: HTMLElement;
   private readonly sub: HTMLElement;
   private readonly rows: HTMLElement;
+  private readonly tip: HTMLElement;
   private readonly hooks: RoomHooks;
   private shown = false;
 
@@ -362,7 +365,9 @@ export class RoomScreen implements Screen {
     leave.className = 'plank lobby-leave';
     leave.textContent = 'Leave the lobby';
     leave.addEventListener('click', hooks.leave);
-    b.body.append(this.rows, leave);
+    this.tip = document.createElement('p');
+    this.tip.className = 'lobby-tip';
+    b.body.append(this.rows, this.tip, leave);
     setHints(b.foot, [
       [['↑', '↓'], 'Choose'],
       [['Enter'], 'Mute or unmute'],
@@ -390,6 +395,7 @@ export class RoomScreen implements Screen {
       return;
     }
     this.sub.textContent = `${info.title} · code ${info.code} · ${info.open ? 'open' : 'private: share the code'}`;
+    this.tip.textContent = this.hooks.tip();
     const focused = (document.activeElement as HTMLElement | null)?.dataset?.rider;
     const rows = info.riders.map((r) => {
       const row = document.createElement('div');

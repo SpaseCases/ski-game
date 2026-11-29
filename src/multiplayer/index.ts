@@ -49,6 +49,8 @@ export interface MultiplayerHooks {
   toast(text: string): void;
   /** The chat key's label, for the hint. */
   chatKey(): string;
+  /** The snowball key's label (milestone 34; the pad's button while a pad was used last), or 'none'. */
+  snowballKey(): string;
   /** Reading other riders' painted gear (main's core/customSkis.ts and customWear.ts). */
   paint: PaintKit;
   /** Milestone 34: the game's sound (snowballs play on its bus), a burst of snow at `at` (`share` of a full one), and this rider hit (the combo banks). */
@@ -283,8 +285,17 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       h.toast('Left the lobby');
     },
     back: h.back,
+    tip: () => snowballTip(),
   });
   let lastTrick = '';
+
+  /** The snowball tip (milestone 34): on joining, and on the Lobby screen. */
+  function snowballTip(): string {
+    const key = h.snowballKey();
+    return key === 'none'
+      ? 'Tip: bind a key or button to Snowball in Settings to throw snowballs at the riders here.'
+      : `Tip: press ${key} to throw a snowball at the nearest rider ahead. A hit banks their combo.`;
+  }
 
   // Riders silent past `remove` are taken off the slope and the list (checked once a second, not per frame).
   // They're kept, though: a tab back from the background speaks again on the same connection, and shows at once.
@@ -371,6 +382,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         hasLast = false;
         if (first) {
           hud.line('', `Joined ${lobby.title}. Press ${h.chatKey()} to chat.`);
+          hud.line('', snowballTip());
           if (best > 0) link.sendText(JSON.stringify({ t: 's', best, trick: lastTrick }));
         } else hud.line('', 'Back in the lobby.');
         hud.status(lobbyChip());

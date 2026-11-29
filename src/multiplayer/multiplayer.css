@@ -164,6 +164,13 @@
   margin-top: 14px;
 }
 
+/* Milestone 34: which key throws a snowball. */
+.lobby-tip {
+  margin: 12px 0 0;
+  color: var(--frost);
+  font-size: 15px;
+}
+
 /* On the riding screen: the lobby chip (top middle) and the chat (bottom left). */
 .mp-chip {
   position: absolute;

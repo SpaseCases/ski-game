@@ -573,6 +573,7 @@ function loadMultiplayer(): Promise<Multiplayer> {
       inLobby: (on) => pauseScreen.setLobby(on),
       toast: (text) => toast.show(text),
       chatKey: () => mainKey(settings.bindings, 'chat'),
+      snowballKey: () => mainInput(settings.bindings, settings.padBindings, 'snowball'),
       paint: { customId, boardGear, graphicFromText, wearFromText },
       // Milestone 34, snowballs: their sounds on the game's bus, a burst of snow, and a hit banking the combo (score.ts only).
       audio: () => sound.engine,
