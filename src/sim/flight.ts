@@ -15,7 +15,8 @@ import { TUNING } from './tuning.ts';
 //
 // Flying: no gravity and no crashes. The rider flies forward on their own
 // (CONFIG.dev.flight.cruise; the pole key held, `fast`), ← → turn, ↑
-// climbs, ↓ dives, and Space (flightKeys.hover, set by the developer's keys
+// climbs, ↓ dives (the pole key held, fast; a dive eases the speed across the
+// ground off, so it drops mostly straight down), and Space (flightKeys.hover, set by the developer's keys
 // each step) slows to a hover. The snow and the map's edge stop them (they
 // skim over it); trees, rocks, buildings and rails are flown through.
 // Landing glides down to the snow below and rides away with the speed,
@@ -93,17 +94,27 @@ export function flightStep(s: SkierState, input: InputState, course: Course, dt:
   const hx = -Math.sin(s.yaw);
   const hz = -Math.cos(s.yaw);
 
-  // Speed across the ground, always along the heading (turning carries it round, no drift).
+  // Up and down: ↑ climbs, ↓ dives (with the pole key, fast); gliding down
+  // to land sinks at `glide`, faster high over the snow (milestone 35).
+  const below = groundAt(hf, s.position.x, s.position.z, normal);
+  const dive = input.pole.held ? F.fastDive : F.dive;
+  const climb = (input.up.held ? F.climb : 0) - (input.down.held ? dive : 0);
+  const glide = Math.min(F.glideMax, F.glide + F.glideHigh * Math.max(0, s.position.y - below));
+  const vy = s.flight === 2 ? Math.min(-glide, climb) : climb;
+  s.velocity.y = approach(s.velocity.y, vy, (vy < s.velocity.y && vy < 0 ? F.diveAccel : F.climbAccel) * dt);
+
+  // Speed across the ground, always along the heading (turning carries it
+  // round, no drift). Sinking eases it off, so a dive drops mostly straight
+  // down (milestone 35): all the way to `diveForward` of it at full dive,
+  // and the landing glide too (else the snow falling away down a steep face
+  // outruns the glide's sink near it).
   const hover = flightKeys.hover;
-  const want = hover ? 0 : input.pole.held ? F.fast : F.cruise;
+  const sink = s.flight === 2 ? 1 : clamp(-vy / F.dive, 0, 1);
+  const want = hover ? 0 : (input.pole.held && !input.down.held ? F.fast : F.cruise) * (1 - (1 - F.diveForward) * sink);
   let along = s.velocity.x * hx + s.velocity.z * hz;
-  along = approach(along, want, (hover && along > want ? F.hoverBrake : F.accel) * dt);
+  along = approach(along, want, (along > want ? (hover ? F.hoverBrake : sink > 0 ? F.diveBrake : F.accel) : F.accel) * dt);
   s.velocity.x = hx * along;
   s.velocity.z = hz * along;
-  // Up and down: ↑ climbs, ↓ dives; gliding down to land sinks at `glide`.
-  const climb = (input.up.held ? F.climb : 0) - (input.down.held ? F.dive : 0);
-  const vy = s.flight === 2 ? Math.min(-F.glide, climb) : climb;
-  s.velocity.y = approach(s.velocity.y, vy, F.climbAccel * dt);
 
   s.position.addScaledVector(s.velocity, dt);
   keepInside(hf.bounds, s.position, s.velocity);

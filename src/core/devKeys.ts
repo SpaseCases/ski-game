@@ -5,8 +5,12 @@
 // until the step reads them, and nothing while a menu is open or a box is
 // being typed in.
 
-/** The keys: take off and land, aim (held), fire; Space hovers while flying and fires while aiming. */
-export const DEV_CODES = { fly: 'KeyY', aim: 'KeyU', fire: 'KeyI', space: 'Space' } as const;
+/**
+ * The keys: take off and land, aim (held), fire; Space hovers while flying
+ * and fires while aiming. Milestone 35 (the user's pick): flight is on O, in
+ * a row with U and I; Y is the chat's (milestone 27), for everyone.
+ */
+export const DEV_CODES = { fly: 'KeyO', aim: 'KeyU', fire: 'KeyI', space: 'Space' } as const;
 
 export type DevKey = keyof typeof DEV_CODES;
 
@@ -82,6 +86,50 @@ export class DevKeys {
     b.held = this.down[key];
     b.pressed = this.latch[key];
     this.latch[key] = false;
+  }
+}
+
+/**
+ * The mouse while scoped (milestone 35, the user's pick: the scope follows
+ * the mouse, the one dev-only exception to CLAUDE.md's no-mouse-look rule).
+ * No pointer lock: it adds up how far the cursor moved over the game's
+ * canvas since the last frame read it, and where it is, so a cursor held at
+ * the window's edge (where it can't move on) keeps turning the aim. Nothing
+ * while a menu is open. Nobody else's game has these listeners.
+ */
+export class DevMouse {
+  /** Pixels moved since the last take (right and down positive). */
+  private dx = 0;
+  private dy = 0;
+  /** Where the cursor is (CSS px in the window), and whether it is over the game's canvas. */
+  x = 0;
+  y = 0;
+  inside = false;
+
+  constructor(listening: () => boolean) {
+    window.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.x = e.clientX;
+      this.y = e.clientY;
+      this.inside = e.target instanceof HTMLCanvasElement && e.target.parentElement?.id === 'app';
+      if (!this.inside || !listening()) return;
+      this.dx += e.movementX;
+      this.dy += e.movementY;
+    });
+    document.documentElement.addEventListener('pointerleave', () => {
+      this.inside = false;
+    });
+    window.addEventListener('blur', () => {
+      this.inside = false;
+    });
+  }
+
+  /** Writes the pixels moved since the last call into `out` and resets them. */
+  take(out: { x: number; y: number }): void {
+    out.x = this.dx;
+    out.y = this.dy;
+    this.dx = 0;
+    this.dy = 0;
   }
 }
 

@@ -1438,15 +1438,33 @@ export const CONFIG = {
       turnRate: 1.6,
       /** Climbing on ↑ and diving on ↓ (m/s), reached at `climbAccel` (m/s²). */
       climb: 9,
-      dive: 14,
+      dive: 30,
       climbAccel: 24,
+      /** Milestone 35: ↓ with the pole key held dives at `fastDive` (m/s); speeding up downward goes at `diveAccel` (m/s²). */
+      fastDive: 70,
+      diveAccel: 60,
+      /**
+       * Diving drops mostly straight down (milestone 35): at full dive (and
+       * faster) the speed across the ground eases to this share of what it
+       * would be, slowing at `diveBrake` (m/s²); a gentler sink, part of the
+       * way. The landing glide counts as a full dive.
+       */
+      diveForward: 0.2,
+      diveBrake: 30,
       /** The lift off the snow at take-off (m/s up). */
       liftOff: 6,
       /** Feet kept at least this far over the snow while flying (m); and no higher than `ceiling` m over it. */
       clearance: 0.5,
       ceiling: 300,
-      /** Landing: the glide down to the snow (m/s down), and how much of the speed across the ground it keeps on touching down. */
+      /**
+       * Landing: the glide down to the snow (m/s down), and how much of the
+       * speed across the ground it keeps on touching down. Milestone 35:
+       * high up it sinks faster, `glideHigh` m/s more per meter over the snow,
+       * up to `glideMax` m/s, easing to `glide` near it.
+       */
       glide: 7,
+      glideHigh: 0.3,
+      glideMax: 45,
       landKeep: 1,
       /** How quickly the body turns to the flight's heading and pitch (1/s), and how far it pitches with a climb or dive (rad at full rate). */
       turnBody: 8,
@@ -1461,6 +1479,15 @@ export const CONFIG = {
       aimRate: 0.5,
       /** Fine aiming with the pole key held (rad/s). */
       fineRate: 0.08,
+      /**
+       * The mouse (milestone 35): the aim follows it. At 1 the point under
+       * the cursor stays under it (the scope's view per pixel); fine aim
+       * scales it by fineRate / aimRate. Held within `edge` px of the
+       * window's side, the aim keeps turning that way at `edgeRate` (rad/s).
+       */
+      mouse: 1,
+      edge: 16,
+      edgeRate: 0.35,
       /** Where the aim starts up and down (rad, 0 level): the camera's heading, a touch below the horizon. */
       startPitch: -0.03,
       pitchMin: -1.2,

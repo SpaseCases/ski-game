@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, Color, Euler, Matrix4, Mesh, MeshLambertMaterial, Quaternion, SRGBColorSpace, Vector3, type PerspectiveCamera, type Scene } from 'three';
 import { CONFIG } from '../config.ts';
-import type { DevKeys } from '../core/devKeys.ts';
+import type { DevKeys, DevMouse } from '../core/devKeys.ts';
 import type { ButtonState, InputState } from '../core/input.ts';
 import { flightKeys, flightStep, startFlight, toggleLanding } from '../sim/flight.ts';
 import type { Course } from '../sim/obstacles.ts';
@@ -11,7 +11,8 @@ import type { SkierPose } from './skierView.ts';
 import type { SnowFx } from './snowFx.ts';
 
 // The developer's powers (milestone 25), the per-step and per-frame half:
-// flight's keys, aiming (the view through the scope, its sway and kick),
+// flight's keys, aiming (the view through the scope, its sway and kick; the
+// arrows and, milestone 35, the mouse aim it),
 // firing (a ray from the eye, a puff or sparks where it lands), and the
 // carried model (slung on the back, in the hands while aiming, the arms
 // brought to it). Only the developer's chunk imports this file (main loads
@@ -70,9 +71,11 @@ const basis = new Matrix4();
 const shotFrom = new Vector3();
 const shotDir = new Vector3();
 const spot = new Vector3();
+const moved = { x: 0, y: 0 };
 
 export class DevPowers {
   private readonly keys: DevKeys;
+  private readonly mouse: DevMouse;
   private readonly out: DevOutputs;
   private readonly scene: Scene;
   /** The carried model, once its chunk has loaded. */
@@ -95,6 +98,8 @@ export class DevPowers {
   private aimY = 0;
   /** The pole key held while aiming: fine aim. */
   private fine = false;
+  /** The mouse moved during this aim (milestone 35): only then does the window's edge turn it. */
+  private mouseUsed = false;
   /** 0 at rest, 1 looking through the scope. */
   private raise = 0;
   private aimYaw = 0;
@@ -116,8 +121,9 @@ export class DevPowers {
   private bodyHidden = false;
   private readonly hit: ShotHit = createShotHit();
 
-  constructor(keys: DevKeys, out: DevOutputs, scene: Scene) {
+  constructor(keys: DevKeys, mouse: DevMouse, out: DevOutputs, scene: Scene) {
     this.keys = keys;
+    this.mouse = mouse;
     this.out = out;
     this.scene = scene;
     setFlightStep(flightStep);
@@ -212,6 +218,7 @@ export class DevPowers {
     if (!on) {
       this.raise = 0;
       this.fireQueued = false;
+      this.mouse.take(moved);
       this.out.showScope(false);
       if (this.model) this.model.visible = false;
       this.bodyHidden = false;
@@ -224,14 +231,31 @@ export class DevPowers {
       this.aimYaw = Math.atan2(-forward.x, -forward.z);
       this.aimPitch = S.startPitch;
       this.steady = 0;
+      this.mouseUsed = false;
       this.out.prepareShot();
     }
     this.raise = approach(this.raise, this.aiming ? 1 : 0, frameTime / S.raise);
+    // The mouse (milestone 35): the aim follows it, the scope's view per pixel, so what's under the cursor stays there.
+    this.mouse.take(moved);
     if (this.raise > 0) {
       const rate = this.fine ? S.fineRate : S.aimRate;
-      this.aimYaw -= this.aimX * rate * frameTime;
-      this.aimPitch = clamp(this.aimPitch + this.aimY * rate * frameTime, S.pitchMin, S.pitchMax);
-      this.steady = this.aimX !== 0 || this.aimY !== 0 ? 0 : Math.min(1, this.steady + frameTime / S.steady);
+      const fineScale = this.fine ? S.fineRate / S.aimRate : 1;
+      const view = 2 * Math.atan(Math.tan((CONFIG.camera.firstFov * Math.PI) / 360) / S.zoom);
+      const perPx = (S.mouse * fineScale * view) / Math.max(1, window.innerHeight);
+      if (moved.x !== 0 || moved.y !== 0) this.mouseUsed = true;
+      // Held at the window's edge, where it can't move on: keeps turning that way.
+      let edgeX = 0;
+      let edgeY = 0;
+      const m = this.mouse;
+      if (this.mouseUsed && m.inside) {
+        edgeX = m.x < S.edge ? -1 : m.x > window.innerWidth - S.edge ? 1 : 0;
+        edgeY = m.y < S.edge ? 1 : m.y > window.innerHeight - S.edge ? -1 : 0;
+      }
+      const edgeRate = S.edgeRate * fineScale;
+      this.aimYaw -= (this.aimX * rate + edgeX * edgeRate) * frameTime + moved.x * perPx;
+      this.aimPitch = clamp(this.aimPitch + (this.aimY * rate + edgeY * edgeRate) * frameTime - moved.y * perPx, S.pitchMin, S.pitchMax);
+      const still = this.aimX === 0 && this.aimY === 0 && edgeX === 0 && edgeY === 0 && moved.x === 0 && moved.y === 0;
+      this.steady = still ? Math.min(1, this.steady + frameTime / S.steady) : 0;
     }
     // Sway: two slow waves each way, smaller once steady, bigger at speed; the kick on top.
     this.swayTime += frameTime;

@@ -136,7 +136,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - **Not checked:** frame time with riders on the corner map on a production build; a full 16-rider lobby.
   - **Deploy after merging:** push, then the Worker (`cd worker && npm run deploy`).
 
-### Milestone 35: dev powers: reviewed, waiting on Case's OK
+### Milestone 35: dev powers: reviewed and merged (2026-11-28)
 
 - **Pull request:** PR 9, branch `claude/project-thread-9z8t5a`, commits `689be42` (mouse aim), `96e2196` (faster dive), `24b6692` (flight on O), plus docs.
 - **What was done:**
@@ -231,7 +231,7 @@ Decided on 2026-11-28:
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
-| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | reviewed 2026-11-28, waiting on Case's OK (PR 9) |
+| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged into main 2026-11-28, not pushed yet |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
 
 ---
