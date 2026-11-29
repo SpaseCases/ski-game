@@ -89,7 +89,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 - **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
 - **Built on the PC (2026-11-29)** on `claude/m32-editors-pc` from main `7e721e4` (PR 11, not merged). The cloud build (PR 10, `claude/m32-editors`) arrived meanwhile; Case chose the PC build, so close PR 10 once 11 merges. Case's picks: Mirror across and Same on both, last one on wins, key A, skis only; Delete empties the slot after one "Sure?", worn slots go back to stock or plain; PR 3's box and 8 own colors a slot, with a shade square and hue strip of the game's own in place of the browser's picker; shared designs keep the exact hex. PR 3's core and editor code was ported (not merged) without its snapping and its market cards. Also fixed: other riders' painted skis and boards drew stock in a lobby (src/multiplayer/looks.ts `sentGraphics`).
-- **To do after merging:** deploy the Worker (`cd worker && npm run deploy`, with Case's OK, right after the push), or the market refuses shares with own colors; then close PR 3.
+- **Merged (2026-11-29):** PR 11 as `1042bbd`; the Worker deployed right after (version 8cf76796); PR 10 closed unmerged (its branch kept), PR 3 closed, PR 5 closed.
 
 ### Milestone 33: multiplayer lobbies and other riders: reviewed and merged (2026-11-28)
 
@@ -230,7 +230,7 @@ Decided on 2026-11-28:
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
-| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | yes (the market takes own hex colors) | PR 11 (`claude/m32-editors-pc`, 1aed2d3, PC build, play-tested; replaces PR 10), not merged; Worker not deployed |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | yes (the market takes own hex colors) | PR 11 merged, pushed 2026-11-29 (1042bbd); Worker deployed (version 8cf76796); PRs 10 and 3 closed |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
