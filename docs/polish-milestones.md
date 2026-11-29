@@ -23,9 +23,9 @@ Take one pull request at a time, in the merge order below:
 3. **PR 8, milestone 33,** then deploy the Worker. It goes after 31 because both add a title button after Play, and it touches the most shared files (main.ts, style.css, config.ts, cornerMap.ts).
 4. **PR 9, milestone 35:** small, and no Worker change.
 5. **Milestone 32,** once its branch is on GitHub. Bring it up to date with main first: it changes the editors, and possibly how the market packs designs, which 31 changed.
-6. **PR 3:** decide after 32 (see below); most likely close it.
+6. **PR 3:** kept open as milestone 32's reference for the hex picker (Case, 2026-11-28; see 32's "Already built"); close it once 32 lands.
 7. **PR 5:** close it; main already has the fix.
-8. **PR 4:** hold it for milestone 36 (see below).
+8. **PR 4:** kept open as milestone 36's reference (Case, 2026-11-28; see 36's "Already built"); close it once 36 lands.
 
 A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code conflicts, only the docs. With the docs merged by hand, the title reads Play, Lobbies, Locker, Market, Settings, Cheats, Leaderboards: check that the title still fits 1366×768, and ask Case about the button order.
 
@@ -375,6 +375,15 @@ The items:
 2. **Delete a design from a custom slot.**
 3. **A hex color picker** in the cosmetic creators (the ski and board editor, and the jacket and pants editor): pick any color by its hex code, not only the editor palette. Saved slots store indices into `EDIT_PALETTE` today, so this changes what a slot saves. Check first how designs travel: the marketplace uploads (src/online/marketRules.ts, limits.ts, the Worker's checks) and the looks other riders see in multiplayer (src/multiplayer/looks.ts). If they carry palette indices, a hex color needs a format both the game and the Worker accept, with old designs still loading: tell me what has to change, since that means a Worker deploy.
 
+**Already built: PR 3** (branch `claude/cosmetics-polish`, `32aac9c`, built 2026-11-24 on an older main, not merged). It has a working hex picker for item 3. Use it as a starting point and a reference, not a spec: Case's answers to the questions below decide what's kept, and the questions are still asked (put its choices in the options, with their trade-offs).
+
+* **What it does:** src/ui/hexColors.ts, under the palette in both editors: a Hex box (`12a` reads as `#1122aa`), the browser's color input and Add, then a row of the slot's own colors (`OWN_COLORS`, 8 a slot) after `EDIT_PALETTE`. A code that is a palette color picks that chip; with all 8 used, paint over one to free it.
+* **Its save format:** a slot still stores palette indices; its own colors extend the slot's palette and save as a `/rrggbb…` ending on ski and board slots (src/core/customSkis.ts: `encode`, `paletteFrom`, `snapMap`), and the same way for the wear (src/core/customWear.ts). Old saves load unchanged.
+* **How it travels:** market shares and multiplayer looks go "plain" (`slotText(gear, slot, true)`): each own color snapped to the nearest `EDIT_PALETTE` color, so the Worker needs no change, but a shared design loses its exact hex. The look saved under a board name keeps the ending (check the worst case against `SKIS_MAX`).
+* **Tested 2026-11-28 on its own branch:** typing a code, short codes, the bad-code note, painting with it, the Share sign's "Your own hex colors share as the nearest palette colors". Not tested: the wear editor, a reload, storage blocked, a lobby.
+* **Leave out:** its ski bottoms in the market (marketGlue.ts, marketPanel.ts, market.css). Milestone 31's upright cards with tops and bases already do that, and these files conflict.
+* **How to use it:** read `git diff main...origin/claude/cosmetics-polish -- src/ui/hexColors.ts src/core src/ui/skiEditor.ts src/ui/wearEditor.ts src/multiplayer/looks.ts src/style.css`, then build item 3 on today's main, taking the parts that fit Case's answers (port them, don't merge the branch). Ask Case whether shared designs keep the exact hex (a market and Worker format change, then a Worker deploy) or snap as PR 3 does. Close PR 3 once this milestone lands.
+
 Ask me with AskUserQuestion, recommending one option each time. At least:
 
 * Item 1: how it goes with "Same on both" (they can't both be on: which wins), whether it also works on a board (across the board's two halves), its key.
@@ -385,7 +394,7 @@ Build: every stroke still saves at once; storage blocked still works for the vis
 
 Check: npm run build with zero errors; Playwright play-test (mirror across in side by side and one ski at a time, with Mirror ends and sides on and off; delete a slot that's worn and one that isn't, on skis, a board and the wear; hex colors typed and picked, saved, and if the format changed, uploaded to the local Worker and seen from another tab in a lobby); reload to check what was saved; storage blocked; the embed; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push, and if the Worker changed do NOT deploy it: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push, and if the Worker changed do NOT deploy it: ask me first. Mark its Status row in this file in the same commit.
 
 ---
 
@@ -444,7 +453,7 @@ Build: the multiplayer code stays in its lazy chunk, which solo riding never fet
 
 Check: npm run build with zero errors; the baseline byte-identical riding alone; with the local Worker (`npm run dev` in worker/), two Playwright tabs in one lobby: throws, hits, misses, a hit mid-combo, spam held to the limit; the quota message; leaving and rejoining; frame time on a production build (Low, CPU 4×); the embed; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push and do NOT deploy the Worker: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push and do NOT deploy the Worker: ask me first. Mark its Status row in this file in the same commit.
 
 ---
 
@@ -490,6 +499,19 @@ Before editing src:
 
 The item: **mobile friendly screens.** The game, the menus and the HUD fit landscape phones and tablets (the aspect ratio and the screen sizing), from a small phone (about 640×360 CSS px) up to a tablet, with nothing cut off, overlapping or too small to tap. Held upright, a "turn your phone sideways" note shows instead. Controls aren't part of it: a controller covers riding, and the menus already take taps as clicks. Desktop and the 1366×768 Chromebook look exactly as they do now.
 
+**Already built: PR 4** (branch `claude/phone-screens`, `bec3bd8`, plus a fix from the 2026-11-28 review, `ee1c380`; built 2026-11-24 on an older main, not merged). It is early work on this milestone. Use it as a starting point and a reference, not a spec: Case's answers to the questions below decide what's kept, and the questions are still asked (put its choices in the options, with their trade-offs).
+
+* **What it does:**
+  * src/ui/phone.css: safe-area padding (index.html's viewport has `viewport-fit=cover`), tighter menus sideways, the title in two columns on a sideways phone, rules behind `(pointer: coarse)` and short heights.
+  * src/ui/phone.ts: `isTouchScreen`, and `menuPadY`, which the Locker and both editors use to fit their grids.
+  * src/boot.ts: "Tap" for "Click" on a touch screen, and the upright sign "Turn your phone sideways" with "Play upright anyway".
+  * Small changes in src/ui/hints.ts, lockerMenu.ts, skiEditor.ts and wearEditor.ts.
+* **Beyond this milestone's plan:** an installable app that plays offline: public/manifest.webmanifest and icons (tools/icons/icons.ts), tools/vite/offline.js writing dist/sw.js, src/core/offline.ts registering it, and firebase.json serving `sw.js` with no cache on all six sites. It registers only on a production build, outside an embed, on a touch screen or the installed app, 8 s after the game starts. Ask Case whether it stays. The review found that offline, a tap on the start screen did nothing (the cache needs `ignoreVary`, fixed in `ee1c380`).
+* **Watch for:** a touch Chromebook in tablet mode counts as a phone (`pointer: coarse`), so it gets the phone layout and the offline copy. Check that the 1366×768 Chromebook look is unchanged with touch.
+* **Tested 2026-11-28 on its own branch:** 844×390 (the title fits, no scroll), 390×844 (the sign), and the offline reload after the fix. Not tested: every other screen and size in Check, a real phone.
+* **Out of date:** its two-column title came before milestone 33's title grid (Play, then a 3-across grid of small buttons): build the phone title on the grid. It conflicts with today's src/main.ts.
+* **How to use it:** read `git diff main...origin/claude/phone-screens`, then build this milestone on today's main, taking the parts that fit Case's answers (port them, don't merge the branch). Close PR 4 once this milestone lands.
+
 Ask me with AskUserQuestion, recommending one option each time. At least:
 
 * The smallest screen to support, and how the HUD (score, run, corner map, toasts, chat) shrinks on it.
@@ -502,4 +524,4 @@ Build: CSS media queries and container sizes, no new dependency; nothing loads e
 
 Check: npm run build with zero errors; Playwright at 640×360, 740×360, 844×390, 915×412, 1024×768 and 1366×768, plus upright 390×844 (the note), with screenshots of the title, map select, the pause menu, Settings, the Locker, both editors, the market, the leaderboards, the lobbies, the HUD while riding and the finish board; 1366×768 matching the baseline screenshots; touch emulation tapping through the menus; the embed at a phone size; console clean.
 
-Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Do NOT push: ask me first. docs/ stays untracked.
+Update GAME_DESIGN.md and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.
