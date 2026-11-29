@@ -5,6 +5,7 @@ import type { Heightfield } from '../maps/types.ts';
 import { BEST_MAX, chatAllowed, FIELD_COUNT, SCALE, tidyChat, TRICK_MAX, trickOk, type LobbyEntry } from '../online/mpRules.ts';
 import type { SkierPose } from '../render/skierView.ts';
 import type { Screen } from '../ui/menus.ts';
+import type { MapRider } from '../ui/trailMap.ts';
 import { Link, lobbyApi, lobbyErrorText } from './connection.ts';
 import { MpHud } from './hud.ts';
 import { freeLook, lookText, paintedLook, paints, setPaintKit, stockLook, type PaintKit } from './looks.ts';
@@ -57,10 +58,18 @@ export interface Multiplayer {
   leave(): void;
   readonly joined: boolean;
   readonly typing: boolean;
-  /** Each drawn frame: sends this rider's pose (unless `waits`) and draws the others. */
-  frame(pose: SkierPose, camera: Camera, realDt: number, waits: boolean): void;
+  /** Each drawn frame: sends this rider's pose (unless `waits`) and draws the others (hidden while `alone`: the Locker's preview, milestone 33). */
+  frame(pose: SkierPose, camera: Camera, realDt: number, waits: boolean, alone: boolean): void;
   /** A hit from the developer's rifle waiting to be taken (the direction it came along), or null. */
   takeHit(): { x: number; z: number } | null;
+  /**
+   * The corner map's dots (milestone 33): for each other rider drawn on this
+   * map, x, z, away (1 or 0) and the jacket's color into `out`, `stride`
+   * numbers apart, at most `max`. Returns how many. Allocates nothing.
+   */
+  riderSpots(out: Float32Array, stride: number, max: number): number;
+  /** The other riders on this map with their names, for the full trail map (opened now and then, so it may allocate). */
+  riderMarks(): MapRider[];
   /** The developer's shot along `dir` (unit): the distance to the rider it hits (and the hit is sent), or -1. */
   shoot(from: Vector3, dir: Vector3, range: number): number;
   openChat(): void;
@@ -407,7 +416,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       h.push(room);
     },
     leave,
-    frame(pose, camera, realDt, waits) {
+    frame(pose, camera, realDt, waits, alone) {
       const now = performance.now() / 1000;
       if (!lobby) {
         if (riders.length) clearRiders();
@@ -446,8 +455,32 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         }
       }
       const hf = h.hf();
-      if (h.currentMap() !== lobby.map) scene.hide(riders);
+      if (h.currentMap() !== lobby.map || alone) scene.hide(riders);
       else scene.frame(riders, camera, hf, h.detail(), now, realDt);
+    },
+    riderSpots(out, stride, max) {
+      if (!lobby || h.currentMap() !== lobby.map) return 0;
+      let n = 0;
+      for (const r of riders) {
+        if (n >= max) break;
+        if (r.gone || !r.hasPose) continue;
+        const k = n * stride;
+        out[k] = r.pose.position.x;
+        out[k + 1] = r.pose.position.z;
+        out[k + 2] = r.away ? 1 : 0;
+        out[k + 3] = r.color.getHex();
+        n++;
+      }
+      return n;
+    },
+    riderMarks() {
+      const out: MapRider[] = [];
+      if (!lobby || h.currentMap() !== lobby.map) return out;
+      for (const r of riders) {
+        if (r.gone || !r.hasPose) continue;
+        out.push({ x: r.pose.position.x, z: r.pose.position.z, color: r.color.getHex(), name: r.name, away: r.away });
+      }
+      return out;
     },
     takeHit() {
       const hit = pendingHit;

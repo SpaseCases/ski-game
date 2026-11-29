@@ -13,7 +13,9 @@ import { zoneOutline } from '../sim/avalanche.ts';
 // blue like a piste map's black runs, forests as dots), the town's
 // buildings, the chairlifts, the faces' names, every named run, jumps and
 // booters, rails and logs, race gates, the flags, the finishes, the start,
-// and where you are.
+// and where you are. In a multiplayer lobby (milestone 33) the other
+// riders on the map show too, each a dot in their jacket's color with their
+// name, where they were when it opened.
 // Like a piste map it's drawn as if seen from the valley: the start's way
 // down points down the page, with a north arrow in the corner.
 
@@ -49,10 +51,20 @@ export function toPage(f: Frame, x: number, z: number): [number, number] {
   return [f.width / 2 + (dx * f.rightX + dz * f.rightZ) * f.scale, f.height / 2 + (dx * f.downX + dz * f.downZ) * f.scale];
 }
 
+/** Another rider in the lobby, for the trail map (milestone 33): where, the jacket's color (0xrrggbb), the name, and away (faded). */
+export interface MapRider {
+  x: number;
+  z: number;
+  color: number;
+  name: string;
+  away: boolean;
+}
+
 export class TrailMap {
   private readonly root: HTMLElement;
   private readonly title: HTMLElement;
   private readonly canvas: HTMLCanvasElement;
+  private readonly othersKey: HTMLElement;
 
   /** `onClose`: the Back button was clicked (M and Esc are the game's to handle). */
   constructor(hud: HTMLElement, onClose: () => void) {
@@ -85,10 +97,11 @@ export class TrailMap {
     const foot = document.createElement('div');
     foot.className = 'menu-foot trail-map-legend';
     foot.innerHTML =
-      '<span><i class="tm-you"></i>You</span><span><i class="tm-flag"></i>Flag (checkpoint)</span>' +
+      '<span><i class="tm-you"></i>You</span><span class="tm-others-key" hidden><i class="tm-other"></i>Other riders</span><span><i class="tm-flag"></i>Flag (checkpoint)</span>' +
       '<span><i class="tm-finish"></i>Finish</span><span><i class="tm-jump"></i>Jump or booter</span>' +
       '<span><i class="tm-rail"></i>Rail, box or log</span><span><i class="tm-lift"></i>Chairlift</span>' +
       '<span><i class="tm-avalanche"></i>Avalanche terrain</span><span><i class="tm-steep"></i>Steeper than 30°</span><span><i class="tm-rock"></i>Rock</span><span><i class="tm-trees"></i>Trees</span>';
+    this.othersKey = foot.querySelector<HTMLElement>('.tm-others-key')!;
     panel.append(head, this.canvas, foot);
     this.root.appendChild(panel);
     hud.appendChild(this.root);
@@ -98,8 +111,8 @@ export class TrailMap {
     return !this.root.hidden;
   }
 
-  /** Shows the map art `art` with the rider at `at` facing `heading` (radians), and which flags they've passed. */
-  open(art: MapArt, at: XZ, heading: number, passed: readonly boolean[]): void {
+  /** Shows the map art `art` with the rider at `at` facing `heading` (radians), which flags they've passed, and the other riders in a lobby. */
+  open(art: MapArt, at: XZ, heading: number, passed: readonly boolean[], others: readonly MapRider[] = []): void {
     const { frame, built } = art;
     this.title.textContent = built.map.name;
     this.canvas.width = frame.width;
@@ -109,8 +122,10 @@ export class TrailMap {
     if (g) {
       g.drawImage(art.base, 0, 0);
       drawFlags(g, built.map, frame, passed);
+      drawOthers(g, frame, others);
       drawRider(g, frame, at, heading);
     }
+    this.othersKey.hidden = others.length === 0;
     this.root.hidden = false;
     document.body.classList.add('menu-open');
   }
@@ -625,6 +640,33 @@ export function drawFlags(g: CanvasRenderingContext2D, map: MapDef, f: Frame, pa
 }
 
 /** The rider: a dot with an arrow pointing the way they face (radians), labeled You. */
+/** The other riders in a lobby: a dot in each one's jacket color with the name over it, faded while away. */
+function drawOthers(g: CanvasRenderingContext2D, f: Frame, others: readonly MapRider[]): void {
+  g.save();
+  g.font = '700 11px system-ui, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.lineJoin = 'round';
+  for (const o of others) {
+    const [x, y] = toPage(f, o.x, o.z);
+    if (x < -20 || y < -20 || x > f.width + 20 || y > f.height + 20) continue;
+    g.globalAlpha = o.away ? 0.45 : 1;
+    g.beginPath();
+    g.arc(x, y, 5.5, 0, Math.PI * 2);
+    g.fillStyle = `#${(o.color & 0xffffff).toString(16).padStart(6, '0')}`;
+    g.fill();
+    g.lineWidth = 2;
+    g.strokeStyle = '#ffffff';
+    g.stroke();
+    g.lineWidth = 3.5;
+    g.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+    g.strokeText(o.name, x, y - 14);
+    g.fillStyle = '#1d2b3a';
+    g.fillText(o.name, x, y - 14);
+  }
+  g.restore();
+}
+
 function drawRider(g: CanvasRenderingContext2D, f: Frame, at: XZ, heading: number): void {
   const px = (p: XZ): [number, number] => toPage(f, p.x, p.z);
   {

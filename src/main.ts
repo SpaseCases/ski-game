@@ -88,7 +88,7 @@ import { formatTime, missedText, RaceHud } from './ui/raceHud.ts';
 import { RunHud } from './ui/runHud.ts';
 import { ScoreHud } from './ui/scoreHud.ts';
 import { Toast } from './ui/toast.ts';
-import { CornerMap } from './ui/cornerMap.ts';
+import { CORNER_RIDERS, CornerMap, SPOT_STRIDE } from './ui/cornerMap.ts';
 import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
 
 const app = byId('app');
@@ -1136,7 +1136,7 @@ function openTrailMap(fromPause = false): void {
   if (fromPause) menus.close();
   trailFromPause = fromPause;
   keyboard.setEnabled(false);
-  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed);
+  trailMap.open(mapArt, skier.position, skier.yaw, level.run.passed, mp ? mp.riderMarks() : []);
 }
 
 function closeTrailMap(): void {
@@ -1574,7 +1574,7 @@ startLoop(
         camera.lookAt(freeCamera.at);
       }
       // Multiplayer (milestone 27): this rider's pose out, the others drawn from theirs (after every camera override: name tags face the camera drawn from).
-      mp?.frame(pose, camera, realFrameTime, waits);
+      mp?.frame(pose, camera, realFrameTime, waits, false);
       level.world.view(camera.position.x, camera.position.z, camera.far, snapped || rebuildView, freeCamera !== null);
       rebuildView = false;
       level.world.update(level.run, level.race, frameTime, alpha);
@@ -1614,7 +1614,8 @@ startLoop(
       if (finished) showFinishBoard();
       else online?.finish.hide();
     }
-    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed);
+    // Milestone 33: the other riders in the lobby as dots on the corner map (none outside a lobby).
+    if (level) cornerMap.update(pose.position.x, pose.position.z, pose.yaw, level.run.passed, mp ? mp.riderSpots(cornerMap.spots, SPOT_STRIDE, CORNER_RIDERS) : 0);
     fps.frame(realFrameTime);
     // Auto quality judges riding frames only (it holds off after jumps, loads and menus).
     if (quality === 'auto' && level) {
