@@ -165,6 +165,12 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - **Hold it** until milestone 36, then review it as that milestone's starting point: its sizes, the 1366×768 baseline unchanged, phones at the sizes in 36's Check list.
   - Its firebase.json change also applies to the five mirror sites.
 - Also on GitHub, with no pull request: `claude/worker-deploy-workflow` (`38e8842`), a manual GitHub Actions workflow to deploy the Worker from a phone. CLAUDE.md says the Worker is deployed by hand and never by the workflow, and the workflow would need a Cloudflare token kept as a GitHub secret. It needs Case's decision before anything is done with it.
+- **Review of 3, 4 and 5 and the workflow (2026-11-28, PC session; nothing merged or closed):**
+  - **Trial merges onto main** (with 30 and 31 in): PR 3 conflicts in src/ui/market.css and src/ui/marketGlue.ts (its ski-bottom cards against milestone 31's); PR 4 in src/main.ts; PR 5 merges cleanly but only moves the same `.plank[hidden]` rule main has, so closing it loses nothing.
+  - **PR 3 on its own branch, in the browser:** the ski editor's Hex box takes a code (`12a` becomes `#1122AA`, one of the 8 own colors); a bad code says how to type one; painting with it works; Share says "Your own hex colors share as the nearest palette colors" and the thumbnail shows the snapped color. Saves and the look saved under a board name keep the hex as a `/rrggbb` ending; the market and multiplayer get the nearest palette colors, so the Worker needs no change. Its ski-bottom half is superseded by milestone 31.
+  - **PR 4 on its own branch:** phone sizes fit (844×390 sideways: the title in two columns, nothing scrolls; 390×844 upright: the "Turn your phone sideways" sign). The offline worker registers only on production builds, outside an embed, on a touch screen or the installed app, 8 s after the game starts. **Bug found and fixed on the branch (`ee1c380`):** offline, a tap on the start screen did nothing because the cached `main-*.js` and the modulepreload polyfill didn't match on a host that answers `Vary: Origin`; the worker now matches with `ignoreVary`. After the fix, offline reload: the title and map select load, no failed requests. A touch Chromebook in tablet mode counts as a phone (`pointer: coarse`) and gets the offline copy too.
+  - **`claude/worker-deploy-workflow`:** manual only (`workflow_dispatch`), typecheck then `npm run deploy`, two repo secrets (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`). Sound, but it changes the "Worker by hand from the PC" rule: Case's call.
+  - **The other remote branches** (`clever-wozniak-yep7cl`, `dev-powers-polish`, `gallant-euler-gkc7c0`, `mp-polish`, `sweet-tesla-cjfk3p`) are already in main: safe to delete when Case wants.
 
 ---
 
@@ -195,10 +201,10 @@ Decided on 2026-11-28:
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged, pushed 2026-11-28 (a7ceacb) |
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
-| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | built by cloud, waiting on review (branch claude/m32-editors, not on GitHub yet) |
-| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | built by cloud, waiting on review (PR 8) |
+| 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | no commits anywhere yet (checked 2026-11-28); PR 3 has a hex picker |
+| 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | reviewed 2026-11-28, waiting on Case's OK (PR 8); title fit needs a decision |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
-| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | built by cloud, waiting on review (PR 9) |
+| 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | reviewed 2026-11-28, waiting on Case's OK (PR 9) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
 
 ---
