@@ -79,7 +79,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 - **Review (2026-11-28, PC session):** no code bugs. Worker logic on MemoryStore with a moved clock: delete at 0/2 uses 200, 3 uses 409, wrong name 403, gone 404; first hide back after a week, second stays, Bring back keeps the strikes; 150 kept items ahead still let 15 back day 1 and 5 day 2. In the browser (local Worker, ?boards=test): the title Market opens the Market tab, Delete only on your own under 3 uses, the 3rd-use race says it stays, Report counts, a share through the Share sign answers 200; storage blocked and Worker stopped both behave. Fixed on the branch at Case's request: every card picture as tall as the upright skis (no space under jacket cards), garments and outfits fill it, and the grid packs densely (no holes beside two-column jacket cards). Not checked: the false-offline fix itself (wrangler dev has no subrequest limit; check the Cloudflare logs after the deploy). The title in the embed already overflowed on main and scrolls; the Market plank adds 58 px (revisit with PR 8).
 
-### Milestone 32: editors and custom slots: built by cloud, waiting on review
+### Milestone 32: editors and custom slots: not on GitHub (checked 2026-11-28)
 
 - **Branch:** `claude/m32-editors`. As of 2026-11-28 it is **not on GitHub** (no branch, no pull request), so it can't be reviewed yet. The cloud session needs to push it and open a pull request.
 - **What it should hold:** Mirror across in the ski editor; deleting a custom slot; a hex color picker in both editors. If the saved format changes, the Worker's checks and src/multiplayer/looks.ts change too, and that means a Worker deploy.
@@ -87,7 +87,9 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 - **Deploy:** the Worker, only if the designs' format changed.
 - **Still needs play-testing:** all of its Check list in the milestone's section below.
 
-### Milestone 33: multiplayer lobbies and other riders: built by cloud, waiting on review
+- **Checked again (2026-11-28, PC session):** no commits for milestone 32 on any branch, local or on GitHub. Nothing to review until the cloud session pushes it. PR 3 has the only hex picker so far (see below).
+
+### Milestone 33: multiplayer lobbies and other riders: reviewed, waiting on Case's OK
 
 - **Pull request:** PR 8, branch `claude/m33-lobbies`. Commits:
   - `40c6ab4`: the Worker's every-map list;
@@ -125,7 +127,16 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - Corner-map frame time on a production build.
   - The embed and the console.
 
-### Milestone 35: dev powers: built by cloud, waiting on review
+- **Review (2026-11-28, PC session; not merged):**
+  - **Code:** no bugs. Fixed on the branch: a doc comment in `trailMap.ts` left above the wrong function (`ac8be3e`). Every-map list costs one more Durable Object request per lobby report, and the map select counts ask every 30 s only while shown with Ride with others on.
+  - **Checks:** build and Worker `tsc` clean; `npm run test:mp` 0 failures; sim outputs and images match main from before milestone 30 apart from file paths.
+  - **Two browsers, local Worker:** map select counts ("1 open lobby · 1 rider"); the title's Lobbies list shows the lobby with its map, riders and ping (8 ms); picking it loads Freeride and joins; the other rider's dot on the corner map in their jacket color; the trail map's "Other riders" key; pause's Lobbies list says "You're here" and won't join; the Locker preview shows only you. The same with the second rider's storage blocked. Consoles clean.
+  - **Worker stopped:** Lobbies says "Can't reach multiplayer. This network may block it."; map select says "Lobbies offline". The live Worker (before this PR) answers 400 to the no-map list, which is what turns on the PR's one-request-per-map fallback.
+  - **The title (with PR 6):** 7 planks run 97 px past 1366×768, 198 px past a Chromebook browser window (1366×657) and past the embed. Main with 6 already overflows by 39 and 140. A proposal is on the local branch `claude/title-grid-proposal` (`a86cc0f`, on a trial merge of main into PR 8): Play stays a plank and the other six go in a 3-across grid of small buttons like pause's (milestone 29). It fits 1366×768, 1366×657, 1280×720 and the embed. Case decides; PR 4 lays the title out its own way on phones.
+  - **Not checked:** frame time with riders on the corner map on a production build; a full 16-rider lobby.
+  - **Deploy after merging:** push, then the Worker (`cd worker && npm run deploy`).
+
+### Milestone 35: dev powers: reviewed, waiting on Case's OK
 
 - **Pull request:** PR 9, branch `claude/project-thread-9z8t5a`, commits `689be42` (mouse aim), `96e2196` (faster dive), `24b6692` (flight on O), plus docs.
 - **What was done:**
@@ -148,6 +159,22 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - nothing new in Controls without the unlock;
   - scoped frame time on a production build (Low, CPU 4×);
   - the embed and the console.
+
+- **Review (2026-11-28, PC session; not merged):**
+  - **Code:** no bugs. The branch was brought up to main by a cloud session (`84f30d2`), so it already has 30 and 31.
+  - **Checks:** build clean; every sim, map and model output identical to main except `tools/sim/flight.ts` (faster landings, 0 problems).
+  - **Browser, throwaway dev nickname** (hash put back, nothing committed with it, the Worker's code check answered by the test):
+    - O takes off; a dive sinks at 30 m/s, Shift + Down at 70.
+    - From 187 m a dive reaches the snow in 6.9 s, 23 m ahead.
+    - The landing glide from 141 m rides away after 7.5 s, 25 m ahead.
+    - Scoped, the mouse aim keeps the point under the cursor: 200 px turns 5.2°, against 5.2° expected.
+    - Held at the window's edge, the aim turns 40° in 2 s.
+    - The cursor hides while scoped and comes back after.
+    - In a lobby, Y opens the chat and doesn't fly.
+    - Not the developer: O does nothing, the cursor stays, and the dev chunk never loads.
+  - **Production build, Low, CPU 4×:** scoped with the mouse moving, p50 10.3 ms, p95 14.3, worst 17.3 (riding: 10.6, 14.7, 28.5); none over 33 ms.
+  - **Not checked:** a real mouse at a Windows display scale (the PR's note on `movementX` in device pixels; `dev.scope.mouse` tunes it).
+  - **Deploy after merging:** push only.
 
 ### Older pull requests 3, 4 and 5 (2026-11-24, not part of a numbered milestone)
 
