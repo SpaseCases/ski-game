@@ -44,8 +44,10 @@ function reset(): void {
     z.age = 0;
     z.inside = false;
     z.caught = false;
+    z.quiet = 0;
   }
   av!.carrying = -1;
+  av!.rolled = false;
 }
 
 /** Where lane `l` of a zone starts, and the heading (degrees) of its first steps. */

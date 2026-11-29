@@ -27,6 +27,8 @@ export interface MarketItem {
 export interface HiddenItem extends MarketItem {
   reports: number;
   hiddenAt: number;
+  /** Times reports hid it (milestone 31); at STRIKES_KEPT it stays hidden. Missing from an older Worker. */
+  strikes?: number;
 }
 
 export type MarketSort = 'new' | 'used';
@@ -91,6 +93,18 @@ export async function report(id: string): Promise<{ counted: boolean; hidden: bo
 /** The developer: deletes an item for good. */
 export async function remove(id: string, code: string): Promise<void> {
   await apiSend('POST', '/v1/market/remove', { id, code });
+  forgetPages();
+}
+
+/** Milestone 31: its creator (the board name it was shared under) deletes it, while under OWNER_DELETE_UNDER uses. */
+export async function deleteOwn(id: string, name: string): Promise<void> {
+  await apiSend('POST', '/v1/market/delete', { id, name });
+  forgetPages();
+}
+
+/** The developer: brings a hidden item back (its reports cleared, its strikes kept). */
+export async function restore(id: string, code: string): Promise<void> {
+  await apiSend('POST', '/v1/market/restore', { id, code });
   forgetPages();
 }
 

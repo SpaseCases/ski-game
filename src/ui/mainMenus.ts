@@ -51,6 +51,8 @@ export interface TitleActions {
   /** Milestone 33: every map's open lobbies (loads the multiplayer chunk when picked). */
   lobbies: () => void;
   locker: () => void;
+  /** Milestone 31: the Locker, opened on its Market tab. */
+  market: () => void;
   settings: () => void;
   cheats: () => void;
   leaderboards: () => void;
@@ -92,6 +94,7 @@ export class TitleScreen extends PlankScreen {
     this.addItem('Play', actions.play);
     this.addItem('Lobbies', actions.lobbies);
     this.addItem('Locker', actions.locker);
+    this.addItem('Market', actions.market);
     this.addItem('Settings', actions.settings);
     this.addItem('Cheats', actions.cheats);
     this.addItem('Leaderboards', actions.leaderboards);

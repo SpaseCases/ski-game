@@ -231,6 +231,10 @@ const titleScreen = new TitleScreen({
   play: openMapSelect,
   lobbies: () => openAllLobbies(),
   locker: openLocker,
+  market: () => {
+    lockerScreen.selectMarket();
+    openLocker();
+  },
   settings: openSettings,
   cheats: openCheats,
   leaderboards: () => openBoards((mapEntry(readStored('map'))?.id ?? MAPS[0]!.id) as MapId),
@@ -621,6 +625,7 @@ function loadOnline(): Promise<Online> {
             }),
           shareOutfit: () => o.openShare({ ...outfitShare(outfit), look: o.lookCode(outfit) }),
           devCode: () => (devName ? settings.devCode : ''),
+          myName: () => settings.name,
         },
       });
       o.finish.setKey(mainInput(settings.bindings, settings.padBindings, 'board'));

@@ -262,21 +262,60 @@ export const CONFIG = {
     exitSpeed: 5.5,
     /** Holding the confirm key this long (s) on the chair skips to the top. */
     skipHold: 0.6,
+    /**
+     * What's solid at each station of a lift riders take (milestone 30),
+     * matching render/expressLift.ts station(): change both together. In the
+     * station's own frame, `along` toward the other station and `out` to the
+     * side away from the up cable. The housing over the wheel (`from` to `to`
+     * along, `across` wide, from `above` m over the cable for `height` m:
+     * riders ski in under it) and the operator's booth (centred `out` m to
+     * the side and `along` m in, `across` by `length`, `height` m from the
+     * station's floor).
+     */
+    housing: { from: -8, to: 9, across: 6.9, above: 0.55, height: 2.7 },
+    booth: { out: 6.4, along: 1.5, across: 2.6, length: 3.2, height: 2.95 },
   },
+
+  /**
+   * Something box-shaped drawn (a lift station, a booth) is solid as a few
+   * capsules side by side along its length, none wider than this radius (m),
+   * so its corners stay within about 0.4 m of the drawn ones (milestone 30).
+   */
+  obstacleBox: { strip: 1 },
 
   /**
    * Avalanches (milestone 21, `sim/avalanche.ts`; a map's `avalanches`
    * zones, Freeride's steeps). Read straight from here, not TUNING.
    */
   avalanche: {
-    /** Odds that riding into a loaded zone (onto its snow) cracks it. */
-    chance: 0.5,
+    /**
+     * Odds that riding into a loaded zone (onto its snow) cracks it. One roll
+     * a pass (milestone 30): riding on from a zone straight into one that
+     * touches it doesn't roll again until the rider has left all their snow.
+     */
+    chance: 0.2,
     /** Seed of the rolls' random numbers (each map build starts from it). */
     seed: 2121,
     /** Seconds from the crack (line and sound) until the slab moves. */
     warning: 1,
-    /** Seconds after a release before the slope can slide again (a respawn doesn't reset it). */
+    /**
+     * Seconds after a release before the slope can slide again (a respawn
+     * doesn't reset it). Since milestone 30 the zones touching it (their
+     * snow or run-outs meet) wait as long too.
+     */
     reload: 120,
+    /**
+     * Neighbouring fall lines further apart than this (m) aren't joined
+     * (milestone 30): no zone snow, crack or front between them. Lanes start
+     * LANE_ACROSS (8) m apart and spread where the slope splits.
+     */
+    laneSpread: 20,
+    /**
+     * The crack and the running front are draped on the drawn snow with a
+     * point every this many m across (milestone 30), so they follow gullies
+     * and ridges between lanes instead of floating over or sinking into them.
+     */
+    drape: 1.5,
     /** The crack breaks this far (m, down the fall line) above the rider, across this half-width (m) either side. */
     above: 25,
     halfWidth: 50,
