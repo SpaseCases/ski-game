@@ -627,6 +627,13 @@ export const CONFIG = {
      * ratio is 1, so this changes nothing there.
      */
     pixelRatio: { low: 1, medium: 1.5, high: 2 },
+    /**
+     * Phones (milestone 36): a touch screen whose short side is under
+     * `shortSide` CSS px draws at most `pixelRatio` pixels per CSS pixel on
+     * any preset (their screens are 2× to 3×, costly to fill). Tablets,
+     * Chromebooks and desktops are unchanged.
+     */
+    phone: { pixelRatio: 1.5, shortSide: 500 },
     /** Smooth edges (MSAA). It can only be chosen when the WebGL context is made, so a change takes effect from the next start. */
     antialias: { low: false, medium: false, high: true },
     /**

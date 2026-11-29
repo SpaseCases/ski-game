@@ -677,6 +677,18 @@ body {
   font-weight: 700;
 }
 
+/* Milestone 36: on a touch screen, under the title's planks until a controller or a key is used. */
+.pad-note {
+  margin: 12px 0 0;
+  color: var(--frost);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.pad-note[hidden] {
+  display: none;
+}
+
 /* Map select's Leaderboards button sits beside Back. */
 .board-link {
   margin-left: auto;

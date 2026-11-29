@@ -226,9 +226,25 @@ export function qualityLevel(q: Quality, autoRung: number): QualityLevel {
   return { view: q, detail: q, pixelRatio: CONFIG.quality.pixelRatio[q] };
 }
 
-/** The renderer's pixel ratio for a level on this screen: the screen's own, capped by the level (Low draws exactly 1). */
+/** The renderer's pixel ratio for a level on this screen: the screen's own, capped by the level (Low draws exactly 1) and on a phone by CONFIG.quality.phone. */
 export function pixelRatioFor(level: QualityLevel): number {
-  return level.pixelRatio <= 1 ? 1 : Math.min(level.pixelRatio, Math.max(1, window.devicePixelRatio || 1));
+  return level.pixelRatio <= 1 ? 1 : Math.min(level.pixelRatio, phoneCap(), Math.max(1, window.devicePixelRatio || 1));
+}
+
+/** The phone cap (milestone 36), worked out once: a touch screen with a short side under CONFIG.quality.phone.shortSide; Infinity elsewhere. */
+let phoneRatio: number | null = null;
+function phoneCap(): number {
+  if (phoneRatio === null) {
+    const p = CONFIG.quality.phone;
+    let phone = false;
+    try {
+      phone = window.matchMedia('(pointer: coarse)').matches && Math.min(window.screen.width, window.screen.height) < p.shortSide;
+    } catch {
+      phone = false;
+    }
+    phoneRatio = phone ? p.pixelRatio : Infinity;
+  }
+  return phoneRatio;
 }
 
 /** True when two levels draw the same on this screen (a rung that only lowers the pixel ratio changes nothing at ratio 1). */

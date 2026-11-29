@@ -234,7 +234,7 @@ Decided on 2026-11-28:
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
-| 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
+| 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | committed 2026-11-29 (the commit "Polish pass: milestone 36, mobile screens"), not pushed; PR 4 still open |
 | 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
 
 ---

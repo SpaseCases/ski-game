@@ -1,0 +1,446 @@
+/*
+ * Phones and tablets (milestone 36): landscape phones from 640×360 CSS px up
+ * to tablets. Sizing and layout only; a phone is ridden with a controller or
+ * a keyboard, and its menus are tapped. Loaded after style.css (main.ts).
+ * Three kinds of rule, so the 1366×768 Chromebook and every desktop look
+ * exactly as before:
+ *
+ * - Safe areas: index.html's viewport-fit=cover lets the 3D view fill the
+ *   whole phone screen, under the notch and the home bar. The HUD (#hud)
+ *   moves in by env(safe-area-inset-*), which is 0 everywhere but on such a
+ *   phone; its full-screen layers (the menus' backdrop, the fade, the error
+ *   screen) reach back out to the edges and keep their contents in with a
+ *   transparent border the width of the inset (the background paints under
+ *   it).
+ * - The visible height: phone browsers count the address bar that comes and
+ *   goes in 100vh; 100dvh is the screen as shown (the same on a desktop).
+ * - Short windows, by size alone (Case, 2026-11-29): under 500 px tall (a
+ *   phone held sideways, a small embed, a shrunk desktop window) the signs
+ *   get tighter, the title and pause planks go two to a row, map select's
+ *   cards get smaller, and the Locker and the editors keep the 3D window
+ *   beside the choices, which scroll inside the sign. Under 420 px tall the
+ *   HUD shrinks too. A touch Chromebook in tablet mode (1366×768) isn't
+ *   short, so it keeps today's look.
+ *
+ * Held upright, a phone shows "Turn your phone sideways" first (index.html
+ * #rotate, boot.ts).
+ *
+ * The online and multiplayer CSS loads later in their own chunks, so rules
+ * for those carry `:root` in front to win over them.
+ */
+
+:root {
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
+}
+
+/* No text blown up when a phone turns sideways, no grey flash on a tap, no double-tap zoom or page bounce. */
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  touch-action: manipulation;
+}
+
+body {
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The 3D view: a finger's drag orbits the camera (core/pointerOrbit.ts) rather than scrolling or selecting. */
+#app canvas {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* ---------------------------------------------------------- safe areas */
+
+#hud {
+  inset: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+}
+
+.menu,
+.fade,
+.fatal {
+  inset: calc(-1 * var(--safe-t)) calc(-1 * var(--safe-r)) calc(-1 * var(--safe-b)) calc(-1 * var(--safe-l));
+}
+
+.menu,
+.fatal {
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--safe-t) var(--safe-r) var(--safe-b) var(--safe-l);
+}
+
+/* ------------------------------------------------- the visible height */
+
+.trail-map-canvas {
+  max-width: min(100%, calc((100dvh - 215px) * var(--map-aspect, 1)));
+}
+
+:root .lobby-screen {
+  max-height: calc(100dvh - 48px);
+}
+
+/* ---------------------------------------------------- short windows */
+
+@media (max-height: 500px) {
+  /* The window buttons along the top: smaller, so the signs start higher. */
+  .hud-button {
+    min-height: 32px;
+    padding: 6px 11px;
+    font-size: 13px;
+  }
+
+  /* Small switches and sliders: tall enough for a finger. */
+  .ski-faces .segment {
+    min-height: 30px;
+  }
+
+  .slider {
+    height: 30px;
+  }
+
+  .menu {
+    padding: 46px 12px 10px;
+  }
+
+  /* The title and the pause menu sit on the left, clear of the buttons on the right: up to the top. */
+  .menu:has(.title-screen:not([hidden])),
+  .menu:has(.pause-screen:not([hidden])) {
+    padding-top: 10px;
+  }
+
+  .title-screen {
+    margin-bottom: -10px;
+  }
+
+  .board {
+    padding: 14px 16px 12px;
+    outline-offset: -7px;
+  }
+
+  .board-head {
+    margin-bottom: 10px;
+  }
+
+  .sign-text {
+    height: 22px;
+  }
+
+  .board-sub {
+    margin-top: 6px;
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  .board-status {
+    margin-top: 8px;
+    font-size: 13px;
+  }
+
+  /* The keys' hints go, as on a narrow screen: the sign needs the height. */
+  .board-foot {
+    display: none;
+  }
+
+  .plank-list {
+    gap: 6px;
+  }
+
+  .plank {
+    min-height: 40px;
+    padding: 6px 34px 6px 14px;
+    font-size: 16px;
+  }
+
+  .plank-small {
+    min-height: 36px;
+    font-size: 14px;
+  }
+
+  .board-back {
+    min-height: 36px;
+    padding: 5px 10px 5px 12px;
+    font-size: 14px;
+  }
+
+  /* Title and pause: Play (or Resume) across the top, the rest two to a row, so the whole sign shows at once. */
+  /* Clear of the window buttons on the right (Fullscreen; Trail map and Pause too while paused). */
+  .title-screen,
+  .pause-screen {
+    width: min(540px, calc(100% - 130px));
+  }
+
+  .title-screen .plank-list,
+  .pause-screen .plank-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 8px;
+  }
+
+  /* The title's six under Play: three to a row where they fit, so the board name shows too. */
+  .title-screen .plank-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .title-screen .plank {
+    padding-right: 10px;
+  }
+
+  .title-screen .plank-list > :first-child,
+  .pause-screen .plank-list > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .title-screen .sign-text {
+    height: 30px;
+  }
+
+  .pad-note {
+    margin-top: 8px;
+    font-size: 12px;
+  }
+
+  .title-screen .board-sub {
+    display: none;
+  }
+
+  .title-screen::after {
+    flex-basis: 12px;
+  }
+
+  /* Out of a lobby the riding planks are Resume and five: Map select takes the last row whole. */
+  .pause-screen .plank-list:has(> [data-item='Lobby'][hidden]) > [data-item='Map select'] {
+    grid-column: 1 / -1;
+  }
+
+  .pause-more {
+    margin-top: 6px;
+  }
+
+  .pause-small {
+    min-height: 33px;
+  }
+
+  .name-box {
+    margin-top: 10px;
+    padding-top: 8px;
+  }
+
+  .text-box {
+    min-height: 36px;
+  }
+
+  .name-note {
+    margin-top: 5px;
+    font-size: 12px;
+  }
+
+  /* Map select: smaller cards, three across on a phone. */
+  .map-grid {
+    grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+    gap: 10px;
+  }
+
+  .map-art {
+    aspect-ratio: 2 / 1;
+  }
+
+  .map-text {
+    padding: 7px 10px 8px;
+  }
+
+  .map-name {
+    font-size: 16px;
+  }
+
+  .map-blurb {
+    font-size: 12px;
+    line-height: 1.3;
+  }
+
+  .map-options {
+    padding: 0 10px 10px;
+  }
+
+  /* The Locker and the editors: the 3D window beside the choices (style.css stacks them under 900 px wide), the
+     sign as tall as the screen, and its choices scrolling inside. */
+  .locker-screen,
+  .editor-screen {
+    min-height: 0;
+  }
+
+  .locker-layout {
+    grid-template-columns: minmax(150px, 0.6fr) minmax(0, 1.4fr);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .locker-frame {
+    height: auto;
+    padding: 4px;
+  }
+
+  .locker-tab {
+    min-height: 34px;
+    padding: 5px 14px 4px;
+    font-size: 14px;
+  }
+
+  .locker-panel {
+    padding-top: 8px;
+  }
+
+  .headwear-tile {
+    min-height: 40px;
+    font-size: 14px;
+  }
+
+  /* Paint chips big enough for a finger: ten to a row. */
+  .paint-chips {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+
+  .chip {
+    max-height: 30px;
+  }
+
+  .editor-chips {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+
+  /* The finish board's Hide (the online chunk's CSS). */
+  :root .fb-close {
+    min-height: 30px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+
+  /* The editors: the switches wrap rather than run under the 3D window, and a grid wider than its bench scrolls
+     across (the garment's smallest squares are still wider than a phone's bench). */
+  .segmented.editor-segments {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+
+  .editor-bench {
+    overflow-x: auto;
+  }
+
+  .editor-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(130px, 190px);
+    grid-template-rows: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .locker-frame.editor-frame {
+    order: 0;
+    height: auto;
+  }
+
+  /* Settings and Cheats: tighter. */
+  .settings-columns {
+    gap: 16px;
+  }
+
+  .cheat {
+    min-height: 52px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+
+  /* The trail map: a smaller head and legend, so the map gets the height. */
+  .trail-map .menu-panel {
+    padding: 10px 14px 8px;
+  }
+
+  .trail-map .menu-head {
+    margin-bottom: 8px;
+  }
+
+  .trail-map .menu-title {
+    font-size: 20px;
+  }
+
+  .trail-map .menu-foot {
+    margin-top: 6px;
+    font-size: 12px;
+  }
+
+  .trail-map-canvas {
+    max-width: min(100%, calc((100dvh - 175px) * var(--map-aspect, 1)));
+  }
+
+  /* Multiplayer's lobby list: the menu scrolls it as one sign. */
+  :root .lobby-screen {
+    max-height: none;
+  }
+}
+
+/* A short and narrow window (a small phone): the headwear tiles' names under their pictures, as on a narrow screen. */
+@media (max-height: 500px) and (max-width: 760px) {
+  .headwear-tile {
+    flex-direction: column;
+    gap: 2px;
+    padding: 4px;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .headwear-tile svg {
+    height: 26px;
+  }
+}
+
+/* ------------------------------------------- the HUD on a short screen */
+
+@media (max-height: 420px) {
+  .window-buttons {
+    top: 8px;
+    right: 8px;
+    gap: 6px;
+  }
+
+  .toast,
+  .crash-hint {
+    padding: 6px 12px;
+    font-size: 14px;
+  }
+
+  .focus-hint {
+    font-size: 16px;
+  }
+
+  .corner-map {
+    --corner: clamp(76px, 22vh, 100px);
+    right: 8px;
+    bottom: 8px;
+  }
+
+  .race-hud,
+  .cheats-tag {
+    top: 8px;
+  }
+
+  .cheats-tag {
+    left: 8px;
+  }
+
+  :root .mp-chip {
+    top: 8px;
+    font-size: 13px;
+  }
+
+  :root .mp-chat {
+    bottom: 54px;
+    font-size: 13px;
+  }
+
+  :root .mp-chat-box {
+    bottom: 14px;
+  }
+}

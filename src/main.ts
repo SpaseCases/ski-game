@@ -1,4 +1,5 @@
 import './style.css';
+import './ui/phone.css';
 import { Vector2, Vector3 } from 'three';
 import { GameAudio } from './audio/index.ts';
 import { createInputState, Keyboard, type Bindings } from './core/input.ts';
@@ -88,6 +89,7 @@ import { formatTime, missedText, RaceHud } from './ui/raceHud.ts';
 import { RunHud } from './ui/runHud.ts';
 import { ScoreHud } from './ui/scoreHud.ts';
 import { Toast } from './ui/toast.ts';
+import { isTouchScreen } from './ui/phone.ts';
 import { CORNER_RIDERS, CornerMap, SPOT_STRIDE } from './ui/cornerMap.ts';
 import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
 
@@ -185,11 +187,17 @@ let soundNoteShown = false;
 window.addEventListener(
   'keydown',
   (e) => {
-    if (e.isTrusted) setInputLook(false, INPUT_LOOK.kind);
+    if (!e.isTrusted) return;
+    setInputLook(false, INPUT_LOOK.kind);
+    // A phone's on-screen keyboard typing the board name isn't a keyboard to ride with.
+    if (!(e.target instanceof HTMLInputElement)) titleScreen.inputUsed();
   },
   true,
 );
-pads.onUse = (kind) => setInputLook(true, kind);
+pads.onUse = (kind) => {
+  setInputLook(true, kind);
+  titleScreen.inputUsed();
+};
 pads.onConnect = () => {
   if (padTester.isShown) padTester.sync();
 };
@@ -1267,7 +1275,7 @@ function syncKeyLabels(): void {
 function setInputLook(pad: boolean, kind: PadKind): void {
   if (pad && !soundNoteShown && !sound.engine.running) {
     soundNoteShown = true;
-    toast.show('Sound starts after a click or a key press');
+    toast.show(isTouchScreen() ? 'Sound starts after a tap or a key press' : 'Sound starts after a click or a key press');
   }
   if (INPUT_LOOK.pad === pad && INPUT_LOOK.kind === kind) return;
   INPUT_LOOK.pad = pad;

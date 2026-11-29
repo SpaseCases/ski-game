@@ -2,6 +2,7 @@ import { NAME_MAX, NAME_PROBLEM_TEXT, nameProblem, tidyName } from '../core/play
 import { stepWeather, type WeatherId } from '../core/weather.ts';
 import { board, plank, setHints, setPlankKeys, type Screen } from './menus.ts';
 import { setPlankWeather } from './weatherPicker.ts';
+import { isTouchScreen } from './phone.ts';
 
 // The two bottom screens: the title (before any map is loaded) and the pause
 // menu (Esc or P while riding). Both are a sign board of planks; the title
@@ -79,6 +80,8 @@ export class TitleScreen extends PlankScreen {
   private readonly nameInput: HTMLInputElement;
   private readonly nameNote: HTMLElement;
   private readonly actions: TitleActions;
+  /** Milestone 36: on a touch screen, that riding needs a controller or a keyboard, until one is used. */
+  private readonly padNote: HTMLElement;
   /** The developer's code box (milestone 24), shown only under the developer's nickname. */
   private readonly devBox: HTMLElement;
   private readonly devInput: HTMLInputElement;
@@ -143,10 +146,20 @@ export class TitleScreen extends PlankScreen {
     this.devBox.append(devRow, this.devNote);
     box.append(row, this.nameNote, this.devBox);
     this.list.after(box);
+    this.padNote = document.createElement('p');
+    this.padNote.className = 'pad-note';
+    this.padNote.textContent = 'Riding needs a controller or a keyboard. Connect one, then press any button.';
+    this.padNote.hidden = !isTouchScreen();
+    this.list.after(this.padNote);
     this.nameInput.addEventListener('input', () => this.typed());
     this.nameInput.addEventListener('blur', () => this.done());
     this.devInput.addEventListener('input', () => this.actions.setDevCode(this.devInput.value.trim()));
     this.devInput.addEventListener('change', () => this.checkCode());
+  }
+
+  /** A controller or a key was used: the note that riding needs one goes for this visit. */
+  inputUsed(): void {
+    this.padNote.hidden = true;
   }
 
   enter(): HTMLElement | null {
