@@ -232,7 +232,7 @@ Decided on 2026-11-28:
 | 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged, pushed 2026-11-28 (a7ceacb); Worker deployed (version 360bdea8) |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | yes (the market takes own hex colors) | PR 11 merged, pushed 2026-11-29 (1042bbd); Worker deployed (version 8cf76796); PRs 10 and 3 closed |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | PR 8 merged with the title grid, pushed 2026-11-28 (1a5f5d3); Worker deployed (version e73c1e62) |
-| 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | committed on main 2026-11-29 (not pushed; the Worker not deployed) |
+| 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, committed on main 2026-11-29 (not pushed; the Worker not deployed) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | not started |
 | 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus small cosmetic fixes Case lists at the start | no (unless a look's format changes) | not started |
