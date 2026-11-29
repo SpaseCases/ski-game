@@ -52,7 +52,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
 
 - **Review (2026-11-28, PC session):** no bugs found, nothing changed on the branch. Build clean; the sim baseline differs only in the avalanche tool and Freeride's fall-line runs (a hut near one start is now a box; the PR body said that tool was unchanged). Forced releases quiet their neighbours for 120 s, the 1-in-5 roll fired on the 2nd entry, then none in 10 more. Booths stop riders 3 to 5 m from their middle from 8 sides; riders still load at the mat and ski under the housing. Crack and front drape on the snow. All 12 slides at once cost about 0.3 ms a frame at CPU 4× (dev build). Map load unchanged, embed fine, console clean. Not checked: production frame time, storage blocked (untouched), Freeride's stations and huts one by one.
 
-### Milestone 31: marketplace: built by cloud, waiting on review
+### Milestone 31: marketplace: reviewed and merged (2026-11-28)
 
 - **Pull request:** PR 6, branch `claude/m31-marketplace`, one commit per item: `f28a312` (cards), `d14c47c` (creator delete), `a6376c6` (false offline), `693a493` (second hide stays), `9e732b6` (Market on the title), plus docs.
 - **What was done:**
@@ -76,6 +76,8 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - The cards' look, on skis, boards and jackets.
   - The Worker stopped (it says offline).
   - Storage blocked, the embed and the console.
+
+- **Review (2026-11-28, PC session):** no code bugs. Worker logic on MemoryStore with a moved clock: delete at 0/2 uses 200, 3 uses 409, wrong name 403, gone 404; first hide back after a week, second stays, Bring back keeps the strikes; 150 kept items ahead still let 15 back day 1 and 5 day 2. In the browser (local Worker, ?boards=test): the title Market opens the Market tab, Delete only on your own under 3 uses, the 3rd-use race says it stays, Report counts, a share through the Share sign answers 200; storage blocked and Worker stopped both behave. Fixed on the branch at Case's request: every card picture as tall as the upright skis (no space under jacket cards), garments and outfits fill it, and the grid packs densely (no holes beside two-column jacket cards). Not checked: the false-offline fix itself (wrangler dev has no subrequest limit; check the Cloudflare logs after the deploy). The title in the embed already overflowed on main and scrolls; the Market plank adds 58 px (revisit with PR 8).
 
 ### Milestone 32: editors and custom slots: built by cloud, waiting on review
 
@@ -192,7 +194,7 @@ Decided on 2026-11-28:
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
 | 29 | Controls, settings and menus | inverted Switch steering, corner map in Settings, shorter pause menu, start on Low and step up | no | 9fcba95, pushed 2026-11-28 |
 | 30 | Avalanches and Proving Ground collision | avalanche odds, chains and terrain gap; the lift control area and house | no | PR 7 merged into main 2026-11-28, not pushed yet |
-| 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | built by cloud, waiting on review (PR 6) |
+| 31 | Marketplace | skis vertical with tops and bases side by side, creator delete under 3 uses, false "offline" on upload, second hide stays, Market on the title | yes | PR 6 merged into main 2026-11-28, not pushed yet; Worker deploy after the push |
 | 32 | Editors and custom slots | Mirror across, delete a custom slot, a hex color picker | maybe (if the designs' data format changes) | built by cloud, waiting on review (branch claude/m32-editors, not on GitHub yet) |
 | 33 | Multiplayer: lobbies and other riders | all-maps Lobbies list (title and pause), counts on map select, other riders on the corner map, no other riders in the Locker preview | yes (the lobby list) | built by cloud, waiting on review (PR 8) |
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | not started |
