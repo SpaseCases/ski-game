@@ -48,6 +48,8 @@ class PlankScreen implements Screen {
 
 export interface TitleActions {
   play: () => void;
+  /** Milestone 33: every map's open lobbies (loads the multiplayer chunk when picked). */
+  lobbies: () => void;
   locker: () => void;
   settings: () => void;
   cheats: () => void;
@@ -88,6 +90,7 @@ export class TitleScreen extends PlankScreen {
     this.sub.textContent = 'Freeskiing in a terrain park, on a big mountain, through race gates and off a big air tower.';
     this.sub.hidden = false;
     this.addItem('Play', actions.play);
+    this.addItem('Lobbies', actions.lobbies);
     this.addItem('Locker', actions.locker);
     this.addItem('Settings', actions.settings);
     this.addItem('Cheats', actions.cheats);
@@ -237,6 +240,8 @@ export interface PauseActions {
   trailMap: () => void;
   /** The multiplayer lobby you're in (milestone 27). */
   lobby: () => void;
+  /** Milestone 33: every map's open lobbies. */
+  lobbies: () => void;
   /** Leaves the map for the title. */
   mainMenu: () => void;
   /** The weather picked, and picking another (it changes behind the menu at once). */
@@ -275,6 +280,7 @@ export class PauseScreen extends PlankScreen {
     more.setAttribute('aria-label', 'More');
     for (const [label, pick] of [
       ['Map select', actions.maps],
+      ['Lobbies', actions.lobbies],
       ['Leaderboards', actions.leaderboards],
       ['Locker', actions.locker],
       ['Settings', actions.settings],

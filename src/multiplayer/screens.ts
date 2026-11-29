@@ -5,9 +5,23 @@ import { CODE_FORMAT, lobbyTitleProblem, ROOM_MAX, TITLE_MAX, tidyTitle, type Lo
 // the list comes first, every time), with a lobby to make (a title, open or
 // private) and a code to type; and, from pause, the lobby you're in: who's
 // riding, their best combo this visit and last trick, mute, and Leave.
+// Milestone 33 (the user's picks): the same screen with no map is the
+// Lobbies list of every open lobby on every map (from the title's Lobbies
+// plank and pause), each row with its map, riders and ping; picking one
+// loads its map and joins. Both refresh every 30 s or with Refresh; each of
+// the first few lobbies' ping is timed with a light request; a full lobby
+// stays listed, greyed and last.
 
 export interface LobbyListHooks {
+  /** A map's open lobbies, or with '' every map's (each with its map). */
   list(map: string): Promise<LobbyEntry[]>;
+  mapName(id: string): string;
+  /** How long a light request to a lobby takes (ms), or -1 if it failed. */
+  ping(code: string): Promise<number>;
+  /** The code of the lobby you're in, or ''. */
+  current(): string;
+  /** How many lobbies' pings are timed each refresh. */
+  pings: number;
   create(map: string, title: string, open: boolean): Promise<string>;
   join(code: string): void;
   back(): void;
@@ -29,7 +43,15 @@ export class LobbyListScreen implements Screen {
   private readonly privateButton: HTMLButtonElement;
   private readonly createButton: HTMLButtonElement;
   private readonly codeInput: HTMLInputElement;
+  private readonly make: HTMLElement;
+  private readonly makeNote: HTMLElement;
   private readonly hooks: LobbyListHooks;
+  /** A refresh's turn: answers from an older one are dropped. */
+  private turn = 0;
+  /** Pings timed this visit to the screen (ms, -1 failed), kept across the 30 s refreshes. */
+  private readonly pinged = new Map<string, number>();
+  /** Time pings on the next draw: on opening and on Refresh, not on the clock's refreshes (a whole class shares one address's request limit). */
+  private pingNext = true;
   private map = '';
   private open = true;
   private timer = 0;
@@ -42,6 +64,12 @@ export class LobbyListScreen implements Screen {
     this.el = b.el;
     this.sub = b.sub;
     this.sub.hidden = false;
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'board-back board-link lobby-refresh';
+    refresh.textContent = 'Refresh';
+    refresh.addEventListener('click', () => this.refreshNow());
+    b.head.appendChild(refresh);
     addBackButton(b.head, hooks.back);
 
     this.rows = document.createElement('div');
@@ -49,6 +77,7 @@ export class LobbyListScreen implements Screen {
 
     const make = document.createElement('div');
     make.className = 'lobby-make';
+    this.make = make;
     const makeHead = document.createElement('h3');
     makeHead.className = 'lobby-head';
     makeHead.textContent = 'Make a lobby';
@@ -71,7 +100,7 @@ export class LobbyListScreen implements Screen {
     this.createButton.type = 'button';
     this.createButton.className = 'plank plank-small lobby-go';
     this.createButton.textContent = 'Make it';
-    this.createButton.addEventListener('click', () => void this.make());
+    this.createButton.addEventListener('click', () => void this.makeLobby());
     row.append(this.titleInput, seg, this.createButton);
     this.titleNote = document.createElement('p');
     this.titleNote.className = 'name-note';
@@ -79,6 +108,10 @@ export class LobbyListScreen implements Screen {
     openNote.className = 'name-note';
     openNote.textContent = 'Open lobbies are listed here for everyone. Private ones are joined only with their code.';
     make.append(makeHead, row, this.titleNote, openNote);
+    // The Lobbies list (no map): how to make one instead.
+    this.makeNote = document.createElement('p');
+    this.makeNote.className = 'lobby-note lobby-make-note';
+    this.makeNote.textContent = 'To make a lobby, turn on Ride with others in Map select and pick a map.';
 
     const code = document.createElement('div');
     code.className = 'lobby-make';
@@ -99,7 +132,7 @@ export class LobbyListScreen implements Screen {
       if (e.key === 'Enter') this.joinCode();
     });
     this.titleInput.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') void this.make();
+      if (e.key === 'Enter') void this.makeLobby();
     });
     const codeGo = document.createElement('button');
     codeGo.type = 'button';
@@ -112,7 +145,7 @@ export class LobbyListScreen implements Screen {
     this.status = document.createElement('p');
     this.status.className = 'board-status';
     this.status.setAttribute('aria-live', 'polite');
-    b.body.append(this.rows, make, code, this.status);
+    b.body.append(this.rows, make, this.makeNote, code, this.status);
     setHints(b.foot, [
       [['↑', '↓'], 'Choose'],
       [['Enter'], 'Join'],
@@ -121,10 +154,12 @@ export class LobbyListScreen implements Screen {
     this.setOpen(true);
   }
 
-  /** Before showing: which map's lobbies, by id and name. */
+  /** Before showing: which map's lobbies, by id and name; '' for every map's (the Lobbies list). */
   prepare(map: string, mapName: string): void {
     this.map = map;
-    this.sub.textContent = `${mapName}: pick a lobby, make one, or type a code.`;
+    this.sub.textContent = map ? `${mapName}: pick a lobby, make one, or type a code.` : 'Every open lobby on every map. Pick one to load its map and join, or type a code.';
+    this.make.hidden = !map;
+    this.makeNote.hidden = map !== '';
     this.rows.replaceChildren(note('Looking for lobbies…'));
     this.say('');
   }
@@ -133,10 +168,12 @@ export class LobbyListScreen implements Screen {
     this.shown = true;
     this.busy = false;
     if (!this.titleInput.value) this.titleInput.value = this.hooks.suggestTitle();
+    this.pinged.clear();
+    this.pingNext = true;
     void this.refresh();
     clearInterval(this.timer);
     this.timer = window.setInterval(() => void this.refresh(), this.hooks.every * 1000);
-    return this.rows.querySelector<HTMLElement>('button') ?? this.titleInput;
+    return this.rows.querySelector<HTMLElement>('button') ?? (this.map ? this.titleInput : this.codeInput);
   }
 
   leave(): void {
@@ -160,48 +197,95 @@ export class LobbyListScreen implements Screen {
     this.privateButton.setAttribute('aria-pressed', String(!open));
   }
 
+  /** The Refresh button: now, and the 30 s clock starts again. */
+  private refreshNow(): void {
+    if (!this.shown) return;
+    clearInterval(this.timer);
+    this.timer = window.setInterval(() => void this.refresh(), this.hooks.every * 1000);
+    this.pingNext = true;
+    void this.refresh();
+  }
+
   private async refresh(): Promise<void> {
     const map = this.map;
+    const turn = ++this.turn;
     try {
       const lobbies = await this.hooks.list(map);
-      if (!this.shown || map !== this.map) return;
+      if (!this.shown || map !== this.map || turn !== this.turn) return;
       this.draw(lobbies);
     } catch (err) {
-      if (!this.shown || map !== this.map) return;
+      if (!this.shown || map !== this.map || turn !== this.turn) return;
       this.rows.replaceChildren(note(this.hooks.errorText(err)));
     }
   }
 
   private draw(lobbies: LobbyEntry[]): void {
     const focusedCode = (document.activeElement as HTMLElement | null)?.dataset?.code;
+    const every = this.map === '';
     if (lobbies.length === 0) {
-      this.rows.replaceChildren(note('No open lobbies on this map yet. Make one below.'));
+      this.rows.replaceChildren(note(every ? 'No open lobbies right now. Make one from Map select with Ride with others on.' : 'No open lobbies on this map yet. Make one below.'));
       return;
     }
-    const buttons = lobbies.map((l) => {
+    // Full ones last (each half keeps the Worker's order: the fullest first).
+    const isFull = (l: LobbyEntry): boolean => l.riders >= (l.max || ROOM_MAX);
+    const sorted = [...lobbies.filter((l) => !isFull(l)), ...lobbies.filter(isFull)];
+    const here = this.hooks.current();
+    const pings: { code: string; el: HTMLElement }[] = [];
+    const buttons = sorted.map((l) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'plank lobby-row';
       b.dataset.code = l.code;
-      const full = l.riders >= (l.max || ROOM_MAX);
+      const full = isFull(l);
+      const yours = l.code === here;
+      const max = l.max || ROOM_MAX;
       const title = document.createElement('span');
       title.className = 'lobby-row-title';
       title.textContent = l.title;
+      b.appendChild(title);
+      const mapName = every && l.map ? this.hooks.mapName(l.map) : '';
+      if (mapName) {
+        const where = document.createElement('span');
+        where.className = 'lobby-row-map';
+        where.textContent = mapName;
+        b.appendChild(where);
+      }
       const count = document.createElement('span');
       count.className = 'lobby-row-count';
-      count.textContent = full ? 'Full' : `${l.riders} / ${l.max || ROOM_MAX}`;
-      b.append(title, count);
-      if (full) b.setAttribute('aria-disabled', 'true');
+      count.textContent = full ? 'Full' : yours ? `You're here · ${l.riders} / ${max}` : `${l.riders} / ${max}`;
+      const ping = document.createElement('span');
+      ping.className = 'lobby-row-ping';
+      ping.textContent = '';
+      b.append(count, ping);
+      const known = this.pinged.get(l.code);
+      if (known !== undefined) showPing(ping, known);
+      else if (!full && !yours && this.pingNext && pings.length < this.hooks.pings) {
+        ping.textContent = '… ms';
+        pings.push({ code: l.code, el: ping });
+      }
+      b.setAttribute('aria-label', `${l.title}${mapName ? `, on ${mapName}` : ''}, ${full ? 'full, ' : ''}${l.riders} of ${max} riders${yours ? ", you're in it" : ''}`);
+      if (full || yours) b.setAttribute('aria-disabled', 'true');
+      if (full) b.classList.add('is-full');
       b.addEventListener('click', () => {
-        if (!full) this.join(l.code);
+        if (!full && !yours) this.join(l.code);
       });
       return b;
     });
     this.rows.replaceChildren(...buttons);
     if (focusedCode) buttons.find((b) => b.dataset.code === focusedCode)?.focus();
+    // Each lobby's own ping (the user's pick), timed after the list is up, at once for the first few.
+    this.pingNext = false;
+    const turn = this.turn;
+    for (const p of pings) {
+      void this.hooks.ping(p.code).then((ms) => {
+        if (!this.shown) return;
+        this.pinged.set(p.code, ms);
+        if (turn === this.turn) showPing(p.el, ms);
+      });
+    }
   }
 
-  private async make(): Promise<void> {
+  private async makeLobby(): Promise<void> {
     if (this.busy) return;
     const title = tidyTitle(this.titleInput.value);
     const problem = lobbyTitleProblem(title);
@@ -350,6 +434,12 @@ function segButton(label: string, onClick: () => void): HTMLButtonElement {
   b.textContent = label;
   b.addEventListener('click', onClick);
   return b;
+}
+
+/** A lobby's ping as shown: the round trip in ms, a dash if it failed, amber over 250 ms. */
+function showPing(el: HTMLElement, ms: number): void {
+  el.textContent = ms < 0 ? '– ms' : `${Math.round(ms)} ms`;
+  el.classList.toggle('is-slow', ms > 250);
 }
 
 function note(text: string): HTMLElement {

@@ -2,11 +2,11 @@ import './multiplayer.css';
 import { Vector3, type Camera, type Scene } from 'three';
 import { CONFIG } from '../config.ts';
 import type { Heightfield } from '../maps/types.ts';
-import { BEST_MAX, chatAllowed, FIELD_COUNT, SCALE, tidyChat, TRICK_MAX, trickOk, type LobbyEntry } from '../online/mpRules.ts';
+import { BEST_MAX, chatAllowed, FIELD_COUNT, MP_MAPS, SCALE, tidyChat, TRICK_MAX, trickOk, type LobbyEntry } from '../online/mpRules.ts';
 import type { SkierPose } from '../render/skierView.ts';
 import type { Screen } from '../ui/menus.ts';
 import type { MapRider } from '../ui/trailMap.ts';
-import { Link, lobbyApi, lobbyErrorText } from './connection.ts';
+import { Link, lobbyApi, LobbyError, lobbyErrorText } from './connection.ts';
 import { MpHud } from './hud.ts';
 import { freeLook, lookText, paintedLook, paints, setPaintKit, stockLook, type PaintKit } from './looks.ts';
 import { hitAt, Remote, RiderScene, shootRiders, type Detail } from './riders.ts';
@@ -51,7 +51,7 @@ export interface MultiplayerHooks {
 }
 
 export interface Multiplayer {
-  /** The map select's pick with "Ride with others" on: the map's lobby list. */
+  /** The map select's pick with "Ride with others" on: the map's lobby list; '' (the title's and pause's Lobbies, milestone 33) every map's. */
   openLobbies(map: string): void;
   /** Pause's Lobby plank: who's here, mute, leave. */
   openRoom(): void;
@@ -123,6 +123,8 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
   const inA = createSample();
   const inB = createSample();
   const muted = new Set<string>();
+  /** The Worker answered without the every-map list (deployed before milestone 33): each map is asked instead. */
+  let oldList = false;
 
   const myName = (): string => h.name() || standIn;
 
@@ -174,7 +176,19 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
   });
 
   const list = new LobbyListScreen({
-    list: async (map) => (await lobbyApi<{ lobbies: LobbyEntry[] }>('GET', '/v1/mp/lobbies', { map })).lobbies,
+    list: (map) => (map ? mapLobbies(map) : everyLobby()),
+    mapName: h.mapName,
+    ping: async (code) => {
+      const start = performance.now();
+      try {
+        await lobbyApi('GET', '/v1/mp/lobby', { code });
+        return performance.now() - start;
+      } catch {
+        return -1;
+      }
+    },
+    current: () => lobby?.code ?? '',
+    pings: M.listPings,
     create: async (map, title, open) => (await lobbyApi<{ code: string }>('POST', '/v1/mp/create', {}, { map, title, open })).code,
     join: (code) => {
       // Leaving any lobby first closes it, which clears `joining`: set it after.
@@ -186,6 +200,24 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
     suggestTitle: () => `${myName()}'s lobby`.slice(0, 24),
     every: M.listEvery,
   });
+
+  async function mapLobbies(map: string): Promise<LobbyEntry[]> {
+    return (await lobbyApi<{ lobbies: LobbyEntry[] }>('GET', '/v1/mp/lobbies', { map })).lobbies;
+  }
+
+  /** Every map's open lobbies in one request (milestone 33); a Worker from before it refuses a missing map, and then each map is asked (until it's redeployed). */
+  async function everyLobby(): Promise<LobbyEntry[]> {
+    if (!oldList) {
+      try {
+        return (await lobbyApi<{ lobbies: LobbyEntry[] }>('GET', '/v1/mp/lobbies', {})).lobbies;
+      } catch (err) {
+        if (!(err instanceof LobbyError && err.status === 400)) throw err;
+        oldList = true;
+      }
+    }
+    const lists = await Promise.all(MP_MAPS.map(async (map) => (await mapLobbies(map)).map((l) => ({ ...l, map }))));
+    return lists.flat().sort((a, b) => b.riders - a.riders || b.at - a.at);
+  }
 
   const room = new RoomScreen({
     info: () => {
@@ -409,7 +441,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       return hud.typing;
     },
     openLobbies(map) {
-      list.prepare(map, h.mapName(map));
+      list.prepare(map, map ? h.mapName(map) : '');
       h.push(list);
     },
     openRoom() {

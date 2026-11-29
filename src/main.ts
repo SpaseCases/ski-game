@@ -229,6 +229,7 @@ void isDevName(settings.name).then((d) => {
 });
 const titleScreen = new TitleScreen({
   play: openMapSelect,
+  lobbies: () => openAllLobbies(),
   locker: openLocker,
   settings: openSettings,
   cheats: openCheats,
@@ -272,6 +273,7 @@ const pauseScreen = new PauseScreen({
   },
   trailMap: () => openTrailMap(true),
   lobby: () => mp?.openRoom(),
+  lobbies: () => openAllLobbies(),
   maps: openMapSelect,
   locker: openLocker,
   settings: openSettings,
@@ -290,6 +292,13 @@ mapSelect.onLobbies = (entry) => {
     () => mapSelect.setError("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
   );
 };
+/** Milestone 33: the Lobbies list of every map's open lobbies (the title's and pause's Lobbies); loads the multiplayer chunk only now. */
+function openAllLobbies(): void {
+  loadMultiplayer().then(
+    (m) => m.openLobbies(''),
+    () => toast.show("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
+  );
+}
 const settingsScreen = new SettingsScreen(
   {
     get: () => ({ ...settings, quality }),
