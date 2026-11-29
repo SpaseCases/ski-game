@@ -761,6 +761,21 @@ body {
   line-height: 1.4;
 }
 
+/* Milestone 33: each map's open lobbies and riders, with "Ride with others" on. */
+.map-lobbies {
+  color: var(--frost);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.map-lobbies.has-riders {
+  color: var(--flag);
+}
+
+.map-lobbies[hidden] {
+  display: none;
+}
+
 .map-badge {
   position: absolute;
   top: 8px;

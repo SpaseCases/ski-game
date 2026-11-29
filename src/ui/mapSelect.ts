@@ -27,6 +27,19 @@ export class MapSelect implements Screen {
   private readonly othersButton: HTMLButtonElement;
   /** With "Ride with others" on, a pick opens the map's lobbies (main loads the multiplayer chunk). */
   onLobbies: ((entry: MapEntry) => void) | null = null;
+  /**
+   * Milestone 33: with "Ride with others" on, each map's open lobbies and the
+   * riders in them (main loads the multiplayer chunk and asks the Worker once
+   * for every map). Never called with the switch off, so riding alone
+   * fetches nothing.
+   */
+  onCounts: (() => Promise<ReadonlyMap<string, { lobbies: number; riders: number }>>) | null = null;
+  /** How often the counts refresh while shown (s). */
+  countsEvery = 30;
+  private readonly counts = new Map<MapId, HTMLElement>();
+  private countsTimer = 0;
+  private countsTurn = 0;
+  private shown = false;
 
   /** `onPick`: a map's card was chosen. `onBack`: the Back button. `weather`: the weather picked and picking it. `onBoards`: the Leaderboards button, with the card focused last. */
   constructor(onPick: (entry: MapEntry) => void, onBack: () => void, weather: WeatherHooks, onBoards: (id: MapId) => void) {
@@ -59,7 +72,7 @@ export class MapSelect implements Screen {
       pick.innerHTML =
         `<span class="map-art">${mapArt(entry.id)}</span>` +
         `<span class="map-text"><span class="map-name">${entry.name}</span>` +
-        `<span class="map-blurb">${entry.blurb}</span></span>` +
+        `<span class="map-blurb">${entry.blurb}</span><span class="map-lobbies" hidden></span></span>` +
         `<span class="map-badge">${entry.load ? '' : 'Coming soon'}</span>`;
       pick.addEventListener('focus', () => (this.picked = entry.id));
       pick.addEventListener('click', () => {
@@ -77,6 +90,8 @@ export class MapSelect implements Screen {
       card.append(pick, opts);
       grid.appendChild(card);
       this.picks.set(entry.id, pick);
+      const count = pick.querySelector<HTMLElement>('.map-lobbies');
+      if (count && entry.load) this.counts.set(entry.id, count);
       this.options.set(entry.id, opts);
     }
 
@@ -109,7 +124,14 @@ export class MapSelect implements Screen {
     }
     this.status.textContent = '';
     this.syncWeather();
+    this.shown = true;
+    this.watchCounts();
     return this.picks.get(this.focusOn) ?? null;
+  }
+
+  leave(): void {
+    this.shown = false;
+    this.watchCounts();
   }
 
   canGoBack(): boolean {
@@ -121,6 +143,49 @@ export class MapSelect implements Screen {
     this.others = on;
     this.othersButton.textContent = on ? 'Ride with others: on' : 'Ride with others: off';
     this.othersButton.setAttribute('aria-pressed', String(on));
+    this.watchCounts();
+  }
+
+  /** Starts or stops the counts' refreshes: only while shown with "Ride with others" on. */
+  private watchCounts(): void {
+    clearInterval(this.countsTimer);
+    this.countsTimer = 0;
+    this.countsTurn++;
+    const on = this.shown && this.others && this.onCounts !== null;
+    if (!on) {
+      for (const el of this.counts.values()) el.hidden = true;
+      return;
+    }
+    for (const el of this.counts.values()) {
+      if (el.hidden) {
+        el.textContent = 'Looking for lobbies…';
+        el.classList.remove('has-riders');
+        el.hidden = false;
+      }
+    }
+    void this.fetchCounts();
+    this.countsTimer = window.setInterval(() => void this.fetchCounts(), this.countsEvery * 1000);
+  }
+
+  private async fetchCounts(): Promise<void> {
+    const turn = this.countsTurn;
+    try {
+      const counts = await this.onCounts!();
+      if (turn !== this.countsTurn) return;
+      for (const [id, el] of this.counts) {
+        const c = counts.get(id);
+        const n = c?.lobbies ?? 0;
+        const r = c?.riders ?? 0;
+        el.textContent = n === 0 ? 'No open lobbies' : `${n} open ${n === 1 ? 'lobby' : 'lobbies'} · ${r} ${r === 1 ? 'rider' : 'riders'}`;
+        el.classList.toggle('has-riders', n > 0);
+      }
+    } catch {
+      if (turn !== this.countsTurn) return;
+      for (const el of this.counts.values()) {
+        el.textContent = 'Lobbies offline';
+        el.classList.remove('has-riders');
+      }
+    }
   }
 
   /** A row under a map's card for its options (after the weather). */

@@ -292,6 +292,8 @@ mapSelect.onLobbies = (entry) => {
     () => mapSelect.setError("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
   );
 };
+mapSelect.onCounts = async () => (await loadMultiplayer()).lobbyCounts();
+mapSelect.countsEvery = CONFIG.mp.listEvery;
 /** Milestone 33: the Lobbies list of every map's open lobbies (the title's and pause's Lobbies); loads the multiplayer chunk only now. */
 function openAllLobbies(): void {
   loadMultiplayer().then(

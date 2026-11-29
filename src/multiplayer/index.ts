@@ -55,6 +55,8 @@ export interface Multiplayer {
   openLobbies(map: string): void;
   /** Pause's Lobby plank: who's here, mute, leave. */
   openRoom(): void;
+  /** Milestone 33, the map select's counts: each map's open lobbies and riders, from one request. */
+  lobbyCounts(): Promise<Map<string, { lobbies: number; riders: number }>>;
   leave(): void;
   readonly joined: boolean;
   readonly typing: boolean;
@@ -446,6 +448,17 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
     },
     openRoom() {
       h.push(room);
+    },
+    async lobbyCounts() {
+      const out = new Map<string, { lobbies: number; riders: number }>();
+      for (const l of await everyLobby()) {
+        if (!l.map) continue;
+        const c = out.get(l.map) ?? { lobbies: 0, riders: 0 };
+        c.lobbies++;
+        c.riders += l.riders;
+        out.set(l.map, c);
+      }
+      return out;
     },
     leave,
     frame(pose, camera, realDt, waits, alone) {
