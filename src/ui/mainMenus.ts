@@ -92,12 +92,31 @@ export class TitleScreen extends PlankScreen {
     this.sub.textContent = 'Freeskiing in a terrain park, on a big mountain, through race gates and off a big air tower.';
     this.sub.hidden = false;
     this.addItem('Play', actions.play);
-    this.addItem('Lobbies', actions.lobbies);
-    this.addItem('Locker', actions.locker);
-    this.addItem('Market', actions.market);
-    this.addItem('Settings', actions.settings);
-    this.addItem('Cheats', actions.cheats);
-    this.addItem('Leaderboards', actions.leaderboards);
+    // The rest as a compact grid of small buttons under Play (three across,
+    // like pause's since milestone 29), so the title fits a Chromebook's
+    // browser window and the embed. Arrows, the mouse and the pad move into it.
+    const more = document.createElement('div');
+    more.className = 'pause-more title-more';
+    more.setAttribute('role', 'group');
+    more.setAttribute('aria-label', 'More');
+    for (const [label, pick] of [
+      ['Lobbies', actions.lobbies],
+      ['Locker', actions.locker],
+      ['Market', actions.market],
+      ['Settings', actions.settings],
+      ['Cheats', actions.cheats],
+      ['Leaderboards', actions.leaderboards],
+    ] as const) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'pause-small';
+      b.textContent = label;
+      b.dataset.item = label;
+      b.addEventListener('click', pick);
+      more.appendChild(b);
+    }
+    // In the plank list, so it sits right under Play (the board name box follows the list).
+    this.list.appendChild(more);
 
     // The board name: saved as it's typed whenever it passes the checks;
     // left with a problem, it goes back to the saved one.

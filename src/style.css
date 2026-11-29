@@ -559,6 +559,10 @@ body {
   margin-top: 14px;
 }
 
+.title-more {
+  margin-top: 0;
+}
+
 .pause-small {
   min-height: 36px;
   padding: 6px 4px;
