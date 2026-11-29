@@ -1574,7 +1574,8 @@ startLoop(
         camera.lookAt(freeCamera.at);
       }
       // Multiplayer (milestone 27): this rider's pose out, the others drawn from theirs (after every camera override: name tags face the camera drawn from).
-      mp?.frame(pose, camera, realFrameTime, waits, false);
+      // Milestone 33: the Locker's preview shows the paused world with only this rider in it.
+      mp?.frame(pose, camera, realFrameTime, waits, stageScreen !== null);
       level.world.view(camera.position.x, camera.position.z, camera.far, snapped || rebuildView, freeCamera !== null);
       rebuildView = false;
       level.world.update(level.run, level.race, frameTime, alpha);
