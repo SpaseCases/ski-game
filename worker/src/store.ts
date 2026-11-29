@@ -44,6 +44,8 @@ export interface MarketItem {
   hidden: boolean;
   /** When the reports hid it (0 while shown). */
   hiddenAt: number;
+  /** Milestone 31: how many times reports hid it (0 for items from before). At STRIKES_KEPT it stays hidden. */
+  strikes: number;
   /** The slot or outfit in the game's own save formats (src/online/marketRules.ts). */
   data: string;
   /** An outfit's 16-character look (src/online/look.ts), else ''. */
@@ -83,8 +85,8 @@ export interface Store {
   /** Adds one to an item's uses; the new count, or null when there's no such item. */
   marketUse(id: string): Promise<number | null>;
   deleteMarketItem(id: string): Promise<void>;
-  /** Hidden items, longest hidden first; with `before`, only those hidden before then. */
-  marketHidden(n: number, before?: number): Promise<Read<MarketItem>[]>;
+  /** Hidden items, longest hidden first; with `before`, only those hidden before then; with `after` ([hiddenAt, id]), only those after that one. */
+  marketHidden(n: number, before?: number, after?: readonly [number, string]): Promise<Read<MarketItem>[]>;
   /** Today's upload counts for these keys (0 for none yet). */
   counters(keys: string[]): Promise<Counter[]>;
   /** Writes a new item and each counter one higher, all or nothing, if no counter changed since read. */
@@ -154,10 +156,10 @@ export class MemoryStore implements Store {
     this.market.delete(id);
   }
 
-  async marketHidden(n: number, before = Infinity): Promise<Read<MarketItem>[]> {
+  async marketHidden(n: number, before = Infinity, after?: readonly [number, string]): Promise<Read<MarketItem>[]> {
     return [...this.market.values()]
-      .filter((e) => e.item.hidden && e.item.hiddenAt < before)
-      .sort((a, b) => a.item.hiddenAt - b.item.hiddenAt)
+      .filter((e) => e.item.hidden && e.item.hiddenAt < before && (!after || compare([e.item.hiddenAt, e.item.id], after) > 0))
+      .sort((a, b) => compare([a.item.hiddenAt, a.item.id], [b.item.hiddenAt, b.item.id]))
       .slice(0, n)
       .map((e) => ({ item: structuredClone(e.item), version: String(e.version) }));
   }

@@ -5,10 +5,12 @@ import {
   dayOf,
   HIDDEN_DAYS,
   isMarketKind,
+  OWNER_DELETE_UNDER,
   PAGE_SIZE,
   REPORTS_HIDE,
   REPORTS_PER_ADDRESS,
   searchWord,
+  STRIKES_KEPT,
   searchWords,
   tidyTitle,
   titleProblem,
@@ -29,14 +31,18 @@ import type { MarketItem, MarketQuery, Store } from './store.ts';
 // page carries the time it was stored and the Worker checks it). Reports are
 // counted per salted address hash, never the address; five hide an item,
 // and a hidden item comes back after a week (the daily cron, restoreHidden)
-// unless the developer removed it, which takes the DEV_CODE secret.
+// unless the developer removed it, which takes the DEV_CODE secret. Since
+// milestone 31 the second hide stays (STRIKES_KEPT): it never comes back by
+// itself, but stays in the developer's Hidden list to bring back or remove.
 //
 //   GET  /v1/market?kind=&sort=new|used&q=&after=   a page of items
 //   POST /v1/market            {kind, type, title, name, data, look}  share one
 //   POST /v1/market/use        {id}        one more use
 //   POST /v1/market/report     {id}        a report (enough hide it)
 //   POST /v1/market/remove     {id, code}  delete it for good (the developer)
+//   POST /v1/market/delete     {id, name}  its creator deletes it while under OWNER_DELETE_UNDER uses (milestone 31)
 //   POST /v1/market/hidden     {code}      the hidden items (the developer)
+//   POST /v1/market/restore    {id, code}  bring a hidden item back (the developer, milestone 31)
 //   POST /v1/market/dev        {code}      is the code right? (the title's dev box)
 
 export interface MarketEnv {
@@ -70,14 +76,33 @@ const memory = new Map<string, { at: number; body: string }>();
 let boot = '';
 /** The Cache API keys this instance stored: a write deletes them (other instances' copies run out within the minute). */
 const edgeKeys = new Set<string>();
+/**
+ * The most Cache API pages one write deletes (milestone 31). Workers Free
+ * allows 50 subrequests a request, and Cache API calls share them with
+ * fetch(): a share is the token, the counters' read and the commit, then
+ * these. Before, a share could try a delete for each of up to 200 kept
+ * pages; past the 50th the request failed after the item was already
+ * written, so the game said "Marketplace offline" for a share that worked.
+ * Pages past this many aren't remembered for deleting; they run out within
+ * the minute (X-Stored-At) like other instances' copies.
+ */
+const EDGE_KEYS_MAX = 40;
 
-/** Something changed: drop the pages this instance keeps. */
+/** Something changed: drop the pages this instance keeps. Never throws: the write it follows is done. */
 async function forget(): Promise<void> {
   memory.clear();
   if (typeof caches === 'undefined') return;
   const keys = [...edgeKeys];
   edgeKeys.clear();
-  await Promise.all(keys.map((k) => caches.default.delete(new Request(k)).catch(() => false)));
+  await Promise.all(
+    keys.map(async (k) => {
+      try {
+        await caches.default.delete(new Request(k));
+      } catch {
+        // Over a limit or failed: the page runs out within the minute anyway.
+      }
+    }),
+  );
 }
 
 /** What a browse answer holds of an item (not its reports or search words). */
@@ -117,10 +142,26 @@ export async function marketRoute(
       await forget();
       return { json: { ok: true } };
     }
+    case '/v1/market/delete':
+      return { json: await deleteOwn(store, b) };
     case '/v1/market/hidden': {
       await needCode(env, b.code, who);
       const rows = await store.marketHidden(PAGE_SIZE * 4);
-      return { json: { items: rows.map(({ item }) => ({ ...wire(item), reports: item.reports.length, hiddenAt: item.hiddenAt })) } };
+      return { json: { items: rows.map(({ item }) => ({ ...wire(item), reports: item.reports.length, hiddenAt: item.hiddenAt, strikes: item.strikes })) } };
+    }
+    case '/v1/market/restore': {
+      await needCode(env, b.code, who);
+      const id = idParam(b.id);
+      for (let tries = 0; tries < 3; tries++) {
+        const read = await store.marketItem(id);
+        if (!read) throw new Refused(404, 'gone');
+        // Its strikes stay: one more hide by reports and it's hidden for good again.
+        if (await store.putMarketItem({ ...read.item, hidden: false, hiddenAt: 0, reports: [] }, read.version)) {
+          await forget();
+          return { json: { ok: true } };
+        }
+      }
+      throw new Refused(409, 'busy');
     }
     case '/v1/market/dev':
       await needCode(env, b.code, who);
@@ -166,7 +207,7 @@ async function browse(url: URL, env: MarketEnv, store: Store, set: string, ctx: 
   const body = JSON.stringify({ items: items.map(wire), next });
   if (useMemory) remember(key, body, now);
   if (typeof caches !== 'undefined') {
-    if (edgeKeys.size < MEMORY_PAGES) edgeKeys.add(edgeKey.url);
+    if (edgeKeys.size < EDGE_KEYS_MAX) edgeKeys.add(edgeKey.url);
     const put = caches.default.put(edgeKey, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `max-age=${CACHE_S}`, 'X-Stored-At': String(now) } })).catch(() => {});
     if (ctx) ctx.waitUntil(put);
     else await put;
@@ -211,13 +252,31 @@ async function upload(store: Store, b: Record<string, unknown>, address: string)
   for (let tries = 0; tries < 3; tries++) {
     const counters = await store.counters(keys);
     if (counters[0]!.count >= UPLOADS_PER_NAME || counters[1]!.count >= UPLOADS_PER_ADDRESS) throw new Refused(429, 'limit');
-    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, data, look, words: searchWords(title, name) };
+    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, strikes: 0, data, look, words: searchWords(title, name) };
     if (await store.createMarketItem(item, counters)) {
       await forget();
       return { id: item.id };
     }
   }
   throw new Refused(409, 'busy');
+}
+
+/**
+ * Milestone 31: a creator deletes their own design, by the board name it was
+ * shared under (every item from before carries one too), while it has fewer
+ * than OWNER_DELETE_UNDER uses. A hidden one can go the same way.
+ */
+async function deleteOwn(store: Store, b: Record<string, unknown>): Promise<unknown> {
+  const id = idParam(b.id);
+  const name = b.name;
+  if (typeof name !== 'string' || tidyName(name) !== name || nameProblem(name)) throw new Refused(400, 'name');
+  const read = await store.marketItem(id);
+  if (!read) throw new Refused(404, 'gone');
+  if (nameKey(read.item.name) !== nameKey(name)) throw new Refused(403, 'not yours');
+  if (read.item.uses >= OWNER_DELETE_UNDER) throw new Refused(409, 'used');
+  await store.deleteMarketItem(id);
+  await forget();
+  return { ok: true };
 }
 
 /** One more report from this address, unless it made REPORTS_PER_ADDRESS today; REPORTS_HIDE of them hide the item. */
@@ -231,7 +290,7 @@ async function report(store: Store, id: string, address: string): Promise<unknow
     if (it.reports.filter((r) => r === mark).length >= REPORTS_PER_ADDRESS) return { counted: false, hidden: false };
     const reports = [...it.reports, mark];
     const hidden = reports.length >= REPORTS_HIDE;
-    if (await store.putMarketItem({ ...it, reports, hidden, hiddenAt: hidden ? Date.now() : 0 }, read.version)) {
+    if (await store.putMarketItem({ ...it, reports, hidden, hiddenAt: hidden ? Date.now() : 0, strikes: hidden ? (it.strikes ?? 0) + 1 : (it.strikes ?? 0) }, read.version)) {
       if (hidden) await forget();
       return { counted: true, hidden };
     }
@@ -239,12 +298,34 @@ async function report(store: Store, id: string, address: string): Promise<unknow
   throw new Refused(409, 'busy');
 }
 
-/** The daily cron: items hidden a week or more and never removed come back, their reports cleared. */
+/** Hidden items the cron reads a page, the pages it reads, and the most it brings back, a set a day (Workers Free: 50 subrequests a run, for both sets). */
+const RESTORE_PAGE = 100;
+const RESTORE_PAGES = 3;
+const RESTORE_MAX = 15;
+
+/**
+ * The daily cron: items hidden a week or more and never removed come back,
+ * their reports cleared, unless reports hid them STRIKES_KEPT times
+ * (milestone 31): those stay hidden for good, skipped page by page so they
+ * never hold up the rest. Anything past today's few comes back tomorrow.
+ */
 export async function restoreHidden(store: Store): Promise<number> {
-  const rows = await store.marketHidden(100, Date.now() - HIDDEN_DAYS * DAY_MS);
+  const before = Date.now() - HIDDEN_DAYS * DAY_MS;
   let back = 0;
-  for (const { item, version } of rows) if (await store.putMarketItem({ ...item, hidden: false, hiddenAt: 0, reports: [] }, version)) back++;
-  if (back) await forget();
+  let after: [number, string] | undefined;
+  for (let page = 0; page < RESTORE_PAGES && back < RESTORE_MAX; page++) {
+    const rows = await store.marketHidden(RESTORE_PAGE, before, after);
+    for (const { item, version } of rows) {
+      if (back >= RESTORE_MAX) break;
+      if (item.strikes >= STRIKES_KEPT) continue;
+      if (await store.putMarketItem({ ...item, hidden: false, hiddenAt: 0, reports: [] }, version)) back++;
+    }
+    const last = rows[rows.length - 1];
+    if (rows.length < RESTORE_PAGE || !last) break;
+    after = [last.item.hiddenAt, last.item.id];
+  }
+  // Only this instance's memory: the cron's own instance kept no Cache API pages to delete, and pages elsewhere run out within the minute.
+  if (back) memory.clear();
   return back;
 }
 
