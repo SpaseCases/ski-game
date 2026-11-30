@@ -93,8 +93,6 @@ function decode(look: string): Look {
 const PUMPKIN = '#e8761e';
 /** So Faded's base brown, its dark and its tan streak (render/camo.ts FADED_COLORS 1, 0 and 4: not imported, see above). */
 const FADED = ['#4a3426', '#3a2a20', '#a3825f'] as const;
-/** The pack's trigger handle (render/skierRig.ts PACK_TRIGGER). */
-const TRIGGER = '#e3392c';
 const SKI = '#d5dbe2';
 
 /** The tiny skier for a look, as SVG markup (it holds only colors from the palette, never posted text). */
@@ -113,8 +111,8 @@ export function lookSvg(look: string): string {
     const half = ski === 'big' ? 9.6 : 8.4;
     rect(10 - half, 22.2, half * 2, 1.4, SKI);
   }
-  // The pack peeks out either side of the jacket, behind it.
-  if (pack) rect(5.4, 8.6, 9.2, 5.6, pack[0]);
+  // The pack peeks out either side of the jacket, behind it, down to the hips.
+  if (pack) rect(5.4, 8.2, 9.2, 7.2, pack[0]);
   // A hood sits behind the head, in the jacket's color: snug round it since milestone 37.
   if (headwear === 'hood') p.push(`<circle cx="10" cy="5" r="3.9" fill="${c.jacket}"/>`);
   // Legs and boots.
@@ -153,11 +151,11 @@ export function lookSvg(look: string): string {
   } else if (jacketPattern === 'faded') {
     p.push(`<path d="M6.2 13.4 13.8 10.2V11.2L6.2 14.4z" fill="${FADED[2]}"/><path d="M6.2 10.6 11 8.4H12.6L6.2 11.3z" fill="${FADED[1]}"/>`);
   }
-  // The pack's shoulder straps down the chest, and its red trigger handle on the left one.
+  // The pack's padded shoulder straps down the chest, and the sternum strap across them.
   if (pack) {
-    rect(7.3, 8, 1.1, 5.6, pack[1]);
-    rect(11.6, 8, 1.1, 5.6, pack[1]);
-    rect(11.4, 10.6, 1.5, 1, TRIGGER);
+    rect(7.3, 8, 1.2, 5.6, pack[1]);
+    rect(11.5, 8, 1.2, 5.6, pack[1]);
+    rect(7.3, 10.4, 5.4, 0.5, '#1d1f23');
   }
   // The head: the gaiter covers the face, the goggles across it.
   p.push(`<circle cx="10" cy="5" r="3.2" fill="${c.gaiter}"/>`);

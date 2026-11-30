@@ -5,6 +5,7 @@ import {
   contrastColor,
   GARMENTS,
   HEADWEAR,
+  devPattern,
   isCustomPattern,
   ownColors,
   PACK_PARTS,
@@ -80,6 +81,8 @@ export interface LockerHooks {
   share: (kind: ShareKind, gear: Gear | Garment, slot: number) => void;
   /** Milestone 32: delete a painted slot's design (taking it off the rider if worn). */
   remove: (kind: ShareKind, gear: Gear | Garment, slot: number) => void;
+  /** True with the developer's unlock: the dev-only prints (core/outfit.ts devPattern) show. */
+  dev: () => boolean;
 }
 
 /** What a custom slot shares as. */
@@ -731,7 +734,10 @@ export class LockerScreen implements Screen, StageWindow {
     for (const g of GARMENTS) {
       const p = this.patterns.get(g.id)!;
       const pattern = o[g.pattern];
+      const dev = this.hooks.dev();
       for (const [id, tile] of p.tiles) {
+        // The developer's prints: only with the unlock, or while worn (so the pick still shows).
+        tile.hidden = devPattern(id) && !dev && pattern !== id;
         tile.setAttribute('aria-pressed', String(pattern === id));
         tile.querySelector('.pattern-swatch')!.innerHTML = patternSwatch(id, o[g.id], o[g.accent]);
       }

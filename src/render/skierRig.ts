@@ -1086,48 +1086,111 @@ function buildTorso(w: Wear, hoodUp: boolean, o: Outfit): BufferGeometry {
 }
 
 /**
- * The avalanche airbag pack (milestone 37), in the chest's frame (+Z
- * behind, +X the skier's left): its body against the back and the airbag's
- * zipped lid on top, `front` the z of the body's face against the jacket.
- * The straps run over the shoulders (`strapX` out from the middle) and down
- * the chest, closing in toward `strapLow` at the bottom; the trigger handle
- * hangs on the left strap.
+ * The avy pack (milestone 37, reworked after Case's first look: "make it
+ * longer", shaped after a slim backcountry pack like his), in the chest's
+ * frame (+Z behind, +X the skier's left). A tall soft body with a rounded
+ * top (a lathe, scaled to `width` by `depth`), from `bottom` (down over the
+ * small of the back) to `top`, its face against the jacket at `front`: the
+ * main color above a bottom panel in the second color, a curved zip across
+ * the goggle pocket at the top, two straps across the back for carrying a
+ * board (with buckles), the main zip down each side and a haul loop. The
+ * padded shoulder straps run over the shoulders (`strapX` out from the
+ * middle) and down the chest, closing in toward `strapLow`, with a sternum
+ * strap, and a thin waist belt runs from the bottom corners round the hips.
  */
-const PACK = { width: 0.25, depth: 0.1, bottom: 0.22, top: 0.475, lid: 0.075, front: 0.162, strapX: 0.132, strapLow: 0.106, strapW: 0.046, strapT: 0.014, over: 0.545, chest: -0.152, strapBottom: 0.315 };
-/** The trigger handle's red (the usual color, so it can be found without looking). */
-const PACK_TRIGGER = '#e3392c';
+const PACK = {
+  width: 0.29,
+  depth: 0.12,
+  bottom: 0.02,
+  top: 0.5,
+  front: 0.164,
+  /** Lathe columns round the body. */
+  sides: 10,
+  /** The bottom panel's share of the height, and the straps' heights across the back (shares of the height). */
+  panel: 0.26,
+  straps: [0.34, 0.64],
+  /** The goggle pocket's zip: its height (share) and half its arc (rad from the middle of the back). */
+  goggleZip: 0.86,
+  goggleArc: 0.95,
+  strapX: 0.13,
+  strapLow: 0.104,
+  strapW: 0.052,
+  strapT: 0.02,
+  over: 0.548,
+  chest: -0.154,
+  strapBottom: 0.3,
+};
+/** The webbing: the board straps, sternum strap and waist belt. */
+const PACK_WEBBING = '#1d1f23';
 /** How far the pack stands off the back (the dev model slung there moves out by this: devPowers.ts). */
 export const PACK_DEPTH = PACK.depth;
-const OCT = Math.cos(Math.PI / 8);
 
-/** An eight-sided block with flat faces to the sides, front and back, `taper` its top's share of the bottom. */
-function packBlock(width: number, height: number, depth: number, taper = 1): BufferGeometry {
-  return new CylinderGeometry(taper, 1, height, 8, 1, false, Math.PI / 8).scale(width / 2 / OCT, 1, depth / 2 / OCT);
+/**
+ * The body's profile, from the middle of the bottom out, up the side and
+ * round over the top: radius (1 the full half-width and half-depth) and
+ * height (0 the bottom, 1 the top).
+ */
+const PACK_PROFILE: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [0.86, 0],
+  [0.97, 0.03],
+  [1, 0.1],
+  [1, 0.62],
+  [0.97, 0.8],
+  [0.88, 0.9],
+  [0.68, 0.97],
+  [0.36, 1],
+  [0, 1],
+];
+
+/** A band hugging the body's back between heights a and b (shares), `out` past its surface, `arc` rad each side of the middle. */
+function packBand(a: number, b: number, out: number, arc: number): BufferGeometry {
+  const P = PACK;
+  const h = P.top - P.bottom;
+  const radius = (t: number): number => {
+    for (let i = 1; i < PACK_PROFILE.length; i++) {
+      const [r1, t1] = PACK_PROFILE[i]!;
+      const [r0, t0] = PACK_PROFILE[i - 1]!;
+      if (t <= t1 && t1 > t0) return r0 + ((r1 - r0) * (t - t0)) / (t1 - t0);
+    }
+    return 0;
+  };
+  const steps = b - a > 0.2 ? 4 : 1;
+  const pts: Vector2[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = a + ((b - a) * i) / steps;
+    pts.push(new Vector2(radius(t) + out, P.bottom + t * h));
+  }
+  return new LatheGeometry(pts, 6, -arc, 2 * arc).scale(P.width / 2, 1, P.depth / 2).translate(0, 0, P.front + P.depth / 2);
 }
 
 function buildPack(o: Outfit): BufferGeometry[] {
   const main = new Color(o.packColor);
   const second = new Color(o.packAccent);
   const P = PACK;
+  const h = P.top - P.bottom;
   const z = P.front + P.depth / 2;
-  const back = P.front + P.depth;
-  const bodyTop = P.top - P.lid;
-  const bodyH = bodyTop - P.bottom;
+  const y = (t: number): number => P.bottom + t * h;
+  const profile = PACK_PROFILE.map(([r, t]) => new Vector2(r, y(t)));
   const parts = [
-    // The body, and an outer pocket on its back with two compression straps over it.
-    paint(packBlock(P.width, bodyH, P.depth).translate(0, P.bottom + bodyH / 2, z), main),
-    paint(new BoxGeometry(P.width * 0.74, bodyH * 0.62, 0.014).translate(0, P.bottom + bodyH * 0.42, back + 0.004), shade(main, 0.84)),
-    // The airbag's lid, rounding in at the top, and its zip round the back and down both sides.
-    paint(packBlock(P.width * 1.02, P.lid, P.depth * 1.06, 0.82).translate(0, bodyTop + P.lid / 2, z), second),
-    paint(new BoxGeometry(P.width * 0.86, 0.007, 0.006).translate(0, bodyTop + 0.012, back + 0.004), FIXED.zip),
-    paint(new BoxGeometry(0.012, 0.016, 0.006).translate(P.width * 0.3, bodyTop + 0.004, back + 0.007), FIXED.zip),
+    // The body, and its bottom panel in the second color.
+    paint(new LatheGeometry(profile, P.sides).scale(P.width / 2, 1, P.depth / 2).translate(0, 0, z), main),
+    paint(packBand(0.004, P.panel, 0.03, 1.75), second),
+    // The goggle pocket's curved zip across the top, and a haul loop over it.
+    paint(packBand(P.goggleZip - 0.012, P.goggleZip + 0.012, 0.045, P.goggleArc), FIXED.zip),
+    paint(new BoxGeometry(0.05, 0.022, 0.012).translate(0, y(1) + 0.008, P.front + 0.02), PACK_WEBBING),
   ];
+  // The board straps across the back, each with a buckle off the middle.
+  for (const t of P.straps) {
+    parts.push(paint(packBand(t - 0.035, t + 0.035, 0.06, 1.2), PACK_WEBBING));
+    parts.push(paint(new BoxGeometry(0.042, 0.04, 0.014).translate(0.045, y(t), P.front + P.depth + 0.008), FIXED.zip));
+  }
   for (const s of [-1, 1]) {
     parts.push(
-      paint(new BoxGeometry(0.022, bodyH * 0.9, 0.006).translate(s * P.width * 0.27, P.bottom + bodyH * 0.48, back + 0.012), second),
-      paint(new BoxGeometry(0.006, 0.007, P.depth * 0.8).translate(s * (P.width / 2 + 0.003), bodyTop + 0.012, z), FIXED.zip),
-      // A shoulder strap: up from the lid, over the shoulder, then down the chest, closing in.
-      paint(new BoxGeometry(P.strapW, 0.06, P.strapT).translate(s * P.strapX, P.over - 0.03, P.front + 0.008), second),
+      // The main zip down the side.
+      paint(new BoxGeometry(0.006, h * 0.72, 0.008).translate(s * (P.width / 2 + 0.002), y(0.46), z), FIXED.zip),
+      // A padded shoulder strap: up from the top, over the shoulder, then down the chest, closing in.
+      paint(new BoxGeometry(P.strapW, 0.07, P.strapT).translate(s * P.strapX, P.over - 0.035, P.front + 0.01), second),
       paint(new BoxGeometry(P.strapW, P.strapT, P.front - P.chest).translate(s * P.strapX, P.over, (P.front + P.chest) / 2), second),
       paint(
         new BoxGeometry(P.strapW, P.over - P.strapBottom, P.strapT)
@@ -1135,18 +1198,15 @@ function buildPack(o: Outfit): BufferGeometry[] {
           .translate(s * (P.strapX + P.strapLow) / 2, (P.over + P.strapBottom) / 2, P.chest),
         second,
       ),
-      // The hip belt's wings, from the pack's bottom corners round to the sides.
-      paint(new BoxGeometry(0.034, 0.045, 0.18).rotateY(-s * 0.585).translate(s * 0.18, 0.325, 0.095), second),
+      // The thin waist belt, from the bottom corner round to the hip.
+      paint(new BoxGeometry(0.012, 0.026, 0.16).rotateY(-s * 0.62).translate(s * 0.172, y(0.06), 0.1), PACK_WEBBING),
     );
   }
-  // The sternum strap and its buckle, then the trigger handle on the left strap: a holster and a red T-grip under it.
-  const at = (y: number): number => P.strapLow + ((y - P.strapBottom) / (P.over - P.strapBottom)) * (P.strapX - P.strapLow);
+  // The sternum strap and its buckle.
+  const at = (yy: number): number => P.strapLow + ((yy - P.strapBottom) / (P.over - P.strapBottom)) * (P.strapX - P.strapLow);
   parts.push(
-    paint(new BoxGeometry(2 * at(0.4), 0.012, 0.008).translate(0, 0.4, P.chest - 0.012), second),
-    paint(new BoxGeometry(0.032, 0.022, 0.01).translate(0, 0.4, P.chest - 0.017), FIXED.zip),
-    paint(new BoxGeometry(0.04, 0.034, 0.012).translate(at(0.47), 0.47, P.chest - 0.012), shade(second, 0.7)),
-    paint(new BoxGeometry(0.013, 0.03, 0.012).translate(at(0.44), 0.445, P.chest - 0.016), PACK_TRIGGER),
-    paint(new BoxGeometry(0.052, 0.017, 0.017).translate(at(0.425), 0.425, P.chest - 0.02), PACK_TRIGGER),
+    paint(new BoxGeometry(2 * at(0.41), 0.014, 0.008).translate(0, 0.41, P.chest - 0.014), PACK_WEBBING),
+    paint(new BoxGeometry(0.032, 0.024, 0.012).translate(0, 0.41, P.chest - 0.02), FIXED.zip),
   );
   return parts;
 }

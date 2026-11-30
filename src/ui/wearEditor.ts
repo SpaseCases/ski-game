@@ -1,7 +1,7 @@
 import { colorName, EDIT_PALETTE } from '../core/customSkis.ts';
 import { fillStock, openWear, saveCustomWear, wearColor, wearPalette, wearTrims } from '../core/customWear.ts';
 import { HexColors } from './hexColors.ts';
-import { GARMENTS, PATTERNS, type Outfit, type StockPattern } from '../core/outfit.ts';
+import { devPattern, GARMENTS, PATTERNS, type Outfit, type StockPattern } from '../core/outfit.ts';
 import type { Rect, StageWindow } from '../render/lockerStage.ts';
 import { BODY_PANEL, CUFFS, layoutSize, POCKETS, wearOffsets, wearPanels, type WearGarment } from '../render/wearPanels.ts';
 import { keycap } from './keyNames.ts';
@@ -37,6 +37,8 @@ export interface WearEditorHooks {
   shown: (open: boolean) => void;
   /** Share this slot on the marketplace (milestone 24). */
   share: (garment: WearGarment, slot: number) => void;
+  /** True with the developer's unlock: Start from shows the dev-only prints (core/outfit.ts devPattern). */
+  dev: () => boolean;
 }
 
 type Tool = 'pencil' | 'fill';
@@ -82,7 +84,7 @@ export class WearEditorScreen implements Screen, StageWindow {
   private readonly grid: HTMLCanvasElement;
   private readonly status: HTMLElement;
   private readonly starts: HTMLElement;
-  private readonly startSwatches: { el: HTMLElement; pattern: StockPattern | null }[] = [];
+  private readonly startSwatches: { el: HTMLElement; tile: HTMLElement; pattern: StockPattern | null }[] = [];
   private readonly chips: HTMLButtonElement[] = [];
   /** A hex code typed or picked, and the slot's own colors (ui/hexColors.ts). */
   private readonly hex: HexColors;
@@ -178,7 +180,7 @@ export class WearEditorScreen implements Screen, StageWindow {
       tile.title = pattern === 'faded' ? `${name} in its own browns, cuffs and pockets too` : pattern ? `${name} in the garment’s two colors` : 'Every square in the picked color';
       tile.addEventListener('click', () => this.startFrom(pattern));
       this.starts.appendChild(tile);
-      this.startSwatches.push({ el: swatch, pattern });
+      this.startSwatches.push({ el: swatch, tile, pattern });
     }
     startBox.appendChild(this.starts);
     const mid = document.createElement('div');
@@ -709,7 +711,9 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.hex.sync(this.g.color);
     this.colorName.textContent = colorName(palette, this.g.color);
     this.colorSwatch.style.background = hex;
+    const dev = this.hooks.dev();
     for (const s of this.startSwatches) {
+      s.tile.hidden = s.pattern !== null && devPattern(s.pattern) && !dev;
       if (s.pattern) s.el.innerHTML = patternSwatch(s.pattern, o[g.id], o[g.accent]);
       else s.el.style.background = hex;
     }

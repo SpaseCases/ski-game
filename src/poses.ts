@@ -379,6 +379,8 @@ for (const g of GARMENTS) {
   if (hex && /^[0-9a-f]{6}$/i.test(hex)) outfit[g.accent] = `#${hex}`;
 }
 if (params.get('poles') === '0') outfit.poles = false;
+// Milestone 37: every entry with the pack on (?pack=1), for the tucks and grabs.
+if (params.get('pack') === '1') outfit.pack = true;
 const glow = Number(params.get('glow') ?? 0);
 
 interface View {

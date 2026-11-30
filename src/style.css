@@ -1271,6 +1271,12 @@ body {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.18);
 }
 
+/* The developer's prints (Camo, So Faded) without the unlock: the flex display beats `hidden`. */
+.pattern-tile[hidden],
+.editor-start-tile[hidden] {
+  display: none;
+}
+
 .pattern-tile:hover {
   background: var(--plank-hover);
 }

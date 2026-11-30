@@ -63,6 +63,15 @@ export const PATTERNS: readonly { readonly id: StockPattern; readonly name: stri
   { id: 'camo', name: 'Camo' },
   { id: 'faded', name: 'So Faded' },
 ];
+/**
+ * The developer's prints (Case, 2026-11-29): Camo and So Faded show in the
+ * Locker and the garment editor's Start from only with the dev unlock, so
+ * he can paint a slot from them and share it on the marketplace. A rider
+ * already wearing one (the developer, in a lobby) is still drawn in it.
+ */
+export function devPattern(p: Pattern): boolean {
+  return p === 'camo' || p === 'faded';
+}
 /** Patterns that keep their own colors: the garment's Locker colors don't show on them. */
 export function ownColors(p: Pattern): boolean {
   return p === 'faded';
