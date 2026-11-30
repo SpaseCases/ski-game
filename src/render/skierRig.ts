@@ -1112,13 +1112,12 @@ const PACK = {
   /** The goggle pocket's zip: its height (share) and half its arc (rad from the middle of the back). */
   goggleZip: 0.86,
   goggleArc: 0.95,
-  strapX: 0.13,
+  /** The shoulder straps: where the padded part ends down the chest (x out from the middle, height), its width and thickness; the sternum strap's height. */
   strapLow: 0.104,
-  strapW: 0.052,
-  strapT: 0.02,
-  over: 0.548,
-  chest: -0.154,
-  strapBottom: 0.3,
+  strapBottom: 0.315,
+  strapW: 0.05,
+  strapT: 0.016,
+  sternumY: 0.41,
 };
 /** The webbing: the board straps, sternum strap and waist belt. */
 const PACK_WEBBING = '#1d1f23';
@@ -1185,30 +1184,140 @@ function buildPack(o: Outfit): BufferGeometry[] {
     parts.push(paint(packBand(t - 0.035, t + 0.035, 0.06, 1.2), PACK_WEBBING));
     parts.push(paint(new BoxGeometry(0.042, 0.04, 0.014).translate(0.045, y(t), P.front + P.depth + 0.008), FIXED.zip));
   }
+  // Pockets on the chest the straps must clear: the left chest pocket (-X) always, So Faded's second on +X.
+  const pocketed = (s: number): boolean => s < 0 || o.jacketPattern === 'faded';
+  const sternum: number[] = [];
   for (const s of [-1, 1]) {
     parts.push(
       // The main zip down the side.
       paint(new BoxGeometry(0.006, h * 0.72, 0.008).translate(s * (P.width / 2 + 0.002), y(0.46), z), FIXED.zip),
-      // A padded shoulder strap: up from the top, over the shoulder, then down the chest, closing in.
-      paint(new BoxGeometry(P.strapW, 0.07, P.strapT).translate(s * P.strapX, P.over - 0.035, P.front + 0.01), second),
-      paint(new BoxGeometry(P.strapW, P.strapT, P.front - P.chest).translate(s * P.strapX, P.over, (P.front + P.chest) / 2), second),
-      paint(
-        new BoxGeometry(P.strapW, P.over - P.strapBottom, P.strapT)
-          .rotateZ(-s * Math.atan2(P.strapX - P.strapLow, P.over - P.strapBottom))
-          .translate(s * (P.strapX + P.strapLow) / 2, (P.over + P.strapBottom) / 2, P.chest),
-        second,
-      ),
-      // The thin waist belt, from the bottom corner round to the hip.
-      paint(new BoxGeometry(0.012, 0.026, 0.16).rotateY(-s * 0.62).translate(s * 0.172, y(0.06), 0.1), PACK_WEBBING),
+      // The waist belt's ends, stowed flat on the side by the bottom corner.
+      paint(new BoxGeometry(0.008, 0.026, 0.08).translate(s * (P.width / 2 + 0.004), y(0.07), z - 0.01), PACK_WEBBING),
     );
+    const strap = shoulderStrap(s, pocketed(s));
+    parts.push(paint(ribbon(strap.padded, P.strapW, P.strapT), second), paint(ribbon(strap.webbing, 0.022, 0.008), PACK_WEBBING));
+    sternum.push(strap.sternumZ);
   }
-  // The sternum strap and its buckle.
-  const at = (yy: number): number => P.strapLow + ((yy - P.strapBottom) / (P.over - P.strapBottom)) * (P.strapX - P.strapLow);
+  // The sternum strap and its buckle, in front of both straps.
+  const sz = Math.min(...sternum) - 0.005;
   parts.push(
-    paint(new BoxGeometry(2 * at(0.41), 0.014, 0.008).translate(0, 0.41, P.chest - 0.014), PACK_WEBBING),
-    paint(new BoxGeometry(0.032, 0.024, 0.012).translate(0, 0.41, P.chest - 0.02), FIXED.zip),
+    paint(new BoxGeometry(2 * P.strapLow + 0.02, 0.014, 0.008).translate(0, P.sternumY, sz), PACK_WEBBING),
+    paint(new BoxGeometry(0.032, 0.024, 0.012).translate(0, P.sternumY, sz - 0.004), FIXED.zip),
   );
   return parts;
+}
+
+/** A point on the jacket's chest shell at (x, y), front (-Z) or back, `out` m off it (the shell's waist-to-chest ellipse, JACKET). */
+function jacketZ(x: number, y: number, front: boolean, out: number): number {
+  const t = Math.min(1, Math.max(0, (y - TORSO_BOTTOM) / (BODY.spine - TORSO_BOTTOM)));
+  const a = JACKET.waist + (JACKET.chest - JACKET.waist) * t;
+  const b = a * JACKET.depth;
+  const z = b * Math.sqrt(Math.max(0, 1 - (x / a) ** 2)) + out;
+  return front ? -z : z;
+}
+
+interface RibbonPoint {
+  p: Vector3;
+  /** Which way the strap's thickness goes (away from the body). */
+  out: Vector3;
+}
+
+/**
+ * A pack's shoulder strap on side `s` (+1 the skier's left), as ribbon
+ * points on the body's surface: the padded part out of the pack's face near
+ * its top, up the back, over the shoulder (outside the collar, over the
+ * shoulder cap), down the chest (in front of a chest pocket when
+ * `pocketed`) to `strapBottom`; then the webbing from under its end round
+ * the ribs under the arm, back to the pack's side, as a real pack's lower
+ * strap.
+ */
+function shoulderStrap(s: number, pocketed: boolean): { padded: RibbonPoint[]; webbing: RibbonPoint[]; sternumZ: number } {
+  const P = PACK;
+  const m = 0.004;
+  const pt = (x: number, yy: number, zz: number, ox: number, oy: number, oz: number): RibbonPoint => ({ p: new Vector3(s * x, yy, zz), out: new Vector3(s * ox, oy, oz) });
+  // In front of the pocket (its face 0.156 m forward, 0.3375 to 0.4225 m up) where it has one.
+  const front = (x: number, yy: number): number => {
+    const z = jacketZ(x, yy, true, m);
+    return pocketed && yy > 0.325 && yy < 0.435 ? Math.min(z, -0.16) : z;
+  };
+  const padded = [
+    pt(0.07, 0.36, jacketZ(0.07, 0.36, false, m), 0, 0, 1),
+    pt(0.085, 0.44, jacketZ(0.085, 0.44, false, m), 0, 0.15, 1),
+    pt(0.105, 0.505, jacketZ(0.105, 0.505, false, m), 0, 0.5, 1),
+    pt(0.125, 0.534, 0.095, 0, 1, 0.6),
+    pt(0.135, 0.542, 0, 0, 1, 0),
+    pt(0.13, 0.532, -0.1, 0, 1, -0.6),
+    pt(0.122, 0.5, front(0.122, 0.5), 0, 0.4, -1),
+    pt(0.114, 0.44, front(0.114, 0.44), 0, 0.05, -1),
+    pt(0.108, 0.38, front(0.108, 0.38), 0, 0, -1),
+    pt(P.strapLow, P.strapBottom, front(P.strapLow, P.strapBottom), 0, 0, -1),
+  ];
+  // The webbing: from under the padded end, round the ribs (angle from straight ahead) to the pack's side.
+  const webbing: RibbonPoint[] = [];
+  const wy = P.strapBottom + 0.012;
+  const t = (wy - TORSO_BOTTOM) / (BODY.spine - TORSO_BOTTOM);
+  const a = JACKET.waist + (JACKET.chest - JACKET.waist) * t + m;
+  const b = (a - m) * JACKET.depth + m;
+  const start = Math.asin(P.strapLow / a);
+  for (const [k, yy] of [[0, wy + 0.02], [0.33, wy], [0.66, wy - 0.005], [1, wy - 0.012]] as const) {
+    const phi = start + k * (2.05 - start);
+    const x = a * Math.sin(phi);
+    const zz = -b * Math.cos(phi);
+    webbing.push(pt(x, yy, k === 0 ? padded[padded.length - 1]!.p.z + 0.006 : zz, Math.sin(phi), 0, -Math.cos(phi)));
+  }
+  webbing.push(pt(P.width / 2 + 0.002, y0(0.66), P.front + 0.035, 1, 0, 0));
+  const sternumZ = front(P.strapLow + 0.005, P.sternumY) - P.strapT;
+  return { padded, webbing, sternumZ };
+}
+/** A height on the pack (a share of it, from the bottom). */
+function y0(t: number): number {
+  return PACK.bottom + t * (PACK.top - PACK.bottom);
+}
+
+/**
+ * A flat strap swept along `points`, `width` across and `thick` out from
+ * each point toward its `out`: four faces and the two ends, each wound to
+ * face out of the strap.
+ */
+function ribbon(points: readonly RibbonPoint[], width: number, thick: number): BufferGeometry {
+  const t = new Vector3();
+  const o = new Vector3();
+  const side = new Vector3();
+  const sections = points.map(({ p, out }, i) => {
+    const a = points[Math.max(0, i - 1)]!.p;
+    const b = points[Math.min(points.length - 1, i + 1)]!.p;
+    t.subVectors(b, a).normalize();
+    o.copy(out).addScaledVector(t, -out.dot(t)).normalize();
+    side.crossVectors(t, o).normalize().multiplyScalar(width / 2);
+    const lift = o.clone().multiplyScalar(thick);
+    const c0 = p.clone().sub(side);
+    const c1 = p.clone().add(side);
+    return { corners: [c0, c1, c1.clone().add(lift), c0.clone().add(lift)], middle: p.clone().addScaledVector(o, thick / 2) };
+  });
+  const pos: number[] = [];
+  const away = new Vector3();
+  for (let i = 1; i < sections.length; i++) {
+    const s0 = sections[i - 1]!;
+    const s1 = sections[i]!;
+    for (let k = 0; k < 4; k++) {
+      const a0 = s0.corners[k]!;
+      const a1 = s0.corners[(k + 1) % 4]!;
+      const b0 = s1.corners[k]!;
+      const b1 = s1.corners[(k + 1) % 4]!;
+      away.copy(a0).add(a1).add(b0).add(b1).multiplyScalar(0.25).sub(s0.middle).add(s1.middle.clone().sub(s0.middle).multiplyScalar(-0.5));
+      pos.push(...outward(a0, a1, b1, away), ...outward(a0, b1, b0, away));
+    }
+  }
+  // The ends.
+  for (const [i, j] of [[0, 1], [sections.length - 1, sections.length - 2]] as const) {
+    const c = sections[i]!.corners;
+    away.subVectors(sections[i]!.middle, sections[j]!.middle);
+    pos.push(...outward(c[0]!, c[1]!, c[2]!, away), ...outward(c[0]!, c[2]!, c[3]!, away));
+  }
+  const g = new BufferGeometry();
+  g.setAttribute('position', new Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 /** The chest shell's rows for stripes, and which rows are stripes (from the waist up); blocks color the top of YOKE_ROWS. */
