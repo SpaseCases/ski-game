@@ -178,7 +178,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - **Not checked:** a real mouse at a Windows display scale (the PR's note on `movementX` in device pixels; `dev.scope.mouse` tunes it).
   - **Deploy after merging:** push only.
 
-### Milestone 37: cosmetics: built by cloud, waiting on review (2026-11-29)
+### Milestone 37: cosmetics: reviewed and merged (2026-11-29)
 
 - **Pull request:** PR 12, branch `claude/project-thread-pce6sv`, from main at the merged M32 (PR 11); not merged, not play-tested (the cloud has no browser, Case's choice).
 - **Case's asks (2026-11-29):** the hood is too big, sits badly on the jacket and doesn't take its patterns; the jacket's cuffs and pockets can't be colored (also in the custom design system); a new camo design; his own jacket, the Armada Grands 3L in So Faded, nearly one for one; a toggleable avy backpack in a main and a second color; the marketplace to show each design's author.
@@ -260,7 +260,7 @@ Decided on 2026-11-28:
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
-| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), a Camo pattern, his Armada Grands 3L in So Faded, an avy airbag pack in two colors, the marketplace's author | yes (the market takes jacket trims) | built by cloud: PR 12, branch `claude/project-thread-pce6sv` (2026-11-29), not merged or play-tested |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), Camo and So Faded (the developer's, for the marketplace), a backcountry pack in two colors, the marketplace's author | yes (the market takes jacket trims) | PR 12 merged, pushed 2026-11-29 (2a7d462); Worker deploy pending (jacket trims) |
 
 ---
 
