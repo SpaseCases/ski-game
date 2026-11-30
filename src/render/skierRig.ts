@@ -1114,7 +1114,8 @@ const PACK = {
   goggleArc: 0.95,
   /** The shoulder straps: where the padded part ends down the chest (x out from the middle, height), its width and thickness; the sternum strap's height. */
   strapLow: 0.104,
-  strapBottom: 0.315,
+  /** Kept above the lower jacket's top ring (0.33 m: below it the thighs push the jacket out in a crouch or tuck), as is the webbing. */
+  strapBottom: 0.355,
   strapW: 0.05,
   strapT: 0.016,
   sternumY: 0.41,
@@ -1233,45 +1234,62 @@ interface RibbonPoint {
  */
 function shoulderStrap(s: number, pocketed: boolean): { padded: RibbonPoint[]; webbing: RibbonPoint[]; sternumZ: number } {
   const P = PACK;
-  const m = 0.004;
+  // Off the jacket, and points close enough that the straight pieces between them don't cut into its curve.
+  const m = 0.005;
   const pt = (x: number, yy: number, zz: number, ox: number, oy: number, oz: number): RibbonPoint => ({ p: new Vector3(s * x, yy, zz), out: new Vector3(s * ox, oy, oz) });
   // In front of the pocket (its face 0.156 m forward, 0.3375 to 0.4225 m up) where it has one.
   const front = (x: number, yy: number): number => {
     const z = jacketZ(x, yy, true, m);
     return pocketed && yy > 0.325 && yy < 0.435 ? Math.min(z, -0.16) : z;
   };
+  // On the shell at (x, yy), facing along its surface (so a flat strap's inner edge doesn't sink into the curve), tipped up by `up`.
+  const on = (x: number, yy: number, isFront: boolean, up = 0, extra = 0): RibbonPoint => {
+    const zz = isFront ? front(x, yy) - extra : jacketZ(x, yy, false, m + extra);
+    const tt = Math.min(1, Math.max(0, (yy - TORSO_BOTTOM) / (BODY.spine - TORSO_BOTTOM)));
+    const a = JACKET.waist + (JACKET.chest - JACKET.waist) * tt;
+    const b = a * JACKET.depth;
+    const clamped = isFront && zz < jacketZ(x, yy, true, m) - 0.001;
+    const n = clamped ? new Vector3(0, 0, -1) : new Vector3(x / (a * a), 0, zz / (b * b)).normalize();
+    return pt(x, yy, zz, n.x, up, n.z);
+  };
   const padded = [
-    pt(0.07, 0.36, jacketZ(0.07, 0.36, false, m), 0, 0, 1),
-    pt(0.085, 0.44, jacketZ(0.085, 0.44, false, m), 0, 0.15, 1),
-    pt(0.105, 0.505, jacketZ(0.105, 0.505, false, m), 0, 0.5, 1),
-    pt(0.125, 0.534, 0.095, 0, 1, 0.6),
+    on(0.07, 0.36, false),
+    on(0.085, 0.44, false, 0.15),
+    on(0.105, 0.505, false, 0.5),
+    // Over the chest shell's top edge at the back, then its top.
+    on(0.112, 0.527, false, 1, 0.005),
+    pt(0.125, 0.536, 0.095, 0, 1, 0.6),
     pt(0.135, 0.542, 0, 0, 1, 0),
-    pt(0.13, 0.532, -0.1, 0, 1, -0.6),
-    pt(0.122, 0.5, front(0.122, 0.5), 0, 0.4, -1),
-    pt(0.114, 0.44, front(0.114, 0.44), 0, 0.05, -1),
-    pt(0.108, 0.38, front(0.108, 0.38), 0, 0, -1),
-    pt(P.strapLow, P.strapBottom, front(P.strapLow, P.strapBottom), 0, 0, -1),
+    pt(0.13, 0.534, -0.1, 0, 1, -0.6),
+    on(0.126, 0.527, true, 1, 0.003),
+    on(0.122, 0.5, true, 0.4),
+    on(0.114, 0.44, true, 0.05),
+    on(0.108, 0.38, true),
+    on(P.strapLow, P.strapBottom, true),
   ];
-  // The webbing: from under the padded end, round the ribs (angle from straight ahead) to the pack's side.
+  // The webbing: from under the padded end, round the ribs (angle from straight ahead) to the pack's side,
+  // over the chest pocket's corner where there is one, all above the lower jacket's reach.
   const webbing: RibbonPoint[] = [];
-  const wy = P.strapBottom + 0.012;
+  const wy = P.strapBottom - 0.003;
   const t = (wy - TORSO_BOTTOM) / (BODY.spine - TORSO_BOTTOM);
   const a = JACKET.waist + (JACKET.chest - JACKET.waist) * t + m;
   const b = (a - m) * JACKET.depth + m;
   const start = Math.asin(P.strapLow / a);
-  for (const [k, yy] of [[0, wy + 0.02], [0.33, wy], [0.66, wy - 0.005], [1, wy - 0.012]] as const) {
-    const phi = start + k * (2.05 - start);
+  const end = 2.05;
+  const last = padded[padded.length - 1]!.p;
+  webbing.push(pt(P.strapLow, P.strapBottom + 0.015, last.z + 0.002, 0, 0, -1));
+  const steps = Math.ceil((end - start) / 0.12);
+  for (let i = 1; i <= steps; i++) {
+    const phi = start + ((end - start) * i) / steps;
     const x = a * Math.sin(phi);
-    const zz = -b * Math.cos(phi);
-    webbing.push(pt(x, yy, k === 0 ? padded[padded.length - 1]!.p.z + 0.006 : zz, Math.sin(phi), 0, -Math.cos(phi)));
+    let zz = -b * Math.cos(phi);
+    // In front of the pocket (to 0.165 m out, face 0.156 m forward).
+    if (pocketed && x < 0.178) zz = Math.min(zz, -0.161);
+    webbing.push(pt(x, wy - (0.006 * i) / steps, zz, Math.sin(phi), 0, -Math.cos(phi)));
   }
-  webbing.push(pt(P.width / 2 + 0.002, y0(0.66), P.front + 0.035, 1, 0, 0));
+  webbing.push(pt(P.width / 2 + 0.002, wy - 0.006, P.front + 0.035, 1, 0, 0));
   const sternumZ = front(P.strapLow + 0.005, P.sternumY) - P.strapT;
   return { padded, webbing, sternumZ };
-}
-/** A height on the pack (a share of it, from the bottom). */
-function y0(t: number): number {
-  return PACK.bottom + t * (PACK.top - PACK.bottom);
 }
 
 /**
