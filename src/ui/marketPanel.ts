@@ -235,7 +235,12 @@ export class MarketPanel {
     title.textContent = it.title;
     const by = document.createElement('p');
     by.className = 'mk-by';
-    by.textContent = `${this.hooks.describe(it)} · by ${it.name}`;
+    by.textContent = this.hooks.describe(it);
+    // Milestone 37: the author on a line of their own (on a narrow card, "· by" at the end of the line was cut off).
+    const author = document.createElement('p');
+    author.className = 'mk-author';
+    author.textContent = `by ${it.name}`;
+    author.title = `by ${it.name}`;
     const uses = document.createElement('p');
     uses.className = 'mk-uses';
     const showUses = (n: number): void => {
@@ -344,7 +349,7 @@ export class MarketPanel {
       del.setAttribute('aria-label', `Remove ${it.title} for good`);
       acts.appendChild(del);
     }
-    card.append(thumb, title, by, uses, acts, note);
+    card.append(thumb, title, by, author, uses, acts, note);
     return card;
   }
 }

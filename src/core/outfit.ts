@@ -7,7 +7,8 @@ import { readStored, writeStored } from './storage.ts';
 // second palette color), the skis (type and graphic, see core/skis.ts),
 // whether the skier carries poles, and since milestone 22 part 2 whether
 // they ride skis or a snowboard, regular or goofy, and the board (type and
-// graphic, core/boards.ts). Saved locally as one versioned JSON entry; anything
+// graphic, core/boards.ts), and since milestone 37 an avalanche pack (on or
+// off, in two colors) and the generated prints Camo and So Faded (render/camo.ts). Saved locally as one versioned JSON entry; anything
 // missing, unknown or unreadable falls back to the default, so a wiped or
 // blocked storage just means today's look.
 
@@ -48,7 +49,7 @@ export const HEADWEAR: readonly { readonly id: Headwear; readonly name: string }
 ];
 
 /** A garment's stock pattern, painted in its second color. */
-export type StockPattern = 'plain' | 'stripes' | 'blocks' | 'plaid';
+export type StockPattern = 'plain' | 'stripes' | 'blocks' | 'plaid' | 'camo' | 'faded';
 /** A garment painted square by square (milestone 23 part 2): its custom slot, core/customWear.ts. */
 export type CustomPattern = `custom-${number}`;
 export type Pattern = StockPattern | CustomPattern;
@@ -57,13 +58,37 @@ export const PATTERNS: readonly { readonly id: StockPattern; readonly name: stri
   { id: 'stripes', name: 'Stripes' },
   { id: 'blocks', name: 'Blocks' },
   { id: 'plaid', name: 'Plaid' },
+  // Milestone 37: a woodland camo in the garment's two colors, and So Faded (a
+  // blurred brown camo with tan streaks, in its own fixed browns: Case's jacket).
+  { id: 'camo', name: 'Camo' },
+  { id: 'faded', name: 'So Faded' },
 ];
+/**
+ * The developer's prints (Case, 2026-11-29): Camo and So Faded show in the
+ * Locker and the garment editor's Start from only with the dev unlock, so
+ * he can paint a slot from them and share it on the marketplace. A rider
+ * already wearing one (the developer, in a lobby) is still drawn in it.
+ */
+export function devPattern(p: Pattern): boolean {
+  return p === 'camo' || p === 'faded';
+}
+/** Patterns that keep their own colors: the garment's Locker colors don't show on them. */
+export function ownColors(p: Pattern): boolean {
+  return p === 'faded';
+}
 /** Custom slots per garment: the patterns custom-1 to custom-3, after the stock ones (an online look's digits 4 to 6). */
 export const WEAR_SLOTS = 3;
 export const CUSTOM_PATTERNS: readonly CustomPattern[] = Array.from({ length: WEAR_SLOTS }, (_, i) => `custom-${i + 1}` as const);
 export function isCustomPattern(p: string): p is CustomPattern {
   return (CUSTOM_PATTERNS as readonly string[]).includes(p);
 }
+/**
+ * The patterns in an online look's order (online/look.ts): the first four
+ * stock ones (digits 0 to 3), the custom slots (4 to 6), then the stock ones
+ * milestone 37 added (7 on). Append only: an older game reads a digit it
+ * doesn't know as plain.
+ */
+export const LOOK_PATTERNS: readonly Pattern[] = ['plain', 'stripes', 'blocks', 'plaid', ...CUSTOM_PATTERNS, 'camo', 'faded'];
 
 /** The garments that take a pattern, and the outfit keys of their pattern and second color. */
 export const GARMENTS = [
@@ -101,6 +126,10 @@ export type Outfit = Record<ColorPart, string> & {
   stance: Stance;
   board: BoardId;
   boardGraphic: string;
+  /** Milestone 37: an avalanche airbag pack on the back, in a main and a second color (an older save wears none). */
+  pack: boolean;
+  packColor: string;
+  packAccent: string;
 };
 
 export type Ride = 'skis' | 'board';
@@ -129,7 +158,16 @@ export const DEFAULT_OUTFIT: Readonly<Outfit> = {
   stance: 'regular',
   board: 'park',
   boardGraphic: 'board-park-stripes',
+  pack: false,
+  packColor: '#d33a3f',
+  packAccent: '#2c3037',
 };
+/** The pack's two colors, in the Locker's order (milestone 37). */
+export type PackPart = 'packColor' | 'packAccent';
+export const PACK_PARTS: readonly { readonly id: PackPart; readonly name: string }[] = [
+  { id: 'packColor', name: 'Pack' },
+  { id: 'packAccent', name: 'Pack second color' },
+];
 
 const KEY = 'outfit.v1';
 
@@ -177,6 +215,12 @@ export function outfitFrom(json: string | null): Outfit {
     out[g.accent] = typeof accent === 'string' && PALETTE.some((c) => c.hex === accent) ? accent : contrastColor(out[g.id]);
   }
   if (typeof saved.poles === 'boolean') out.poles = saved.poles;
+  // Milestone 37's pack: missing (an older save) means none, in the default colors.
+  if (typeof saved.pack === 'boolean') out.pack = saved.pack;
+  for (const { id } of PACK_PARTS) {
+    const v = saved[id];
+    if (typeof v === 'string' && PALETTE.some((c) => c.hex === v)) out[id] = v;
+  }
   const ski = SKI_TYPES.find((s) => s.id === saved.ski);
   if (ski) {
     out.ski = ski.id;

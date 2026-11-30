@@ -11,7 +11,7 @@ import { boardGear, customId, deleteCustom, EDIT_PALETTE, OWN_COLORS, gearBoard,
 import { WEAR_TRIMS, wearSize } from './render/wearPanels.ts';
 import { deleteWear, loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
 import { BOARD_TYPES, boardType, mainColor, type BoardId } from './core/boards.ts';
-import { CUSTOM_PATTERNS, GARMENTS, HEADWEAR, loadOutfit, outfitFrom, PALETTE, PATTERNS, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
+import { GARMENTS, HEADWEAR, loadOutfit, LOOK_PATTERNS, outfitFrom, PALETTE, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
 import { SKI_TYPES, skiType, type SkiId } from './core/skis.ts';
 import {
   decorDensity,
@@ -451,6 +451,7 @@ const lockerScreen = new LockerScreen(
     market: showMarket,
     share: shareSlot,
     remove: removeSlot,
+    dev: devUnlocked,
   },
   () => menus.back(),
 );
@@ -484,6 +485,7 @@ const wearEditor = new WearEditorScreen(
       showStage(open ? wearEditor : null);
     },
     share: (garment, slot) => shareSlot(garment, garment, slot),
+    dev: devUnlocked,
   },
   () => menus.back(),
 );
@@ -515,6 +517,11 @@ let devChecked: string | null = null;
 /** True while the powers work: the board name is the developer's and the Worker accepted the code. */
 function devLive(): boolean {
   return dev !== null && devName && devAccepted;
+}
+
+/** The developer's name with the code the Worker accepted (the powers' chunk needn't be loaded): the dev-only prints show. */
+function devUnlocked(): boolean {
+  return devName && devAccepted;
 }
 
 /** Asks the Worker whether the saved code is right, once a visit (only for the developer's name); a yes loads the powers. */
@@ -624,7 +631,7 @@ function loadOnline(): Promise<Online> {
           palette: PALETTE.map((c) => c.hex),
           headwear: HEADWEAR.map((h) => h.id),
           // The stock patterns, then the painted slots (milestone 23 part 2: digits 4 to 6, which an older game draws plain).
-          patterns: [...PATTERNS.map((x) => x.id), ...CUSTOM_PATTERNS],
+          patterns: LOOK_PATTERNS,
           skis: SKI_TYPES.map((x) => x.id),
           boards: BOARD_TYPES.map((t) => ({ id: t.id, graphics: t.graphics.map((g) => g.id), colors: t.graphics.map((g) => mainColor(t, g)) })),
         },

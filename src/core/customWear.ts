@@ -1,4 +1,5 @@
-import { BODY_PANEL, LEG_LEFT, LEG_RIGHT, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, setWearArt, WEAR_SPLIT, WEAR_TRIMS, wearOffsets, wearPanels, wearSize, type WearGarment } from '../render/wearPanels.ts';
+import { BODY_PANEL, CUFFS, LEG_LEFT, LEG_RIGHT, POCKETS, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, setWearArt, WEAR_SPLIT, WEAR_TRIMS, wearOffsets, wearPanels, wearSize, type WearGarment } from '../render/wearPanels.ts';
+import { FADED_COLORS, FADED_CUFF, FADED_POCKET, printShades } from '../render/camo.ts';
 import { EDIT_PALETTE, LETTERS, letterIndex, nearestIndex, newPalette, ownColorsText, paletteAdd, paletteFrom, runs, unruns } from './customSkis.ts';
 import { CUSTOM_PATTERNS, GARMENTS, isCustomPattern, WEAR_SLOTS, type CustomPattern, type Garment, type Outfit, type StockPattern } from './outfit.ts';
 import { readStored, writeStored } from './storage.ts';
@@ -8,11 +9,12 @@ import { readStored, writeStored } from './storage.ts';
 // body (render/wearPanels.ts lays them out) as an index into the editor
 // palette (core/customSkis.ts EDIT_PALETTE, append only). Worn as the
 // garment's pattern `custom-<n>`: the rig paints each face from its square
-// and keeps the garment's own Locker color for the collar, cuffs, pockets,
-// hood and hem trim. Saved on this computer as one entry, customWear.v1:
+// and keeps the garment's own Locker color for the collar and hem trim
+// (the hood takes the body's squares since milestone 37). Saved on this computer as one entry, customWear.v1:
 // { "jacket": [slot or null, ...], "pants": [...] }, a slot being its
 // squares, panel after panel, as customSkis.v1's run-length letters, then
-// (the pants' cuffs and pockets in their own colors) `|` and a letter per
+// (the cuffs and pockets in their own colors: the pants', and since
+// milestone 37 the jacket's) `|` and a letter per
 // trim, `.` for the garment's own color; none when every trim keeps it; and
 // with colors of the slot's own (hex codes, 2026-11-24: core/customSkis.ts
 // OWN_COLORS, letters from `g` on) a second `|` and six hex digits each (since
@@ -121,13 +123,17 @@ export function openWear(garment: WearGarment, slot: number, o: Outfit): Uint8Ar
  * down; plaid an even check of every other column and row, darker where
  * they cross (as the 3D plaid).
  */
-export function fillStock(garment: WearGarment, slot: number, pattern: StockPattern, baseHex: string, accentHex: string): void {
+export function fillStock(garment: WearGarment, slot: number, pattern: StockPattern, baseHex: string, accentHex: string, held: (index: number) => boolean = () => false): void {
   const cells = slotCells(garment, slot, 0);
+  const panels = wearPanels(garment);
+  const at = wearOffsets(garment);
+  if (pattern === 'camo' || pattern === 'faded') {
+    fillPrint(garment, slot, cells, pattern, baseHex, accentHex, held);
+    return;
+  }
   const base = nearestIndex(baseHex);
   const accent = nearestIndex(accentHex);
   const dark = nearestIndex(darkHex(baseHex, accentHex));
-  const panels = wearPanels(garment);
-  const at = wearOffsets(garment);
   panels.forEach((p, panel) => {
     for (let r = 0; r < p.rows; r++) {
       for (let c = 0; c < p.cols; c++) {
@@ -143,6 +149,44 @@ export function fillStock(garment: WearGarment, slot: number, pattern: StockPatt
       }
     }
   });
+}
+
+/**
+ * Milestone 37: Camo or So Faded, square for square as the rig paints it
+ * (render/camo.ts), in the exact colors: those not in the palette are added
+ * as the slot's own (the nearest palette color if its own are all taken).
+ * So Faded also gives the slot its cuff and pocket browns. `held`: own colors
+ * the editor's undo steps still use (not to be replaced).
+ */
+function fillPrint(garment: WearGarment, slot: number, cells: Uint8Array, pattern: 'camo' | 'faded', baseHex: string, accentHex: string, held: (index: number) => boolean): void {
+  const palette = palettes[garment][slot]!;
+  const t = trims[garment][slot]!;
+  if (pattern === 'faded') t.fill(-1);
+  const added = new Set<number>();
+  const color = (hex: string): number => {
+    const i = paletteAdd(palette, hex.toLowerCase(), (k) => t.includes(k) || added.has(k) || held(k));
+    if (i < 0) return nearestIndex(hex);
+    added.add(i);
+    return i;
+  };
+  const colors =
+    pattern === 'faded'
+      ? FADED_COLORS.map(color)
+      : [nearestIndex(baseHex), color(mixHex(baseHex, accentHex, 1)), nearestIndex(accentHex), color(darkHex(baseHex, accentHex))];
+  if (pattern === 'faded') {
+    t[CUFFS] = color(FADED_CUFF);
+    t[POCKETS] = color(FADED_POCKET);
+  }
+  const shades = printShades(garment, pattern);
+  for (let i = 0; i < cells.length; i++) cells[i] = colors[shades[i]!]!;
+}
+
+/** Halfway between two colors (`scale` times it). */
+function mixHex(a: string, b: string, scale: number): string {
+  const va = parseInt(a.slice(1), 16);
+  const vb = parseInt(b.slice(1), 16);
+  const ch = (s: number): string => Math.round(((((va >> s) & 255) + ((vb >> s) & 255)) / 2) * scale).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
 }
 
 /** Whether stripes or blocks put the second color on this face (r, c in plaid's faces, not squares). */
@@ -161,10 +205,7 @@ function stockAccent(garment: WearGarment, pattern: 'stripes' | 'blocks', panel:
 
 /** Plaid's darker crossing of two colors, as the rig mixes it (halfway, at 55%). */
 function darkHex(a: string, b: string): string {
-  const va = parseInt(a.slice(1), 16);
-  const vb = parseInt(b.slice(1), 16);
-  const ch = (s: number): string => Math.round(((((va >> s) & 255) + ((vb >> s) & 255)) / 2) * 0.55).toString(16).padStart(2, '0');
-  return `#${ch(16)}${ch(8)}${ch(0)}`;
+  return mixHex(a, b, 0.55);
 }
 
 /** The outfit as worn: a custom pattern whose slot was never painted is plain (an online look's, say). */

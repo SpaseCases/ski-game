@@ -316,7 +316,9 @@ export class DevPowers {
       // Slung across the back, muzzle up over the left shoulder, scope out.
       const torso = rig.parts().torso;
       torso.updateWorldMatrix(true, false);
-      model.matrix.multiplyMatrices(torso.matrixWorld, back);
+      // Milestone 37: out past an avalanche pack when the rider wears one.
+      m1.makeTranslation(0, 0, rig.packDepth);
+      model.matrix.multiplyMatrices(torso.matrixWorld, m1).multiply(back);
       model.matrixWorldNeedsUpdate = true;
       return;
     }

@@ -156,6 +156,16 @@
   white-space: nowrap;
 }
 
+/* Milestone 37: the design's author, on a line of their own so a narrow card shows it; a long name wraps. */
+.mk-author {
+  margin: 2px 0 0;
+  color: var(--snow);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
 .mk-acts {
   display: flex;
   flex-wrap: wrap;

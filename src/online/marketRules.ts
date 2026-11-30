@@ -29,7 +29,8 @@ export const SKI_GRIDS: Readonly<Record<string, readonly [number, number]>> = { 
 export const BOARD_GRIDS: Readonly<Record<string, readonly [number, number]>> = { park: [40, 12], freeride: [42, 12], carving: [40, 12] };
 /** A garment's squares, and how many trims (cuffs, pockets) it can color. */
 export const WEAR_SQUARES: Readonly<Record<'jacket' | 'pants', number>> = { jacket: 1056, pants: 1056 };
-export const WEAR_TRIM_COUNT: Readonly<Record<'jacket' | 'pants', number>> = { jacket: 0, pants: 2 };
+/** Milestone 37 gave the jacket its two (a Worker deployed before then refuses a jacket that colors them). */
+export const WEAR_TRIM_COUNT: Readonly<Record<'jacket' | 'pants', number>> = { jacket: 2, pants: 2 };
 /** core/customSkis.ts EDIT_PALETTE's length: the letters a slot may use. */
 export const PALETTE_SIZE = 32;
 /**
@@ -140,7 +141,7 @@ function paletteSize(own: string | undefined): number {
 export function slotOk(kind: 'skis' | 'board' | 'jacket' | 'pants', type: string, text: string): boolean {
   if (typeof text !== 'string' || text.length > DATA_MAX[kind]) return false;
   if (kind === 'jacket' || kind === 'pants') {
-    // The squares, then (pants only) `|` and the trims, then (milestone 32) `|` and the slot's own colors (the trims' part empty when they keep the garment's).
+    // The squares, then `|` and the trims (pants; the jacket's too since milestone 37), then (milestone 32) `|` and the slot's own colors (the trims' part empty when they keep the garment's).
     const [cells, trims, own, extra] = text.split('|');
     const size = paletteSize(own);
     if (extra !== undefined || size < 0 || runCount(cells ?? '', size) !== WEAR_SQUARES[kind]) return false;
