@@ -260,7 +260,7 @@ Decided on 2026-11-28:
 | 34 | Snowballs (multiplayer) | throw at the nearest rider, a hit ends their combo | yes (the room) | f0f4cbb, pushed 2026-11-29 (3fdea6d, run 46302310612); Worker deployed (version 48e6d343) |
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
-| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), Camo and So Faded (the developer's, for the marketplace), a backcountry pack in two colors, the marketplace's author | yes (the market takes jacket trims) | PR 12 merged, pushed 2026-11-29 (2a7d462); Worker deploy pending (jacket trims) |
+| 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), Camo and So Faded (the developer's, for the marketplace), a backcountry pack in two colors, the marketplace's author | yes (the market takes jacket trims) | PR 12 merged, pushed 2026-11-29 (2a7d462); Worker deployed (version e3e2a02d) |
 
 ---
 
