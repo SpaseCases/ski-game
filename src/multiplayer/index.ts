@@ -9,7 +9,7 @@ import type { MapRider } from '../ui/trailMap.ts';
 import { Link, lobbyApi, LobbyError, lobbyErrorText } from './connection.ts';
 import { MpHud } from './hud.ts';
 import { freeLook, lookText, paintedLook, paints, setPaintKit, stockLook, type PaintKit } from './looks.ts';
-import { hitAt, Remote, RiderScene, shootRiders, type Detail } from './riders.ts';
+import { farColor, hitAt, Remote, RiderScene, shootRiders, type Detail } from './riders.ts';
 import { LobbyListScreen, RoomScreen, type RoomRider } from './screens.ts';
 import { Snowballs } from './snowballs.ts';
 import { playBall, prepareBallSounds } from './snowSound.ts';
@@ -351,7 +351,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         if (!riders.includes(r) || !text) return;
         r.worn = paintedLook(outfitJson, text, r.n);
         r.look = r.worn.outfit;
-        r.color.set(r.look.jacket);
+        r.color.set(farColor(r.look));
       });
     }
   }

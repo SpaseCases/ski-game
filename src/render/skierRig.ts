@@ -2088,16 +2088,19 @@ const WHITE = new Color('#ffffff');
 
 function buildHood(w: Wear): BufferGeometry[] {
   const fit = (g: BufferGeometry): BufferGeometry => g.scale(1, 1, HOOD.long).translate(0, 0, HOOD.back);
-  const hem = w.base.clone().lerp(WHITE, 0.16);
+  // A painted jacket's trims follow its hood squares, not the Locker color under them (So Faded keeps its grey lining).
+  const main = isCustomPattern(w.pattern) ? hoodMain(w) : w.base;
+  const lining = main === w.base ? w.lining : shade(main, 0.7);
+  const hem = main.clone().lerp(WHITE, 0.16);
   const cord = (x: number): BufferGeometry[] => [
     paint(fit(new BoxGeometry(0.006, 0.07, 0.006).translate(x, 0.02, -0.122)), FIXED.zip),
     paint(fit(new BoxGeometry(0.013, 0.02, 0.013).translate(x, -0.02, -0.122)), FIXED.zip),
   ];
   return [
     paint(fit(buildFaceShell(HOOD_SHELL, HOOD.columns, 1, false)), hoodCloth(w)),
-    paint(fit(bothSides(buildHoodLining(HOOD_SHELL))), w.lining),
+    paint(fit(bothSides(buildHoodLining(HOOD_SHELL))), lining),
     paint(fit(bothSides(buildFaceRim(HOOD_SHELL, HOOD.lining, hoodRoll))), hem),
-    paint(fit(buildHoodSeam(HOOD_SHELL)), shade(w.base, 0.82)),
+    paint(fit(buildHoodSeam(HOOD_SHELL)), shade(main, 0.82)),
     ...cord(-0.058),
     ...cord(0.058),
   ];
@@ -2131,6 +2134,24 @@ function hoodCloth(w: Wear): Color | FaceColor {
       };
     }
   }
+}
+/** A painted jacket's most common color in the body squares the hood wears (its top HOOD_ROWS rows); the base color unpainted. */
+function hoodMain(w: Wear): Color {
+  const square = w.squares;
+  if (!square) return w.base;
+  const counts = new Map<number, { color: Color; n: number }>();
+  let best: { color: Color; n: number } | null = null;
+  for (let r = 0; r < HOOD_ROWS; r++) {
+    for (let c = 0; c < BODY_COLS; c++) {
+      const color = square(BODY_PANEL, r, c);
+      const key = color.getHex();
+      const e = counts.get(key) ?? { color, n: 0 };
+      e.n++;
+      counts.set(key, e);
+      if (!best || e.n > best.n) best = e;
+    }
+  }
+  return best ? best.color : w.base;
 }
 /** The body panel's columns, and how many of its top rows run down the hood. */
 const BODY_COLS = wearPanels('jacket')[BODY_PANEL]!.cols;

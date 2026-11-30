@@ -198,6 +198,7 @@ A trial merge of 30 → 31 → 33 → 35 into a scratch copy of main had no code
   - Jacket cuffs and pockets in the editor, saved, reloaded, shared to the market (`?boards=test`, local Worker) and used.
   - Market cards' author line at the narrowest card width; the leaderboard look with the pack.
   - Frame time on a production build at Low (CPU 4×); storage blocked; the embed; the console.
+- **PC review (2026-11-29):** diff read; every sim output byte-identical; budget and clearance as the PR says; build clean (`skierView` 755 kB, over the 750 kB warning); hood, prints, pack and the jacket editor's Cuffs/Pockets seen in the gallery and Locker; storage blocked, the embed and the console clean. Fixed on the branch: a painted jacket's hood took its seam, hem and lining from the Locker jacket color (a red stripe down a So Faded design's hood): they now follow the hood squares' most common color (`skierRig.ts hoodMain`); far riders in So Faded drew in their Locker jacket color: `multiplayer/riders.ts farColor`. Left for Case: plaid on the hood reads as a zigzag from behind; Blocks' seam is the jacket color over the second-color hood; the chunk size. Still unchecked: first person, a remote rider in a lobby, the market's author line, a shared jacket with trims, frame time at Low CPU 4×.
 
 ### Older pull requests 3, 4 and 5 (2026-11-24, not part of a numbered milestone)
 
