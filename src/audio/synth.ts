@@ -28,7 +28,9 @@ export type ShotId =
   | 'click'
   | 'tick';
 export type LoopId = 'crowd' | 'town' | 'lift' | 'metal' | 'wood';
-export type NoiseId = 'white' | 'pink' | 'brown' | 'scrape';
+export type NoiseId = 'white' | 'pink' | 'brown' | 'scrape' | 'snow';
+/** Every noise, in the order their seeds are given (101 + index: a new one goes last, so the others stay the same). */
+export const NOISE_IDS: readonly NoiseId[] = ['white', 'pink', 'brown', 'scrape', 'snow'];
 
 export type Rng = () => number;
 
@@ -44,7 +46,10 @@ export function rng(seed: number): Rng {
   };
 }
 
-/** A buffer of looping noise: white, pink (softer highs), brown (a rumble), or scrape (white noise in gritty bursts). */
+/**
+ * A buffer of looping noise: white, pink (softer highs), brown (a rumble),
+ * scrape (white noise in gritty bursts), or snow (the carve's: see below).
+ */
 export function noiseBuffer(ctx: BaseAudioContext, kind: NoiseId, seconds: number, seed: number): AudioBuffer {
   const n = Math.round(seconds * ctx.sampleRate);
   // A little extra, folded back over the start so the loop has no seam.
@@ -73,6 +78,36 @@ export function noiseBuffer(ctx: BaseAudioContext, kind: NoiseId, seconds: numbe
     for (let i = 0; i < total; i++) {
       last = (last + 0.02 * (r() * 2 - 1)) / 1.02;
       d[i] = last;
+    }
+  } else if (kind === 'snow') {
+    // Snow under an edge: a soft pink hiss with its rumble taken out (below
+    // about 220 Hz, which only muddied the wind) and its top rolled off (over
+    // about 3.5 kHz, the shrill part), its level wandering a little as the
+    // surface changes a few times a second, with soft crunching grains on
+    // top. A flat hiss was the most tiring sound in the game.
+    const sr = ctx.sampleRate;
+    const hp = Math.exp((-2 * Math.PI * 220) / sr);
+    const lp = 1 - Math.exp((-2 * Math.PI * 3500) / sr);
+    const grainRate = 55 / sr;
+    const grainFall = Math.exp(-1 / (0.018 * sr));
+    const surfaceRate = 6 / sr;
+    const surfaceK = 1 - Math.exp((-2 * Math.PI * 4) / sr);
+    let b0 = 0, b1 = 0, b2 = 0, prev = 0, high = 0, low = 0, grain = 0, surface = 0.5, surfaceTo = 0.5;
+    for (let i = 0; i < total; i++) {
+      const w = r() * 2 - 1;
+      // A lighter pink: three of Paul Kellet's poles.
+      b0 = 0.99765 * b0 + w * 0.099046;
+      b1 = 0.963 * b1 + w * 0.2965164;
+      b2 = 0.57 * b2 + w * 1.0526913;
+      const p = b0 + b1 + b2 + w * 0.1848;
+      high = hp * (high + p - prev);
+      prev = p;
+      low += lp * (high - low);
+      if (r() < grainRate) grain += 0.4 + 0.6 * r();
+      grain *= grainFall;
+      if (r() < surfaceRate) surfaceTo = r();
+      surface += surfaceK * (surfaceTo - surface);
+      d[i] = low * (0.6 + 0.3 * surface + 0.5 * Math.min(1.2, grain));
     }
   } else {
     // Grains: little bursts at random, each dying in a few ms, over a thin hiss.

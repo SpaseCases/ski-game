@@ -1,7 +1,7 @@
 import { CONFIG } from '../config.ts';
 import { WEATHERS, type WeatherId } from '../core/weather.ts';
-import { brakeTarget, carveTarget, railTarget, slideTarget, windTarget, type Target } from './riding.ts';
-import { noiseBuffer, renderLoop, renderShot, SHOT_IDS, type LoopId, type NoiseId, type ShotId } from './synth.ts';
+import { BRAKE_VOICE, brakeTarget, CARVE_VOICE, carveTarget, railTarget, slideTarget, WIND_VOICE, windTarget, type Target, type VoiceKind } from './riding.ts';
+import { NOISE_IDS, noiseBuffer, renderLoop, renderShot, SHOT_IDS, type LoopId, type NoiseId, type ShotId } from './synth.ts';
 
 // Dev only (parkLaps.audio.renderWavs()): renders every sound to a WAV
 // file, as loud as the game plays it with both sliders at 100%, and saves
@@ -45,10 +45,9 @@ interface Scene {
 async function render(seconds: number, build: Build): Promise<AudioBuffer> {
   const ctx = new OfflineAudioContext(1, Math.ceil(seconds * RATE), RATE);
   const cache = new Map<NoiseId, AudioBuffer>();
-  const ids: readonly NoiseId[] = ['white', 'pink', 'brown', 'scrape'];
   const noise = (id: NoiseId): AudioBuffer => {
     let b = cache.get(id);
-    if (!b) cache.set(id, (b = noiseBuffer(ctx, id, CONFIG.audio.noiseSeconds, 101 + ids.indexOf(id))));
+    if (!b) cache.set(id, (b = noiseBuffer(ctx, id, CONFIG.audio.noiseSeconds, 101 + NOISE_IDS.indexOf(id))));
     return b;
   };
   build({ ctx, out: ctx.destination, noise });
@@ -92,6 +91,11 @@ function voice(s: Scene, buf: AudioBuffer, type: BiquadFilterType, q: number, se
   src.start(0);
 }
 
+/** A voice of the game's kind (its noise and filter type). */
+function kindVoice(s: Scene, kind: VoiceKind, q: number, seconds: number, fn: (t: number, out: Target) => number): void {
+  voice(s, s.noise(kind.noise), kind.filter, q, seconds, fn);
+}
+
 function ramp(t: number, t0: number, t1: number, a: number, b: number): number {
   const k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)));
   return a + (b - a) * k;
@@ -102,7 +106,7 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
   const a = CONFIG.audio;
   const sh = (s: Scene, id: ShotId, t: number, strength = 1, rate = 1): void => shot(s.ctx, s.out, shots.get(id)!, t, a.shots[id].gain * strength, rate);
   const carveRide = (powder: boolean): Build => (s) =>
-    voice(s, s.noise('pink'), 'bandpass', a.carve.q, 10, (t, o) => {
+    kindVoice(s, CARVE_VOICE, a.carve.q, 10, (t, o) => {
       // Straight, speeding up to 24 m/s; then turning hard side to side at 16.
       const speed = t < 4 ? ramp(t, 0, 4, 0, 24) : ramp(t, 4, 5, 24, 16);
       const lean = t < 4 ? 0 : 0.75 * Math.sin(((t - 4) * Math.PI * 2) / 2.2);
@@ -128,8 +132,8 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
       (s) => {
         // A hockey stop from 14 m/s.
         const speed = (t: number): number => ramp(t, 0.5, 2.8, 14, 0);
-        voice(s, s.noise('pink'), 'bandpass', a.carve.q, 3.5, (t, o) => (carveTarget(speed(t), 0.3, false, o), 1));
-        voice(s, s.noise('scrape'), 'bandpass', a.brake.q, 3.5, (t, o) => (brakeTarget(speed(t), t < 0.5 ? 0 : 1, o), 1));
+        kindVoice(s, CARVE_VOICE, a.carve.q, 3.5, (t, o) => (carveTarget(speed(t), 0.3, false, o), 1));
+        kindVoice(s, BRAKE_VOICE, a.brake.q, 3.5, (t, o) => (brakeTarget(speed(t), t < 0.5 ? 0 : 1, o), 1));
       },
     ],
     [
@@ -139,12 +143,12 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
         // Carving into a jump at 15 m/s, a pop, 1.6 s in the air, a hard landing, riding away.
         const air = (t: number): boolean => t >= 3 && t < 4.6;
         const speed = (t: number): number => (t < 3 ? ramp(t, 0, 3, 10, 15) : t < 4.6 ? 15 : ramp(t, 4.6, 9, 15, 12));
-        voice(s, s.noise('pink'), 'bandpass', a.carve.q, 9, (t, o) => {
+        kindVoice(s, CARVE_VOICE, a.carve.q, 9, (t, o) => {
           carveTarget(speed(t), t < 2.5 ? 0.5 * Math.sin(t * 2.6) : 0.1, false, o);
           if (air(t)) o.gain = 0;
           return 1;
         });
-        voice(s, s.noise('pink'), 'bandpass', a.wind.q, 9, (t, o) => (windTarget(speed(t), air(t), o), 1));
+        kindVoice(s, WIND_VOICE, a.wind.q, 9, (t, o) => (windTarget(speed(t), air(t), t, o), 1));
         weatherBed(s, 'bluebird', 9);
         sh(s, 'pole', 0.3);
         sh(s, 'pole', 1.0);
@@ -158,8 +162,8 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
       (s) => {
         // Speeding up on the snow, then 3 s in the air, then down again.
         const air = (t: number): boolean => t >= 4.5 && t < 7.5;
-        voice(s, s.noise('pink'), 'bandpass', a.wind.q, 9, (t, o) => (windTarget(t < 4.5 ? ramp(t, 0, 4.5, 5, 30) : 28, air(t), o), 1));
-        voice(s, s.noise('pink'), 'bandpass', a.carve.q, 9, (t, o) => {
+        kindVoice(s, WIND_VOICE, a.wind.q, 9, (t, o) => (windTarget(t < 4.5 ? ramp(t, 0, 4.5, 5, 30) : 28, air(t), t, o), 1));
+        kindVoice(s, CARVE_VOICE, a.carve.q, 9, (t, o) => {
           carveTarget(t < 4.5 ? ramp(t, 0, 4.5, 5, 30) : 28, 0.1, false, o);
           if (air(t)) o.gain = 0;
           return 1;
@@ -173,7 +177,7 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
       3,
       (s) => {
         sh(s, 'bail', 0);
-        voice(s, s.noise('pink'), 'bandpass', a.carve.q, 3, (t, o) => (slideTarget(ramp(t, 0, 2.2, 14, 0), o), 1));
+        kindVoice(s, CARVE_VOICE, a.carve.q, 3, (t, o) => (slideTarget(ramp(t, 0, 2.2, 14, 0), o), 1));
       },
     ],
     [
@@ -182,7 +186,7 @@ function demos(shots: Map<ShotId, AudioBuffer>, loops: Map<LoopId, AudioBuffer>)
       (s) => {
         // A pop and a landing over a carve at full speed, then the same in slow motion (half speed: an octave down).
         const pitch = (t: number): number => (t < 4 ? 1 : 0.5);
-        voice(s, s.noise('pink'), 'bandpass', a.carve.q, 8, (t, o) => (carveTarget(16, 0.4, false, o), pitch(t)));
+        kindVoice(s, CARVE_VOICE, a.carve.q, 8, (t, o) => (carveTarget(16, 0.4, false, o), pitch(t)));
         sh(s, 'pop', 0.5);
         sh(s, 'landSoft', 1.6);
         sh(s, 'pop', 4.5, 1, 0.5);

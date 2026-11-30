@@ -4,6 +4,7 @@ import { sketchyLanding } from '../sim/score.ts';
 import type { SkierState } from '../sim/skier.ts';
 import { RIDE } from '../sim/tuning.ts';
 import { AudioEngine, Voice } from './engine.ts';
+import type { NoiseId } from './synth.ts';
 
 // The skier's sounds. Like the snow effects, they're worked out from the
 // sim's state as it changes, and the sim knows nothing of them: each sim
@@ -29,6 +30,22 @@ function lerp(a: number, b: number, t: number): number {
 }
 
 // The targets from the state, as plain functions (the dev WAV export plays them too).
+
+/** What a continuous sound plays: its noise and the kind of filter that shapes it (the WAV export builds the same). */
+export interface VoiceKind {
+  noise: NoiseId;
+  filter: BiquadFilterType;
+}
+/**
+ * The carve (and a crash's slide, on the same voice): the snow noise under
+ * a low-pass, so speed opens it up from a soft "shh" without the band-pass
+ * peak round 2 kHz it used to have, which was shrill and the loudest thing heard.
+ */
+export const CARVE_VOICE: VoiceKind = { noise: 'snow', filter: 'lowpass' };
+/** The wind: a low-pass with a little resonance, a "whoo" rather than a hiss. */
+export const WIND_VOICE: VoiceKind = { noise: 'pink', filter: 'lowpass' };
+/** The brake's scrape. */
+export const BRAKE_VOICE: VoiceKind = { noise: 'scrape', filter: 'bandpass' };
 
 /** The snow's hiss at `speed` m/s, leaning `lean` rad into the turn, in powder or not. */
 export function carveTarget(speed: number, lean: number, powder: boolean, out: Target): Target {
@@ -57,12 +74,17 @@ export function brakeTarget(speed: number, brake: number, out: Target): Target {
   return out;
 }
 
-/** Rushing air at `speed`, on the snow or in the air. */
-export function windTarget(speed: number, air: boolean, out: Target): Target {
+/**
+ * Rushing air at `speed`, on the snow or in the air, `t` seconds into the
+ * sound's clock: it comes and goes in slow gusts, so it never sits still.
+ */
+export function windTarget(speed: number, air: boolean, t: number, out: Target): Target {
   const c = CONFIG.audio.wind;
   const k = smooth(c.speedMin, c.speedFull, speed);
-  out.gain = k * (air ? c.air : c.ground);
-  out.freq = lerp(c.freqLow, c.freqHigh, k) * (air ? c.airFreq : 1);
+  // Three slow waves that never line up (periods of about 1.6 to 10 s).
+  const g = c.gust * (0.55 * Math.sin(t * 1.7) + 0.3 * Math.sin(t * 0.63 + 1.3) + 0.15 * Math.sin(t * 3.9 + 0.4));
+  out.gain = k * (air ? c.air : c.ground) * (1 + g);
+  out.freq = lerp(c.freqLow, c.freqHigh, k) * (air ? c.airFreq : 1) * (1 + c.gustFreq * g);
   return out;
 }
 
@@ -99,13 +121,17 @@ export class RidingSounds {
   /** Whether the skier carries poles: a push plants them ('pole'), or else skates ('skate'). */
   poles = true;
 
+  private readonly ctx: AudioContext;
+
   constructor(engine: AudioEngine, ctx: AudioContext) {
     this.engine = engine;
+    this.ctx = ctx;
     const n = engine.noise;
     const out = engine.game;
-    this.carve = new Voice(ctx, n.get('pink')!, out, 'bandpass', 1000, CONFIG.audio.carve.q);
-    this.brake = new Voice(ctx, n.get('scrape')!, out, 'bandpass', 1000, CONFIG.audio.brake.q);
-    this.wind = new Voice(ctx, n.get('pink')!, out, 'bandpass', 500, CONFIG.audio.wind.q);
+    const a = CONFIG.audio;
+    this.carve = new Voice(ctx, n.get(CARVE_VOICE.noise)!, out, CARVE_VOICE.filter, 1000, a.carve.q);
+    this.brake = new Voice(ctx, n.get(BRAKE_VOICE.noise)!, out, BRAKE_VOICE.filter, 1000, a.brake.q);
+    this.wind = new Voice(ctx, n.get(WIND_VOICE.noise)!, out, WIND_VOICE.filter, 500, a.wind.q);
     // The rails' voices wait for their loops to be made.
     engine.onLoop((id) => {
       const buf = engine.loops.get(id)!;
@@ -170,8 +196,8 @@ export class RidingSounds {
       t.freq *= b.brakeFreq;
     }
     this.brake.set(t.gain, t.freq, pitch);
-    windTarget(speed, (!s.grounded || sitting) && !s.bailed, t);
-    this.wind.set(t.gain, t.freq, pitch, 0, 0.15);
+    windTarget(speed, (!s.grounded || sitting) && !s.bailed, this.ctx.currentTime, t);
+    this.wind.set(t.gain, t.freq, pitch, 0, CONFIG.audio.wind.tau);
     const rail = s.rail >= 0 ? rails[s.rail] : undefined;
     const metal = rail !== undefined && ringsMetal(rail);
     if (rail) railTarget(Math.abs(s.railSpeed), s.brake, metal, t);

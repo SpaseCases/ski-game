@@ -1287,6 +1287,9 @@ export const CONFIG = {
    * files. Gains are shares of full scale before the Settings sliders; the
    * riding sounds lead and the ambience sits well under them (the user's
    * pick: a quiet bed, about a quarter of the carve; the blizzard about half).
+   * The sound rework (2026-11-30) took the carve and wind down and off their
+   * shrill highs, and the weather and places down with them (0.3 of what
+   * they were), so those shares still hold; the one-shots stayed.
    */
   audio: {
     /** A menu click asked for while the sound is still starting is played when it can be, if within this many seconds. */
@@ -1338,20 +1341,31 @@ export const CONFIG = {
     /** Onto a rail or box: strength from the speed along it, full at `full` m/s. */
     railOn: { min: 0.35, full: 10 },
 
-    /** Snow hiss: by speed (m/s) and edge (lean, rad); band-pass from freqLow to freqHigh with speed, brighter on edge. */
     /**
      * A snowboard (milestone 22) carves on one long edge instead of two
      * skis' edges, and stops on that edge too: the carve's and the brake's
      * gain and filter frequency are multiplied by these.
      */
     board: { carveGain: 1.1, carveFreq: 0.8, brakeGain: 1.15, brakeFreq: 0.85 },
-    carve: { gain: 0.67, speedMin: 1.5, speedFull: 24, edgeBase: 0.4, edgeMin: 0.15, edgeFull: 0.75, freqLow: 700, freqHigh: 2300, edgeFreq: 1.3, q: 0.8, powderGain: 0.8, powderFreq: 0.55 },
+    /**
+     * Snow hiss (the snow noise, audio/riding.ts CARVE_VOICE): by speed
+     * (m/s) and edge (lean, rad); low-pass from freqLow to freqHigh with
+     * speed, brighter on edge. The sound rework (2026-11-30) took it well
+     * down as heard (A-weighted) and off 2 to 3 kHz: it had been louder
+     * than a hard landing.
+     */
+    carve: { gain: 0.12, speedMin: 1.5, speedFull: 24, edgeBase: 0.45, edgeMin: 0.15, edgeFull: 0.75, freqLow: 600, freqHigh: 1700, edgeFreq: 1.25, q: 0.5, powderGain: 0.85, powderFreq: 0.6 },
     /** Braking or a hockey stop: a gritty scrape by speed. */
-    brake: { gain: 0.7, speedMin: 1, speedFull: 12, freqLow: 650, freqHigh: 1700, q: 1.1 },
+    brake: { gain: 0.3, speedMin: 1, speedFull: 12, freqLow: 550, freqHigh: 1400, q: 1.1 },
     /** Tumbling and sliding in a crash, on the carve's voice. */
     slide: { gain: 0.38, speedFull: 14, freq: 900 },
-    /** Rushing air by speed: quieter on the snow (under the carve), fuller and brighter in the air. */
-    wind: { speedMin: 5, speedFull: 34, ground: 0.15, air: 0.5, freqLow: 260, freqHigh: 1000, airFreq: 1.35, q: 0.55 },
+    /**
+     * Rushing air by speed: quieter on the snow (under the carve), fuller in
+     * the air. A low-pass (Q `q`, a soft peak at the cutoff), so it's a
+     * "whoo" and not a hiss; `gust` moves its gain (+-share) in slow waves
+     * and `gustFreq` its cutoff with them; `tau` (s) is how smoothly it follows.
+     */
+    wind: { speedMin: 5, speedFull: 34, ground: 0.06, air: 0.16, freqLow: 280, freqHigh: 800, airFreq: 1.25, q: 1, gust: 0.25, gustFreq: 0.2, tau: 0.15 },
     /** Sliding a rail or box: metal rings, everything else (wood, stone, plastic) rumbles. Low-pass from freqLow to freqHigh by speed; braking adds grit. */
     rail: {
       speedMin: 0.5,
@@ -1365,12 +1379,14 @@ export const CONFIG = {
      * Weather ambience: a low bed of noise (low-passed at `freq`) and a howl
      * (band-passed, Q `q`) that follows the snow effects' gusts: its gain
      * moves by `gustGain` and its pitch by `gustFreq` per unit of gust.
+     * The sound rework (2026-11-30) took the beds and howls to 0.3 of what
+     * they were, as the carve came down, so they keep sitting under it.
      */
     weather: {
-      bluebird: { bed: 0.006, bedFreq: 380, howl: 0.008, howlFreq: 420, q: 1.2, gustGain: 1, gustFreq: 0.3 },
-      overcast: { bed: 0.033, bedFreq: 420, howl: 0.053, howlFreq: 460, q: 2, gustGain: 1.2, gustFreq: 0.35 },
-      blizzard: { bed: 0.092, bedFreq: 340, howl: 0.14, howlFreq: 520, q: 5, gustGain: 1.6, gustFreq: 0.55 },
-      night: { bed: 0.021, bedFreq: 520, howl: 0.004, howlFreq: 380, q: 1, gustGain: 0.6, gustFreq: 0.2 },
+      bluebird: { bed: 0.0018, bedFreq: 380, howl: 0.0024, howlFreq: 420, q: 1.2, gustGain: 1, gustFreq: 0.3 },
+      overcast: { bed: 0.0099, bedFreq: 420, howl: 0.0159, howlFreq: 460, q: 2, gustGain: 1.2, gustFreq: 0.35 },
+      blizzard: { bed: 0.0276, bedFreq: 340, howl: 0.042, howlFreq: 520, q: 5, gustGain: 1.6, gustFreq: 0.55 },
+      night: { bed: 0.0063, bedFreq: 520, howl: 0.0012, howlFreq: 380, q: 1, gustGain: 0.6, gustFreq: 0.2 },
     },
     /** Seconds the ambience takes to cross-fade to another weather. */
     weatherFade: 0.8,
@@ -1381,9 +1397,9 @@ export const CONFIG = {
      * (`full` of them within `far` is full); the town is the buildings; the
      * lift hum is loudest at the stations (`station` × near the cable).
      */
-    crowd: { gain: 0.055, near: 12, far: 110, full: 60, cell: 15 },
-    town: { gain: 0.064, near: 25, far: 150 },
-    lift: { gain: 0.042, near: 6, far: 80, station: 1.6, stationNear: 10, stationFar: 110 },
+    crowd: { gain: 0.0165, near: 12, far: 110, full: 60, cell: 15 },
+    town: { gain: 0.0192, near: 25, far: 150 },
+    lift: { gain: 0.0126, near: 6, far: 80, station: 1.6, stationNear: 10, stationFar: 110 },
     /**
      * Reactions: spectators within `range` m cheer a clean landing (after at
      * least `minAir` s in the air) and jeer a crash; so do the riders on a

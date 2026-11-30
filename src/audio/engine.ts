@@ -1,5 +1,5 @@
 import { CONFIG } from '../config.ts';
-import { LOOP_IDS, noiseBuffer, renderLoop, renderShot, SHOT_IDS, type LoopId, type NoiseId, type ShotId } from './synth.ts';
+import { LOOP_IDS, NOISE_IDS, noiseBuffer, renderLoop, renderShot, SHOT_IDS, type LoopId, type NoiseId, type ShotId } from './synth.ts';
 
 // The sound engine: one AudioContext, made (or resumed) only on the first
 // key press or click, never before (browsers block sound until then, and
@@ -165,8 +165,7 @@ export class AudioEngine {
     this.sfx.connect(this.master).connect(ctx.destination);
     this.applyVolume();
     const a = CONFIG.audio;
-    const kinds: readonly NoiseId[] = ['white', 'pink', 'brown', 'scrape'];
-    kinds.forEach((k, i) => this.noise.set(k, noiseBuffer(ctx, k, a.noiseSeconds, 101 + i)));
+    NOISE_IDS.forEach((k, i) => this.noise.set(k, noiseBuffer(ctx, k, a.noiseSeconds, 101 + i)));
     for (const fn of this.started.splice(0)) fn(ctx);
     void this.render();
   }
