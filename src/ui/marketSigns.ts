@@ -43,6 +43,8 @@ export class ShareSign implements Screen {
   private readonly cancel: HTMLButtonElement;
   private request: ShareRequest | null = null;
   private name = '';
+  /** The developer's code ('' for none): sent with the share, which then doesn't count against the day's caps. */
+  private code = '';
   private busy = false;
   private done = false;
   /** The last try failed: its note stays until the title is typed again. */
@@ -94,10 +96,11 @@ export class ShareSign implements Screen {
     ]);
   }
 
-  /** Before opening: what to share, under which name ('' for none: it says to pick one). */
-  ask(request: ShareRequest, name: string): void {
+  /** Before opening: what to share, under which name ('' for none: it says to pick one), with the developer's code ('' for none: the share counts against the day's caps). */
+  ask(request: ShareRequest, name: string, code = ''): void {
     this.request = request;
     this.name = name;
+    this.code = code;
     this.done = false;
     this.busy = false;
     this.failed = false;
@@ -151,7 +154,7 @@ export class ShareSign implements Screen {
     this.note.classList.remove('is-problem');
     this.note.textContent = 'Sharing…';
     try {
-      await share({ kind: req.kind, type: req.type, title, name: this.name, data: req.data, look: req.look });
+      await share({ kind: req.kind, type: req.type, title, name: this.name, data: req.data, look: req.look }, this.code);
       this.done = true;
       this.note.textContent = 'Shared! It shows in the Market within a minute.';
       this.input.disabled = true;
@@ -160,7 +163,9 @@ export class ShareSign implements Screen {
     } catch (err) {
       this.failed = true;
       this.note.classList.add('is-problem');
-      if (err instanceof ApiError && err.status === 429 && err.code === 'limit') this.note.textContent = `That's today's shares (${UPLOADS_PER_NAME} a name, ${UPLOADS_PER_ADDRESS} a network): try again tomorrow.`;
+      if (err instanceof ApiError && err.status === 429 && err.code === 'limit')
+        this.note.textContent = `That's today's shares (${UPLOADS_PER_NAME} a name, ${UPLOADS_PER_ADDRESS} a network): try again tomorrow, or delete one you shared today.`;
+      else if (err instanceof ApiError && err.status === 403 && err.code === 'code') this.note.textContent = 'The Worker refused the dev code.';
       else if (err instanceof ApiError && err.status === 429) this.note.textContent = 'Too many at once: wait a moment and try again.';
       else if (err instanceof ApiError && err.code === 'title') this.note.textContent = "Pick a different title: that one isn't allowed.";
       else if (err instanceof ApiError && err.status === 400) this.note.textContent = "The marketplace can't take this one.";

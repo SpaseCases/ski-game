@@ -67,7 +67,11 @@ export const STRIKES_KEPT = 2;
  * that name can delete it too, the same way anyone can post under it.
  */
 export const OWNER_DELETE_UNDER = 3;
-/** Uploads a day (UTC) per board name and per network address (a classroom shares one). */
+/**
+ * Uploads a day (UTC) per board name and per network address (a classroom
+ * shares one). The developer's shares (sent with the dev code) don't count,
+ * and one its creator deletes the same day is given back (2026-11-30).
+ */
 export const UPLOADS_PER_NAME = 10;
 export const UPLOADS_PER_ADDRESS = 100;
 /** Search: a word's start, 2 to 12 characters. */

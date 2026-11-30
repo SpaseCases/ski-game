@@ -70,9 +70,9 @@ export interface Share {
   look: string;
 }
 
-/** Shares an item; its new id. */
-export async function share(s: Share): Promise<string> {
-  const { id } = await apiSend<{ id: string }>('POST', '/v1/market', s);
+/** Shares an item; its new id. With the developer's code (`code`), it doesn't count against the day's caps. */
+export async function share(s: Share, code = ''): Promise<string> {
+  const { id } = await apiSend<{ id: string }>('POST', '/v1/market', code ? { ...s, code } : s);
   forgetPages();
   return id;
 }

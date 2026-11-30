@@ -99,7 +99,7 @@ export function createOnline(hooks: OnlineHooks): Online {
     shareSign,
     slotPicker,
     openShare: (request) => {
-      shareSign.ask(request, hooks.myName());
+      shareSign.ask(request, hooks.myName(), hooks.market.devCode());
       hooks.push(shareSign);
     },
     checkCode: (code) =>

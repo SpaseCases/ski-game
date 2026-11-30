@@ -260,6 +260,23 @@ export class FirestoreStore implements Store {
     }
   }
 
+  async deleteMarketItemRefund(id: string, version: string, counters: Counter[]): Promise<boolean> {
+    const writes = [
+      { delete: `${this.documents}/${this.marketRoot}/${id}`, currentDocument: { updateTime: version } },
+      ...counters.map((c) => ({
+        update: { name: `${this.documents}/${this.daysRoot}/${c.key}`, fields: { count: int(Math.max(0, c.count - 1)) } },
+        currentDocument: c.version === null ? { exists: false } : { updateTime: c.version },
+      })),
+    ];
+    try {
+      await this.call('POST', `${this.documents}:commit`, { writes });
+      return true;
+    } catch (err) {
+      if (err instanceof StoreError && (err.status === 400 || err.status === 404 || err.status === 409)) return false;
+      throw err;
+    }
+  }
+
   /** Reads one document; null when it doesn't exist (batchGet answers that without a 404). */
   private async getDoc(path: string): Promise<Doc | null> {
     const rows = await this.call<{ found?: Doc }[]>('POST', `${this.documents}:batchGet`, { documents: [`${this.documents}/${path}`] });
@@ -324,6 +341,7 @@ function itemFields(it: MarketItem): Record<string, Value> {
     data: str(it.data),
     look: str(it.look),
     words: strings(it.words),
+    by: str(it.by),
   };
 }
 
@@ -355,6 +373,8 @@ function toItem(doc: Doc): MarketItem | null {
     data,
     look: s('look') ?? '',
     words: list('words'),
+    // Since 2026-11-30: items from before have none.
+    by: s('by') ?? '',
   };
 }
 

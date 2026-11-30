@@ -40,7 +40,8 @@ import type { MarketItem, MarketQuery, Store } from './store.ts';
 //   POST /v1/market/use        {id}        one more use
 //   POST /v1/market/report     {id}        a report (enough hide it)
 //   POST /v1/market/remove     {id, code}  delete it for good (the developer)
-//   POST /v1/market/delete     {id, name}  its creator deletes it while under OWNER_DELETE_UNDER uses (milestone 31)
+//   POST /v1/market/delete     {id, name}  its creator deletes it while under OWNER_DELETE_UNDER uses (milestone 31);
+//                                          shared the same UTC day, the share is given back to the day's caps (2026-11-30)
 //   POST /v1/market/hidden     {code}      the hidden items (the developer)
 //   POST /v1/market/restore    {id, code}  bring a hidden item back (the developer, milestone 31)
 //   POST /v1/market/dev        {code}      is the code right? (the title's dev box)
@@ -128,7 +129,7 @@ export async function marketRoute(
   const b = await jsonBody(request);
   switch (url.pathname) {
     case '/v1/market':
-      return { json: await upload(store, b, await addressHash(env, who)) };
+      return { json: await upload(store, b, await addressHash(env, who), env, who) };
     case '/v1/market/use': {
       const uses = await store.marketUse(idParam(b.id));
       if (uses === null) throw new Refused(404, 'gone');
@@ -232,7 +233,13 @@ function cursorOf(sort: 'new' | 'used', text: string): (number | string)[] {
   return [...nums.map(Number), id];
 }
 
-async function upload(store: Store, b: Record<string, unknown>, address: string): Promise<unknown> {
+/**
+ * Shares an item. A share counts against the day's caps (UPLOADS_PER_NAME,
+ * UPLOADS_PER_ADDRESS), except one sent with the developer's code (`code`,
+ * checked like the dev routes; a wrong one is refused): the developer
+ * shares as many as they like (2026-11-30, the user's request).
+ */
+async function upload(store: Store, b: Record<string, unknown>, address: string, env: MarketEnv, who: string): Promise<unknown> {
   const kind = b.kind;
   if (!isMarketKind(kind)) throw new Refused(400, 'kind');
   const type = b.type;
@@ -246,13 +253,16 @@ async function upload(store: Store, b: Record<string, unknown>, address: string)
   const look = b.look;
   if (typeof look !== 'string' || (kind === 'outfit' ? !look || !LOOK_FORMAT.test(look) : look !== '')) throw new Refused(400, 'look');
 
+  const dev = b.code !== undefined;
+  if (dev) await needCode(env, b.code, who);
+
   const now = Date.now();
   const day = dayOf(now);
-  const keys = [`${day}-n-${nameKey(name)}`, `${day}-a-${address}`];
+  const keys = dev ? [] : [`${day}-n-${nameKey(name)}`, `${day}-a-${address}`];
   for (let tries = 0; tries < 3; tries++) {
     const counters = await store.counters(keys);
-    if (counters[0]!.count >= UPLOADS_PER_NAME || counters[1]!.count >= UPLOADS_PER_ADDRESS) throw new Refused(429, 'limit');
-    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, strikes: 0, data, look, words: searchWords(title, name) };
+    if (!dev && (counters[0]!.count >= UPLOADS_PER_NAME || counters[1]!.count >= UPLOADS_PER_ADDRESS)) throw new Refused(429, 'limit');
+    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, strikes: 0, data, look, words: searchWords(title, name), by: dev ? '' : address };
     if (await store.createMarketItem(item, counters)) {
       await forget();
       return { id: item.id };
@@ -264,19 +274,34 @@ async function upload(store: Store, b: Record<string, unknown>, address: string)
 /**
  * Milestone 31: a creator deletes their own design, by the board name it was
  * shared under (every item from before carries one too), while it has fewer
- * than OWNER_DELETE_UNDER uses. A hidden one can go the same way.
+ * than OWNER_DELETE_UNDER uses. A hidden one can go the same way. Since
+ * 2026-11-30, one that counted against the day's caps (`by`) and is deleted
+ * the same UTC day gives its share back, to the name and to the address it
+ * was shared from, in the same write as the delete (`refunded` says so).
  */
 async function deleteOwn(store: Store, b: Record<string, unknown>): Promise<unknown> {
   const id = idParam(b.id);
   const name = b.name;
   if (typeof name !== 'string' || tidyName(name) !== name || nameProblem(name)) throw new Refused(400, 'name');
-  const read = await store.marketItem(id);
-  if (!read) throw new Refused(404, 'gone');
-  if (nameKey(read.item.name) !== nameKey(name)) throw new Refused(403, 'not yours');
-  if (read.item.uses >= OWNER_DELETE_UNDER) throw new Refused(409, 'used');
-  await store.deleteMarketItem(id);
-  await forget();
-  return { ok: true };
+  for (let tries = 0; tries < 3; tries++) {
+    const read = await store.marketItem(id);
+    if (!read) throw new Refused(404, 'gone');
+    const it = read.item;
+    if (nameKey(it.name) !== nameKey(name)) throw new Refused(403, 'not yours');
+    if (it.uses >= OWNER_DELETE_UNDER) throw new Refused(409, 'used');
+    const day = dayOf(Date.now());
+    if (!it.by || dayOf(it.created) !== day) {
+      await store.deleteMarketItem(id);
+      await forget();
+      return { ok: true, refunded: false };
+    }
+    const counters = (await store.counters([`${day}-n-${nameKey(it.name)}`, `${day}-a-${it.by}`])).filter((c) => c.count > 0);
+    if (await store.deleteMarketItemRefund(id, read.version, counters)) {
+      await forget();
+      return { ok: true, refunded: true };
+    }
+  }
+  throw new Refused(409, 'busy');
 }
 
 /** One more report from this address, unless it made REPORTS_PER_ADDRESS today; REPORTS_HIDE of them hide the item. */

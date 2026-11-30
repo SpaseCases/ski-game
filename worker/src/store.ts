@@ -52,6 +52,13 @@ export interface MarketItem {
   look: string;
   /** Every start of every word of the title and name, for search. */
   words: string[];
+  /**
+   * Since 2026-11-30: the salted hash of the address that shared it, when
+   * the share counted against the day's caps ('' for the developer's, which
+   * don't, and for items from before), so its creator deleting it the same
+   * day gives the share back. Never sent to the game.
+   */
+  by: string;
 }
 
 /** A browse page: shown items only, newest or most used first, after a cursor (the last item's sort values). */
@@ -91,6 +98,11 @@ export interface Store {
   counters(keys: string[]): Promise<Counter[]>;
   /** Writes a new item and each counter one higher, all or nothing, if no counter changed since read. */
   createMarketItem(item: MarketItem, counters: Counter[]): Promise<boolean>;
+  /**
+   * Deletes an item and takes one off each counter, all or nothing, if
+   * neither the item (`version`) nor any counter changed since read.
+   */
+  deleteMarketItemRefund(id: string, version: string, counters: Counter[]): Promise<boolean>;
 
   entry(board: string, key: string): Promise<ReadRow | null>;
   /**
@@ -179,6 +191,18 @@ export class MemoryStore implements Store {
     }
     for (const c of counters) this.days.set(c.key, { count: c.count + 1, version: ++this.clock });
     this.market.set(item.id, { item: structuredClone(item), version: ++this.clock });
+    return true;
+  }
+
+  async deleteMarketItemRefund(id: string, version: string, counters: Counter[]): Promise<boolean> {
+    const e = this.market.get(id);
+    if (!e || String(e.version) !== version) return false;
+    for (const c of counters) {
+      const d = this.days.get(c.key);
+      if ((d ? String(d.version) : null) !== c.version) return false;
+    }
+    for (const c of counters) this.days.set(c.key, { count: Math.max(0, c.count - 1), version: ++this.clock });
+    this.market.delete(id);
     return true;
   }
 
