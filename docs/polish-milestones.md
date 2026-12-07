@@ -1,4 +1,4 @@
-# Polish pass: milestones 28 to 36
+# Polish pass: milestones 28 to 41
 
 ## Cloud-built milestones waiting on review (added 2026-11-28)
 
@@ -249,6 +249,13 @@ Decided on 2026-11-28:
 - **Y key:** chat keeps Y for everyone; dev flight moves to a free key.
 - **Ski bottoms in the market:** with the skis standing up, each card shows the tops and the bases side by side.
 
+Decided on 2026-12-07 (milestones 38 to 41, Case's last round of small changes; one question round in the planning session):
+- **Online is the default (38):** quick join. "Ride with others" starts on and is remembered; picking a map drops you straight into the busiest open lobby on it, or makes one. Off rides alone. The Lobbies lists (title and pause) stay.
+- **Tracker (38):** a small line on the title screen for everyone: visitors today, all-time visits, riding now. Each browser counts once a day and nothing personal is sent; riding now counts everyone with the game open (a light check-in every 2 minutes).
+- **Carving (39, 40):** in each custom ski slot. Start from a plain plank (or the ski's own shape) and carve its outline: the sides up to 40% narrower at any point, and the ends shorter, so the tip and tail shapes (round, pointed, square, swallowtail) come from carving the plank, not from presets. Symmetric carves both edges alike; off, the inside and outside edges are carved apart and the other ski is the mirror image. Tip and tail rocker are set apart (height and length), the same on both skis. The stats stay the ski type's whose slot it is; the shape changes only the look.
+- **Binding color (41):** one color, picked in the Locker.
+- **Deploy:** Case approved pushing and deploying the Worker for these milestones once each is built and checked: deploy the Worker first, then push main.
+
 | # | Milestone | Items | Worker deploy | Status |
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
@@ -261,6 +268,10 @@ Decided on 2026-11-28:
 | 35 | Dev powers | aim the rifle with the mouse, fly down faster, flight off the chat's Y key | no | PR 9 merged, pushed 2026-11-28 (1405356) |
 | 36 | Mobile screens | landscape phones and tablets: aspect ratio and sizing of the game, menus and HUD | no | f330c71, pushed 2026-11-29 (run 46306971472); PR 4 closed |
 | 37 | Cosmetics: the hood and other fixes | rework Hood up (Case: it looks terrible), plus Case's list: the jacket's cuffs and pockets colorable (Locker and custom designs), Camo and So Faded (the developer's, for the marketplace), a backcountry pack in two colors, the marketplace's author | yes (the market takes jacket trims) | PR 12 merged, pushed 2026-11-29 (2a7d462); Worker deployed (version e3e2a02d) |
+| 38 | Online by default and the player tracker | quick join on picking a map, Ride with others on and remembered, a title line with visitors today, all-time visits and riding now | yes (the counter and check-ins) | not started |
+| 39 | Carved skis, part 1: the shape | a carved outline and rocker per custom ski slot: saved, drawn in 3D and flat, carried in looks, lobbies and the market | yes (the market and looks take the shape) | not started |
+| 40 | Carved skis, part 2: the Shape tab | the carving tool in the ski editor: plank start, symmetric or not, ends and swallowtails, tip and tail rocker, the limits | no (unless 39 left it) | not started (after 39) |
+| 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | maybe (if the Worker checks the outfit's keys) | not started |
 
 ---
 
@@ -614,3 +625,155 @@ Check:
 * Storage blocked, the embed, console clean.
 
 Update GAME_DESIGN.md (the Locker's headwear) and ARCHITECTURE.md if the head's parts move, and commit on main. Mark its Status row in this file in the same commit. Do NOT push: ask me first.
+
+## Round 3: milestones 38 to 41 (planned 2026-12-07)
+
+Case's last round of small changes, planned with one question round (the answers are in "Decided on 2026-12-07" above). Each milestone is its own session. **Order:** 38 and 41 can run at the same time (they touch different code; if both change the Worker, whichever lands second deploys main's Worker). 39 must land before 40 starts. 41 and 39 both touch the market's checks (`src/online/marketRules.ts`) and the Locker, so don't run those two at the same time. Before pushing, `git pull --rebase` (another session may have pushed), rebuild, and resolve this file's Status rows by keeping every row.
+
+## Milestone 38: Online by default and the player tracker
+
+Model: Opus 5.5, medium (lobbies and the Worker). Start milestone 38 (Online by default and the player tracker) in docs/polish-milestones.md.
+
+Before editing src:
+
+* Check git state, and whether milestone 41 is in progress (it may change the Worker too).
+* Read CLAUDE.md (the one online service, lazy chunks, nothing before the first input, obfuscation's `EXCLUDE`, localStorage in try/catch), ARCHITECTURE.md's "Multiplayer" and "Online leaderboards" sections (grep the heading, read the range), GAME_DESIGN.md milestone 27's budget paragraph (grep "rider-hours"), and these files: src/ui/mapSelect.ts (`others`, `setOthers`, `onLobbies`, `watchCounts`), src/main.ts (`mapSelect.onLobbies`, `loadMultiplayer`, `openAllLobbies`), src/multiplayer/index.ts (`everyLobby`, `lobbyCounts`, joining and making a lobby), src/multiplayer/screens.ts (`LobbyListScreen`), src/multiplayer/connection.ts (`lobbyApi`, `lobbyErrorText`), src/core/settings.ts, src/ui/mainMenus.ts (`TitleScreen`), src/online/api.ts, src/online/mpRules.ts, worker/src/index.ts, worker/src/lobbies.ts, worker/src/room.ts (`report`, the keep-alive), worker/wrangler.jsonc, worker/README.md.
+* Record the sim baseline (every sim tool's output stays byte-identical) and run the Worker's tests (`npm test` in worker/) to have a clean start.
+
+Item 1: **online by default, quick join.**
+
+* "Ride with others" starts on and is remembered in settings.v1 (a save without the key reads as on). The map select's switch still turns it off, for good until turned on again.
+* With it on, picking a map joins the busiest open lobby on that map that isn't full, or makes a new open lobby there if there's none, then rides at once: no lobby list in between. The Lobbies lists (title, pause) stay for picking a lobby by hand or typing a code.
+* Blocked, offline, full today or the Worker down: ride alone on that map and say so in plain words (a toast), the way milestone 27 does. Never stop the player from riding.
+* Two players making a lobby on an empty map at the same moment end up in two lobbies: say whether it's worth handling (for example the next quick join picks the busier one) and how.
+* **The budget:** the free plan covers about 111 rider-hours online a day for everyone together (GAME_DESIGN.md milestone 27). With everyone online by default it will run out sooner. Measure it: how many requests an hour a rider costs alone in a lobby and with others. If a rider alone in a lobby still sends poses, send only keep-alives until someone else joins (nobody needs the poses), and give the before and after numbers.
+
+Item 2: **the visitor and live-player tracker.**
+
+* A small line on the title screen: visitors today, all-time visits, riding now (for example "12 riding now · 48 today · 3,120 all time"). Hidden, not an error, when the Worker can't be reached.
+* **Visits:** each browser counts once a day: the game remembers the day it last counted (localStorage, in try/catch; with storage blocked it counts once a page load). Nothing personal is sent: no name, no id that lasts.
+* **Riding now:** every open game checks in every 2 minutes while the tab is visible, with a random id made for that tab (never stored). The Worker counts the ids heard in the last 5 minutes. Players in a lobby count once.
+* **On the Worker:** a small counter (a Durable Object such as `Stats`, which needs a new migration tag in wrangler.jsonc, or Firestore: pick one, say why). Rate-limit it like the other routes, and keep each request tiny. Give the budget: requests a day for a class of 30 for a whole school day, against the 100,000 Worker and 100,000 Durable Object requests a day.
+* **Loading:** the client is part of the lazy online chunk, fetched after the first input like the leaderboards. Nothing loads or runs before the first input.
+
+Ask me with AskUserQuestion, recommending one option each time:
+
+* The title line's wording and place (a mockup: a screenshot of two places on the title).
+* A quick-joined lobby's title when it's new (for example "Park lobby", or the board name's).
+* What a rider alone in a lobby sends, if item 1's measurement shows it matters.
+
+Check:
+
+* `npm run build` with zero errors; the Worker's tests pass, with new ones for the counter and the check-ins; every sim output byte-identical.
+* With the local Worker (`npm run dev` in worker/, `?boards=test` and the game's `?mpapi=`): quick join on an empty map makes a lobby; a second window joins the same one; a full lobby is skipped; the switch off rides alone and stays off after a reload; `?force=full` and `?force=down` ride alone with a plain note.
+* The tracker: two windows count as riding now 2; a reload the same day doesn't add a visitor; a new day (change the remembered day) does; storage blocked works.
+* The first load fetches nothing new before the first input (the network log). Embed, console clean.
+
+Update GAME_DESIGN.md (milestone 38's entry: what was built) and ARCHITECTURE.md (multiplayer and online), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker (`cd worker && npm run deploy`), then `git pull --rebase` and push main. Record the Worker version and the commit in the Status row.
+
+## Milestone 39: Carved skis, part 1: the shape
+
+Model: Opus 5.5, high (code-built geometry and save formats). Start milestone 39 (Carved skis, part 1: the shape) in docs/polish-milestones.md.
+
+This part builds everything a carved ski needs except the editor (milestone 40): the shape's data, its limits, saving it, drawing it in 3D and flat, and carrying it wherever a custom slot goes. Test it with shapes set from the dev console (`window.parkLaps`), since the editor comes next.
+
+Before editing src:
+
+* Check git state (milestone 41 must not be in progress: both touch `marketRules.ts` and the Locker).
+* Read CLAUDE.md, ARCHITECTURE.md's "Rendering: skier and camera" and "UI and core" parts about skis and custom slots (grep `customSkis`, `skiModel`), GAME_DESIGN.md milestones 12, 23 and 32 (grep the headings), and these files: src/core/skis.ts (`SkiModel`, `Rise`, `halfWidthAt`, `riseAt`, `aspectOf`, `drawSki`, `CUSTOM`, `skiGraphic`), src/core/customSkis.ts (`Slot`, `encode`, `parseSlot`, `lookSkisText`, `setCustomSkisText`), src/render/skiModel.ts (all of it), src/render/skierRig.ts (around `buildSkiGeometry`'s two calls near the end of the file), src/ui/skiThumb.ts, src/ui/lockerMenu.ts (the rack and `profilePath`), src/online/look.ts, src/online/marketRules.ts (`slotOk`, `SKI_GRIDS`), src/ui/marketGlue.ts, src/multiplayer/looks.ts (`PaintKit`, `sentGraphics`), worker/src/market.ts, tools/model/budget.ts.
+* Record a baseline: every sim output byte-identical (the shape is looks only); tools/model/budget.ts's numbers; and a hash of `buildSkiGeometry`'s positions and colors for every stock graphic and every painted slot, which must not change for an uncarved ski.
+
+What's decided (Case, 2026-12-07):
+
+* A carved shape belongs to a custom ski slot, next to its paint. The slot stays in the ski type it was made from, and **the stats stay that type's**: the shape changes only the look. Uncarved slots and stock skis draw exactly as today.
+* The shape starts from a **plank** (straight sides at the type's widest half width, square ends) or from the ski type's own outline. From there:
+  * **the sides** can be carved in, each point down to 60% of its starting width at most (40% off), and nothing under the boots;
+  * **the ends** can be carved shorter, along the whole end, so a round, pointed, square or swallowtail tip or tail is just a carved end (Case: "the tail and tip shapes come because you can carve the shape of the planks into that"). Propose how deep an end may be cut (a swallowtail's notch needs more than a rounded corner; 15 cm is a starting point) and put the number in config.ts;
+  * **symmetric or not:** symmetric, both edges of a ski are alike; off, the inside and outside edges are carved apart. Either way the other ski is the mirror image, so the inside edges match;
+  * **rocker:** the tip and the tail each get their own rocker (where it starts and how high, from flat to twice the stock ski's height), the same on both skis.
+* Every limit is a number in config.ts.
+
+Build:
+
+* **The data:** a shape per slot, for example edge depths at stations along the ski (inside and outside), an end cut at points across each end (tip and tail), and the two rockers. Store it in a way old games and old saves ignore: a separate key next to customSkis.v1's slots, not a change to the slot's text, which older games, the Worker's `slotOk` and the market reject if it grows a part. Read it back with every value clamped to the limits.
+* **3D:** `buildSkiGeometry` takes the slot's outline. The painted grid keeps its rows and columns and bends with the outline (a cell carved off is gone). Rows that stay straight across can still merge runs of one color; rows near a carved end can't (a merged face there would leave gaps). No T-junction cracks, no flipped or zero-size faces showing, the sidewalls and ends closed. Built once per outfit change, never per frame. Give the triangle count before and after for the worst case (a swallowtail with both edges carved) against tools/model/budget.ts.
+* **Flat:** `drawSki` (the Locker's rack, the editor's strip, market cards, the small look drawings) draws the carved outline, the same shape as the 3D ski.
+* **Everywhere a slot goes:** saved on this computer; in the look saved under a board name; in a lobby (other riders see your carved skis); on the market (a shared ski design brings its shape). The Worker's market and look checks need to take the shape: say what changes there, with its size limit.
+* **Dev hook:** a way to set a slot's shape from the console for checking (and for milestone 40 to test against).
+
+Ask me with AskUserQuestion, recommending one option each time:
+
+* How deep the ends may be cut (with a screenshot of a swallowtail at two depths).
+* Whether a plank's width is the type's widest point or something else (screenshots).
+* Anything in the format that would change what old looks or old market items show.
+
+Check:
+
+* `npm run build` with zero errors; every sim output byte-identical; the geometry hashes of uncarved skis unchanged; tools/model/budget.ts within budget.
+* Screenshots (Locker preview and riding, chase and first person) of four shapes set from the console: a plank, a deep sidecut, an asymmetric shape and a swallowtail with big tip rocker, close up from the side, above and below. Look for gaps, flicker and bad faces.
+* A carved slot survives a reload, storage blocked (for the visit), a saved look loaded back, a market share and take (`?boards=test`, local Worker), and a second window in a lobby.
+* The frame time on a production build at Low with CPU 4× looks the same with a full lobby of carved skis. Embed, console clean.
+
+Update GAME_DESIGN.md (milestone 39's entry) and ARCHITECTURE.md (the skis, the formats, what's fragile), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker if it changed, then `git pull --rebase` and push main. Record the Worker version and the commit. Write what milestone 40 needs to know (the data's shape, the dev hook, the limits) into milestone 40's section below.
+
+## Milestone 40: Carved skis, part 2: the Shape tab
+
+Model: Sonnet 5.5, high (editor UI on top of 39's data). Start milestone 40 (Carved skis, part 2: the Shape tab) in docs/polish-milestones.md, only after milestone 39 is merged on main.
+
+Before editing src:
+
+* Check that milestone 39's commit is on main and read its notes in this section (added by 39).
+* Read CLAUDE.md, ARCHITECTURE.md's ski editor notes (grep `skiEditor`), and these files: src/ui/skiEditor.ts (by range: the class's fields, `open`, `onKey`, `listenPointer`, `layout`, `drawShape`, `sync`, and the undo `Snapshot`), src/ui/paintGrid.ts, src/ui/menus.ts (`EDITOR_PAD_KEYS`, the hints), src/ui/padNav.ts, src/core/customSkis.ts (39's shape functions), src/core/skis.ts (39's outline), src/render/lockerStage.ts.
+
+Build a **Shape** tab in the ski editor of each custom ski slot (not on boards), next to painting:
+
+* **Start:** "Plank" or "This ski's shape" (39's two starts), with a confirm when it would throw away carving.
+* **The carving tool:** drag along an edge (or an end) of the ski drawn large to carve it in, like a knife: a brush size, carving only inward, never past the limits (the outline stops at the limit and shows it, for example a faint line where the most you can carve sits). The ends carve the same way, so a rounded, pointed or swallowtail end is drawn by hand. Keyboard: a cursor that runs along the outline and keys to carve in and put back. Controller: the same through the pad's editor keys.
+* **Symmetric** on or off (both edges alike, or inside and outside apart; the other ski always mirrored).
+* **Rocker:** tip and tail, each a length and a height, with the side view drawn under the top view.
+* **Undo** (the editor's own), and **Reset shape**.
+* The 3D skis turning beside the tools rebuild when a stroke ends (like painting); the flat drawing follows live.
+* Painting still works on a carved ski: cells carved off are shown as gone.
+
+Ask me with AskUserQuestion, recommending one option each time, with screenshots:
+
+* The Shape tab's layout (two mockups).
+* How the carving brush feels: its sizes, and whether it carves a smooth curve or straight cuts.
+* Anything 39 left open.
+
+Check:
+
+* `npm run build` with zero errors; every sim output byte-identical.
+* Carve a plank into a twin tip, a pointed tip with a swallowtail, and an asymmetric ski, by mouse, keyboard and controller (the pad tester's fake pad if no pad), and screenshot each in the editor, the Locker and riding.
+* The limits hold: carving past them does nothing; undo and reset work; the shape saves after every stroke and survives a reload.
+* Per-frame editor work measured on a production build at CPU 4× (the editor's drag must not miss frames: ARCHITECTURE.md's note on milestone 23's lag). Mobile landscape and 1366×768 fit. Embed, console clean.
+
+Update GAME_DESIGN.md (milestone 40's entry and the ski editor's description) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker only if this milestone changed it, then `git pull --rebase` and push main.
+
+## Milestone 41: Binding color
+
+Model: Sonnet 5.5, medium (a small Locker addition). Start milestone 41 (Binding color) in docs/polish-milestones.md.
+
+Before editing src:
+
+* Check git state (milestone 39 must not be in progress: both touch `marketRules.ts` and the Locker).
+* Read CLAUDE.md, ARCHITECTURE.md's Locker and outfit notes (grep `outfit.v1`), GAME_DESIGN.md milestone 37's pack colors (the last outfit colors added, the model to copy), and these files: src/core/outfit.ts (`COLOR_PARTS`, `PACK_PARTS`, the defaults and the reader), src/render/skierRig.ts (`FIXED.binding`, `FIXED.boardBinding`, the boot and binding builders near the end of the file), src/ui/lockerMenu.ts (`paintRow`), src/online/look.ts, src/online/marketRules.ts (what an outfit may carry), worker/src/market.ts, src/multiplayer/looks.ts, src/online/limits.ts (`OUTFIT_MAX`).
+
+Build:
+
+* A **Bindings** color in the Locker's outfit colors, used for the ski bindings (toe, heel and plate) and the snowboard's bindings (highback and straps; the ratchets can stay dark). Default: today's colors, so nobody's look changes until they pick one.
+* Saved in outfit.v1 as a new key that older saves don't have (read as the default) and older games ignore. Carried in saved looks, lobbies (other riders see it) and market outfits. If the Worker's market or look checks list the outfit's keys, they take the new one (a Worker change).
+* The rig rebuilds the bindings once per outfit change, never per frame.
+
+Ask me with AskUserQuestion, recommending one option each time:
+
+* Whether the ratchets and buckles follow the color or stay dark (screenshots of both).
+* Where the row sits in the Locker (after the boots is the obvious place).
+
+Check:
+
+* `npm run build` with zero errors; every sim output byte-identical; tools/model/budget.ts unchanged.
+* Screenshots: skis and the snowboard in the Locker preview and riding, in three colors; an old save loads with today's colors; a saved look and a market outfit (`?boards=test`, local Worker) carry it; a second window in a lobby shows it.
+* Storage blocked, embed, console clean.
+
+Update GAME_DESIGN.md (milestone 41's entry and the Locker's colors) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker if it changed, then `git pull --rebase` and push main.
