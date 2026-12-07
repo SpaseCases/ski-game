@@ -2,7 +2,7 @@ import './multiplayer.css';
 import { Vector3, type Camera, type Scene } from 'three';
 import { CONFIG } from '../config.ts';
 import type { Heightfield } from '../maps/types.ts';
-import { BEST_MAX, chatAllowed, FIELD_COUNT, MP_MAPS, SCALE, tidyChat, TRICK_MAX, trickOk, type LobbyEntry } from '../online/mpRules.ts';
+import { BEST_MAX, chatAllowed, FIELD_COUNT, MP_MAPS, ROOM_MAX, SCALE, tidyChat, TRICK_MAX, trickOk, type LobbyEntry } from '../online/mpRules.ts';
 import type { SkierPose } from '../render/skierView.ts';
 import type { Screen } from '../ui/menus.ts';
 import type { MapRider } from '../ui/trailMap.ts';
@@ -17,8 +17,8 @@ import type { AudioEngine } from '../audio/engine.ts';
 import { createSample, decodeState, encodeState, sampleFromPose } from './wire.ts';
 
 // Multiplayer (milestone 27): its own lazy chunk, which main imports only
-// when a player turns "Ride with others" on and picks a map; riding alone
-// never fetches it. Lobbies live on the leaderboard Worker (Durable Objects,
+// when "Ride with others" is on (milestone 38: on by default) and the map
+// select opens or a map is picked; with it off, riding alone never fetches it. Lobbies live on the leaderboard Worker (Durable Objects,
 // one per lobby). This module joins one, sends this rider's drawn pose 5
 // times a second (two samples a message), draws the others from their
 // messages only, and runs the chat, the lobby's scores and the developer's
@@ -64,6 +64,13 @@ export interface MultiplayerHooks {
 export interface Multiplayer {
   /** The map select's pick with "Ride with others" on: the map's lobby list; '' (the title's and pause's Lobbies, milestone 33) every map's. */
   openLobbies(map: string): void;
+  /**
+   * Milestone 38's quick join: the busiest open lobby on this map that isn't
+   * full, or a new open one, with no list in between (main loads the map at
+   * the same time). Blocked, offline, full today or past `quickJoinCap`: a
+   * toast, and riding alone goes on.
+   */
+  quickJoin(map: string): void;
   /** Pause's Lobby plank: who's here, mute, leave. */
   openRoom(): void;
   /** Milestone 33, the map select's counts: each map's open lobbies and riders, from one request. */
@@ -138,6 +145,13 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
   const inA = createSample();
   const inB = createSample();
   const muted = new Set<string>();
+  /** Milestone 38: the map a quick join is for ('' when none is under way), and its time cap. */
+  let quick = '';
+  let quickTurn = 0;
+  let quickTimer = 0;
+  /** Messages sent (state and keep-alives), for the budget's measurement (dev hook `mpDebug`). */
+  let sentStates = 0;
+  let sentKeeps = 0;
   /** The Worker answered without the every-map list (deployed before milestone 33): each map is asked instead. */
   let oldList = false;
 
@@ -209,7 +223,8 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       // Closed: left on purpose (no text), or refused.
       const was = lobby !== null;
       if (text) {
-        if (joining && !was) {
+        if (quick && !was) quickFail(text);
+        else if (joining && !was) {
           list.say(text);
           list.done();
         } else hud.line('', text);
@@ -242,7 +257,7 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
     },
     back: h.back,
     errorText: lobbyErrorText,
-    suggestTitle: () => `${myName()}'s lobby`.slice(0, 24),
+    suggestTitle: () => suggestTitle(),
     every: M.listEvery,
   });
 
@@ -387,16 +402,20 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         } else hud.line('', 'Back in the lobby.');
         hud.status(lobbyChip());
         const code = lobby.code;
+        const quickly = quick !== '';
+        stopQuick();
         if (joining) {
           joining = '';
           list.done();
           list.say('');
-          void h.loadMap(map).then((ok) => {
-            if (!ok && lobby?.code === code) {
-              leave();
-              hud.line('', "Couldn't load the lobby's map.");
-            }
-          });
+          // A quick join's map is already loading or loaded (main started it with the pick).
+          if (!quickly)
+            void h.loadMap(map).then((ok) => {
+              if (!ok && lobby?.code === code) {
+                leave();
+                hud.line('', "Couldn't load the lobby's map.");
+              }
+            });
         }
         room.update();
         return;
@@ -405,6 +424,8 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         const r = m.r as Record<string, unknown> | undefined;
         if (!r) return;
         addRider(r);
+        // Alone until now, only keep-alives went out: send the pose at once.
+        hasLast = false;
         hud.line('', `${String(r.name)} joined`);
         hud.status(lobbyChip());
         room.update();
@@ -495,10 +516,59 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
   }
 
   function leave(): void {
+    stopQuick();
+    leaveLobby();
+  }
+
+  /** Leaves the lobby (or the join under way) without touching a quick join's wait. */
+  function leaveLobby(): void {
     if (!lobby && !joining) return;
     link.leave();
     endLobby();
     hud.status('');
+  }
+
+  /** Ends a quick join's wait (joined, failed or given up), so a later refusal reads as a normal one. */
+  function stopQuick(): void {
+    quick = '';
+    quickTurn++;
+    clearTimeout(quickTimer);
+    quickTimer = 0;
+  }
+
+  /** A quick join that didn't make it: leave the half-made join and say so; riding alone goes on. */
+  function quickFail(text: string): void {
+    if (!quick) return;
+    stopQuick();
+    if (joining && !lobby) leave();
+    h.toast(/alone/i.test(text) ? text : `${text} Riding alone.`);
+  }
+
+  async function quickJoin(map: string): Promise<void> {
+    // Already riding with others here: stay.
+    if (lobby && lobby.map === map && !joining) return;
+    stopQuick();
+    quick = map;
+    const turn = quickTurn;
+    quickTimer = window.setTimeout(() => quickFail("Multiplayer didn't answer in time."), M.quickJoinCap * 1000);
+    let code: string;
+    try {
+      // The list comes fullest first; two riders making a lobby at once end up in two, and later joins go to the busier one.
+      const open = (await mapLobbies(map)).find((l) => l.riders < ROOM_MAX);
+      if (turn !== quickTurn) return;
+      code = open ? open.code : (await lobbyApi<{ code: string }>('POST', '/v1/mp/create', {}, { map, title: suggestTitle(), open: true })).code;
+      if (turn !== quickTurn) return;
+    } catch (err) {
+      if (turn === quickTurn) quickFail(lobbyErrorText(err));
+      return;
+    }
+    // Leaving any lobby first closes it, which clears `joining`: set it after.
+    link.join(code);
+    joining = code;
+  }
+
+  function suggestTitle(): string {
+    return `${myName()}'s lobby`.slice(0, 24);
   }
 
   function say(raw: string): void {
@@ -534,6 +604,9 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       list.prepare(map, map ? h.mapName(map) : '');
       h.push(list);
     },
+    quickJoin(map) {
+      void quickJoin(map);
+    },
     openRoom() {
       h.push(room);
     },
@@ -559,6 +632,11 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         return;
       }
       const sending = link.state === 'joined';
+      // Milestone 38: alone in the lobby (nobody here, or only riders gone silent), nobody needs the pose: a keep-alive now and then instead.
+      let nobody = true;
+      for (const r of riders) if (!r.gone) nobody = false;
+      const keepEvery = nobody ? M.aloneKeepAlive : M.keepAlive;
+      if (nobody) hasLast = false;
       if (sending && !waits && h.currentMap() === lobby.map) {
         sampleClock += realDt;
         // After a long frame (a hitch, a tab back from hidden), start sampling afresh rather than in a burst.
@@ -568,16 +646,18 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
           sampleFromPose(taken % 2 === 0 ? a : b, pose);
           taken++;
           if (taken % M.samplesPerMessage !== 0) continue;
-          if (unchanged()) {
+          if (nobody || unchanged()) {
             keepClock += M.samplesPerMessage / M.sampleRate;
-            if (keepClock >= M.keepAlive) {
+            if (keepClock >= keepEvery) {
               keepClock = 0;
               link.sendText('k');
+              sentKeeps++;
             }
             continue;
           }
           keepClock = 0;
           link.sendBinary(encodeState(seq, a, b));
+          sentStates++;
           seq = (seq + 1) & 0xffff;
           lastB.set(b);
           hasLast = true;
@@ -585,9 +665,10 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       } else if (sending) {
         // A menu open, the map loading: still here, just not moving.
         keepClock += realDt;
-        if (keepClock >= M.keepAlive) {
+        if (keepClock >= keepEvery) {
           keepClock = 0;
           link.sendText('k');
+          sentKeeps++;
         }
       }
       const hf = h.hf();
@@ -688,6 +769,9 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       return {
         state: link.state,
         lobby,
+        quick,
+        sentStates,
+        sentKeeps,
         balls: balls.flying,
         thrownAgo: Math.round((now - thrownAt) * 10) / 10,
         riders: riders.map((r) => ({
@@ -711,9 +795,15 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       };
     },
     mapChanged(id) {
+      // A quick join for another map (picked, then another map loaded): give it up quietly.
+      if (quick && id !== quick) leave();
       if (lobby && id !== lobby.map && !joining) {
-        leave();
-        h.toast('Left the lobby');
+        // A quick join to this map is under way: it says "Joined" soon.
+        if (quick === id) leaveLobby();
+        else {
+          leave();
+          h.toast('Left the lobby');
+        }
       }
     },
   };

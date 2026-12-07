@@ -6,6 +6,8 @@ import { marketRoute, restoreHidden, type MarketEnv } from './market.ts';
 import { CLOSE, CODE_LENGTH, CODE_FORMAT, CODE_LETTERS, LIST_ALL, lobbyTitleProblem, MP_MAPS, tidyTitle } from '../../src/online/mpRules.ts';
 import { Lobbies } from './lobbies.ts';
 import { MESSAGE_MAX, quotaError, refusedSocket, Room, type LobbyMeta } from './room.ts';
+import { Stats } from './stats.ts';
+import { TAB_ID_FORMAT } from '../../src/online/statsRules.ts';
 import { beats, MemoryStore, type Row, type Store } from './store.ts';
 
 // The leaderboard API: a Cloudflare Worker between the game and Firestore,
@@ -23,6 +25,7 @@ import { beats, MemoryStore, type Row, type Store } from './store.ts';
 //   GET  /v1/look?name=              the look saved under a name, or null
 //   PUT  /v1/look   {name, outfit, skis}
 //   /v1/market...                    the marketplace (milestone 24: market.ts)
+//   GET  /v1/stats?id=&visit=1       the tracker (milestone 38: stats.ts): check in, get riding now, today, all time
 //   GET  /v1/mp/lobbies?map=         a map's open lobbies (multiplayer, milestone 27: lobbies.ts); no map: every map's (milestone 33)
 //   GET  /v1/mp/lobby?code=          one lobby's map, title and riders
 //   POST /v1/mp/create {map, title, open}   a new lobby: its code
@@ -49,9 +52,11 @@ export interface Env extends MarketEnv {
   /** Multiplayer (milestone 27): one Durable Object per lobby, and one list of open lobbies per map. */
   ROOMS: DurableObjectNamespace<Room>;
   LOBBIES: DurableObjectNamespace<Lobbies>;
+  /** The tracker (milestone 38): one object per set, `stats-live` and `stats-test`. */
+  STATS: DurableObjectNamespace<Stats>;
 }
 
-export { Lobbies, Room };
+export { Lobbies, Room, Stats };
 
 /** The local store lives as long as the dev Worker does. */
 const memory = new MemoryStore();
@@ -202,6 +207,12 @@ async function route(request: Request, env: Env, ctx: ExecutionContext | undefin
   }
 
   switch (`${request.method} ${url.pathname}`) {
+    case 'GET /v1/stats': {
+      // A GET, so the browser sends no preflight: one request a check-in.
+      const id = q.get('id') ?? '';
+      if (!TAB_ID_FORMAT.test(id)) throw new Refused(400, 'id');
+      return env.STATS.getByName(`stats-${set}`).checkIn(id, q.get('visit') === '1');
+    }
     case 'GET /v1/top': {
       const board = boardParam(q.get('board'));
       const rows = await store.top(board, count(q.get('n')));

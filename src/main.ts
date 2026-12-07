@@ -298,14 +298,33 @@ const pauseScreen = new PauseScreen({
   setWeather,
 });
 const mapSelect = new MapSelect((entry) => void loadMap(entry), () => menus.back(), { get: () => weather, set: setWeather }, (id) => openBoards(id));
+// Milestone 38: "Ride with others" is on by default and remembered. Picking a map then rides at once and quick-joins the
+// busiest open lobby there (or makes one) at the same time; anything in the way leaves the rider alone with a toast.
+mapSelect.setOthers(settings.rideWithOthers);
+mapSelect.onOthers = (on) => {
+  settings.rideWithOthers = on;
+  saveSettings(settings);
+};
 mapSelect.onLobbies = (entry) => {
+  void loadMap(entry);
   loadMultiplayer().then(
-    (m) => m.openLobbies(entry.id),
-    () => mapSelect.setError("Couldn't load multiplayer. Check the connection and try again, or ride alone."),
+    (m) => m.quickJoin(entry.id),
+    () => toast.show("Couldn't load multiplayer. Riding alone."),
   );
 };
 mapSelect.onCounts = async () => (await loadMultiplayer()).lobbyCounts();
 mapSelect.countsEvery = CONFIG.mp.listEvery;
+// Milestone 38: the title's tracker line (riding now, today, all time). Its own tiny lazy chunk, fetched now that the
+// game has started (after the first input); the day a visit last counted is kept here (storage can throw: storage.ts).
+void import('./online/stats.ts').then(
+  ({ startTracker }) =>
+    startTracker({
+      visitDay: () => readStored('visitDay.v1'),
+      setVisitDay: (day) => writeStored('visitDay.v1', day),
+      show: (text) => titleScreen.setStats(text),
+    }),
+  () => titleScreen.setStats(null),
+);
 /** Milestone 33: the Lobbies list of every map's open lobbies (the title's and pause's Lobbies); loads the multiplayer chunk only now. */
 function openAllLobbies(): void {
   loadMultiplayer().then(

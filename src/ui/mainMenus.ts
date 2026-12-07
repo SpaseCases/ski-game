@@ -88,12 +88,18 @@ export class TitleScreen extends PlankScreen {
   private readonly devNote: HTMLElement;
   private devTimer = 0;
   private devToken = 0;
+  /** Milestone 38: riding now, visitors today and all-time visits (online/stats.ts), under the description; hidden until the Worker answers. */
+  private readonly stats: HTMLElement;
 
   constructor(actions: TitleActions) {
     super('Park Laps', 'title-screen');
     this.actions = actions;
     this.sub.textContent = 'Freeskiing in a terrain park, on a big mountain, through race gates and off a big air tower.';
     this.sub.hidden = false;
+    this.stats = document.createElement('p');
+    this.stats.className = 'title-stats';
+    this.stats.hidden = true;
+    this.sub.after(this.stats);
     this.addItem('Play', actions.play);
     this.addItem('Lobbies', actions.lobbies);
     this.addItem('Locker', actions.locker);
@@ -240,6 +246,12 @@ export class TitleScreen extends PlankScreen {
     this.nameInput.value = this.actions.name();
     this.nameNote.textContent = NAME_NOTE;
     this.nameNote.classList.remove('is-problem');
+  }
+
+  /** The tracker's line, or null to hide it (the Worker can't be reached). */
+  setStats(text: string | null): void {
+    this.stats.textContent = text ?? '';
+    this.stats.hidden = text === null;
   }
 }
 

@@ -408,6 +408,20 @@ body {
   line-height: 1.45;
 }
 
+/* Milestone 38: the tracker's line under the title's description. */
+.title-stats {
+  margin: 8px 0 0;
+  color: var(--frost);
+  opacity: 0.75;
+  font-size: 13px;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.title-stats[hidden] {
+  display: none;
+}
+
 .board-foot {
   display: flex;
   flex-wrap: wrap;

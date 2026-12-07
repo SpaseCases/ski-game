@@ -1586,6 +1586,14 @@ export const CONFIG = {
     /** With nothing to send (standing still, a menu open), a keep-alive this often (s), so the others don't mark the rider away. */
     keepAlive: 2,
     /**
+     * Milestone 38: alone in a lobby (nobody else, or only riders gone silent),
+     * no poses go out, only a keep-alive this often (s), under the Worker's
+     * SILENT_CLOSE_S (90). A rider joining gets the pose at once.
+     */
+    aloneKeepAlive: 20,
+    /** Milestone 38's quick join: past this (s) with no lobby joined (the list, making one, or the socket), ride alone with a note. The map loads meanwhile. */
+    quickJoinCap: 6,
+    /**
      * Others are drawn this far behind the newest sample (s): the jitter
      * measured (the mean arrival error, times `jitterMul`) plus one message's
      * span, held between min and max. Never ahead of the newest sample.

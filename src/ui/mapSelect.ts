@@ -22,10 +22,12 @@ export class MapSelect implements Screen {
   private readonly weather: WeatherHooks;
   /** The card focused last, for the Leaderboards button. */
   private picked: MapId = MAPS[0]!.id;
-  /** "Ride with others" (milestone 27): off by default, for the visit. */
+  /** "Ride with others" (milestone 27; milestone 38: on by default and remembered, main sets it from settings). */
   private others = false;
+  /** The switch was flipped by the player (main saves it). */
+  onOthers: ((on: boolean) => void) | null = null;
   private readonly othersButton: HTMLButtonElement;
-  /** With "Ride with others" on, a pick opens the map's lobbies (main loads the multiplayer chunk). */
+  /** With "Ride with others" on, a pick quick-joins a lobby on that map and rides (milestone 38; main loads the multiplayer chunk). */
   onLobbies: ((entry: MapEntry) => void) | null = null;
   /**
    * Milestone 33: with "Ride with others" on, each map's open lobbies and the
@@ -51,11 +53,14 @@ export class MapSelect implements Screen {
     boards.className = 'board-back board-link';
     boards.textContent = 'Leaderboards';
     boards.addEventListener('click', () => onBoards(this.picked));
-    // Milestone 27: with this on, picking a map opens its lobby list instead of riding alone.
+    // Milestone 27: with this on, picking a map rides with others (milestone 38: straight into the busiest open lobby there).
     this.othersButton = document.createElement('button');
     this.othersButton.type = 'button';
     this.othersButton.className = 'board-back board-link mp-toggle';
-    this.othersButton.addEventListener('click', () => this.setOthers(!this.others));
+    this.othersButton.addEventListener('click', () => {
+      this.setOthers(!this.others);
+      this.onOthers?.(this.others);
+    });
     b.head.append(this.othersButton, boards);
     addBackButton(b.head, onBack);
 

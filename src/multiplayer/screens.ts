@@ -111,7 +111,7 @@ export class LobbyListScreen implements Screen {
     // The Lobbies list (no map): how to make one instead.
     this.makeNote = document.createElement('p');
     this.makeNote.className = 'lobby-note lobby-make-note';
-    this.makeNote.textContent = 'To make a lobby, turn on Ride with others in Map select and pick a map.';
+    this.makeNote.textContent = 'To make a lobby, pick a map in Map select with Ride with others on.';
 
     const code = document.createElement('div');
     code.className = 'lobby-make';

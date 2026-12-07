@@ -7,7 +7,9 @@
     "deploy": "wrangler deploy",
     "types": "wrangler types",
     "typecheck": "tsc",
-    "test:mp": "node test/mp.test.mjs"
+    "test": "node test/mp.test.mjs && node test/stats.test.mjs",
+    "test:mp": "node test/mp.test.mjs",
+    "test:stats": "node test/stats.test.mjs"
   },
   "devDependencies": {
     "typescript": "6.0.2",
