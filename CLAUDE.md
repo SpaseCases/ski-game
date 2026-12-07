@@ -71,3 +71,14 @@ worker/      the leaderboard Worker (Cloudflare): its own package.json, deployed
 - The leaderboard Worker is deployed by hand from `worker/` (`npm run deploy`), never by the workflow; its one secret, the service account's JSON key, is set with `wrangler secret put` and never enters the repo or a chat. It changes the live game, so ask first
 - `firestore.rules` shuts out every request but the Worker's (service-account requests skip the rules). It's deployed by hand, never by the workflow, and only once the Worker is live: `firebase deploy --only firestore:rules`. It changes the live project, so ask first. Play-tests use `?boards=test` (the `testBoards` and `testLooks` collections), never the real ones; locally, `npm run dev` in `worker/` serves an in-memory store
 - Vite's `base` is `./` (relative paths), so one build works at Pages' `/ski-game/` and at Firebase's root
+
+## Basecamp patch notes
+Whenever you finish a Park Laps update that players will notice, post its patch notes to the user's game site, Basecamp, without asking (the user's standing request, 2026-12-07). Do it once the update is pushed to `main`, so the notes never describe something players can't get yet.
+1. Basecamp is the repo `SpaseCases/site-games`, cloned at `C:\Users\Casec\Documents\site-games` (clone it there if it's missing). In that folder run `git checkout main`, then `git pull`.
+2. Open `launcher/patch-notes.mjs` and find the `'park-laps'` list inside `EXTERNAL_NOTES`. It's newest first.
+3. Add one entry at the top of that list, shaped like the others:
+   `{ date: 'YYYY-MM-DD', title: 'Short title', bullets: [ 'One plain sentence per change, in players\' words.', ] },`
+   Use today's date. The title is a few words with no "Park Laps:" in front. Use 1 to 5 bullets. Leave out developer-only tools, refactors and behind-the-scenes work. The file uses single quotes, so write apostrophes as `\'`. If there's already an entry for today, add bullets to it instead of making a second one.
+4. In the site-games folder run `node launcher/build.mjs`. It must finish with no error. If it fails, fix your entry.
+5. Commit only `launcher/patch-notes.mjs`, with a message like "Basecamp: Park Laps patch notes, <title>", then run `git push origin main`. If the push is rejected, run `git pull --rebase` and push again. Never force-push.
+6. Tell the user the title you posted. Basecamp deploys on its own a few minutes after the push.
