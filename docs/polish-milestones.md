@@ -628,7 +628,7 @@ Update GAME_DESIGN.md (the Locker's headwear) and ARCHITECTURE.md if the head's 
 
 ## Round 3: milestones 38 to 41 (planned 2026-12-07)
 
-Case's last round of small changes, planned with one question round (the answers are in "Decided on 2026-12-07" above). Each milestone is its own session. **Order:** 38 and 41 can run at the same time (they touch different code; if both change the Worker, whichever lands second deploys main's Worker). 39 must land before 40 starts. 41 and 39 both touch the market's checks (`src/online/marketRules.ts`) and the Locker, so don't run those two at the same time. Before pushing, `git pull --rebase` (another session may have pushed), rebuild, and resolve this file's Status rows by keeping every row.
+Case's last round of small changes, planned with one question round (the answers are in "Decided on 2026-12-07" above). Each milestone is its own session. **PC sessions only:** each asks questions, play-tests in a browser and deploys the Worker with its secret, none of which a cloud session can do (and this plan isn't pushed). **Order: one at a time, 38 → 41 → 39 → 40.** Each commits on main in this one folder, so two at once would pick up each other's half-done edits; run two side by side only from separate clones. 40 needs 39 merged. **Deploying, in this order:** `git pull --rebase`; `npm run build` and the Worker's `npm test` (in worker/); deploy the Worker from that tree (`cd worker && npm run deploy`), even when this milestone didn't change it, if an earlier one did and isn't deployed yet; then push main. That way the live Worker always has everything on main, and goes live before the game. Record the Worker version and the commit in the Status row.
 
 ## Milestone 38: Online by default and the player tracker
 
@@ -636,7 +636,7 @@ Model: Opus 5.5, medium (lobbies and the Worker). Start milestone 38 (Online by 
 
 Before editing src:
 
-* Check git state, and whether milestone 41 is in progress (it may change the Worker too).
+* Check git state (no other round 3 milestone in progress in this folder).
 * Read CLAUDE.md (the one online service, lazy chunks, nothing before the first input, obfuscation's `EXCLUDE`, localStorage in try/catch), ARCHITECTURE.md's "Multiplayer" and "Online leaderboards" sections (grep the heading, read the range), GAME_DESIGN.md milestone 27's budget paragraph (grep "rider-hours"), and these files: src/ui/mapSelect.ts (`others`, `setOthers`, `onLobbies`, `watchCounts`), src/main.ts (`mapSelect.onLobbies`, `loadMultiplayer`, `openAllLobbies`), src/multiplayer/index.ts (`everyLobby`, `lobbyCounts`, joining and making a lobby), src/multiplayer/screens.ts (`LobbyListScreen`), src/multiplayer/connection.ts (`lobbyApi`, `lobbyErrorText`), src/core/settings.ts, src/ui/mainMenus.ts (`TitleScreen`), src/online/api.ts, src/online/mpRules.ts, worker/src/index.ts, worker/src/lobbies.ts, worker/src/room.ts (`report`, the keep-alive), worker/wrangler.jsonc, worker/README.md.
 * Record the sim baseline (every sim tool's output stays byte-identical) and run the Worker's tests (`npm test` in worker/) to have a clean start.
 
@@ -645,6 +645,7 @@ Item 1: **online by default, quick join.**
 * "Ride with others" starts on and is remembered in settings.v1 (a save without the key reads as on). The map select's switch still turns it off, for good until turned on again.
 * With it on, picking a map joins the busiest open lobby on that map that isn't full, or makes a new open lobby there if there's none, then rides at once: no lobby list in between. The Lobbies lists (title, pause) stay for picking a lobby by hand or typing a code.
 * Blocked, offline, full today or the Worker down: ride alone on that map and say so in plain words (a toast), the way milestone 27 does. Never stop the player from riding.
+* **A time cap:** if the lobby request or the socket hasn't answered within a few seconds (a number in config.ts), ride alone with the same toast. Online is everyone's default now, so a blocked or slow `workers.dev` on a school network must never stall picking a map.
 * Two players making a lobby on an empty map at the same moment end up in two lobbies: say whether it's worth handling (for example the next quick join picks the busier one) and how.
 * **The budget:** the free plan covers about 111 rider-hours online a day for everyone together (GAME_DESIGN.md milestone 27). With everyone online by default it will run out sooner. Measure it: how many requests an hour a rider costs alone in a lobby and with others. If a rider alone in a lobby still sends poses, send only keep-alives until someone else joins (nobody needs the poses), and give the before and after numbers.
 
@@ -669,7 +670,7 @@ Check:
 * The tracker: two windows count as riding now 2; a reload the same day doesn't add a visitor; a new day (change the remembered day) does; storage blocked works.
 * The first load fetches nothing new before the first input (the network log). Embed, console clean.
 
-Update GAME_DESIGN.md (milestone 38's entry: what was built) and ARCHITECTURE.md (multiplayer and online), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker (`cd worker && npm run deploy`), then `git pull --rebase` and push main. Record the Worker version and the commit in the Status row.
+Update GAME_DESIGN.md (milestone 38's entry: what was built), ARCHITECTURE.md (multiplayer and online) and CLAUDE.md's Stack line (what the Worker does now, and that the multiplayer chunk loads with map select by default), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (pull and rebase, build and test, deploy the Worker, push main).
 
 ## Milestone 39: Carved skis, part 1: the shape
 
@@ -679,7 +680,7 @@ This part builds everything a carved ski needs except the editor (milestone 40):
 
 Before editing src:
 
-* Check git state (milestone 41 must not be in progress: both touch `marketRules.ts` and the Locker).
+* Check git state (no other round 3 milestone in progress in this folder; 38 and 41 should be on main).
 * Read CLAUDE.md, ARCHITECTURE.md's "Rendering: skier and camera" and "UI and core" parts about skis and custom slots (grep `customSkis`, `skiModel`), GAME_DESIGN.md milestones 12, 23 and 32 (grep the headings), and these files: src/core/skis.ts (`SkiModel`, `Rise`, `halfWidthAt`, `riseAt`, `aspectOf`, `drawSki`, `CUSTOM`, `skiGraphic`), src/core/customSkis.ts (`Slot`, `encode`, `parseSlot`, `lookSkisText`, `setCustomSkisText`), src/render/skiModel.ts (all of it), src/render/skierRig.ts (around `buildSkiGeometry`'s two calls near the end of the file), src/ui/skiThumb.ts, src/ui/lockerMenu.ts (the rack and `profilePath`), src/online/look.ts, src/online/marketRules.ts (`slotOk`, `SKI_GRIDS`), src/ui/marketGlue.ts, src/multiplayer/looks.ts (`PaintKit`, `sentGraphics`), worker/src/market.ts, tools/model/budget.ts.
 * Record a baseline: every sim output byte-identical (the shape is looks only); tools/model/budget.ts's numbers; and a hash of `buildSkiGeometry`'s positions and colors for every stock graphic and every painted slot, which must not change for an uncarved ski.
 
@@ -714,7 +715,7 @@ Check:
 * A carved slot survives a reload, storage blocked (for the visit), a saved look loaded back, a market share and take (`?boards=test`, local Worker), and a second window in a lobby.
 * The frame time on a production build at Low with CPU 4× looks the same with a full lobby of carved skis. Embed, console clean.
 
-Update GAME_DESIGN.md (milestone 39's entry) and ARCHITECTURE.md (the skis, the formats, what's fragile), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker if it changed, then `git pull --rebase` and push main. Record the Worker version and the commit. Write what milestone 40 needs to know (the data's shape, the dev hook, the limits) into milestone 40's section below.
+Update GAME_DESIGN.md (milestone 39's entry) and ARCHITECTURE.md (the skis, the formats, what's fragile), and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (pull and rebase, build and test, deploy the Worker, push main). Write what milestone 40 needs to know (the data's shape, the dev hook, the limits) into milestone 40's section below.
 
 ## Milestone 40: Carved skis, part 2: the Shape tab
 
@@ -748,7 +749,7 @@ Check:
 * The limits hold: carving past them does nothing; undo and reset work; the shape saves after every stroke and survives a reload.
 * Per-frame editor work measured on a production build at CPU 4× (the editor's drag must not miss frames: ARCHITECTURE.md's note on milestone 23's lag). Mobile landscape and 1366×768 fit. Embed, console clean.
 
-Update GAME_DESIGN.md (milestone 40's entry and the ski editor's description) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker only if this milestone changed it, then `git pull --rebase` and push main.
+Update GAME_DESIGN.md (milestone 40's entry and the ski editor's description) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (the Worker only if it changed since its last deploy).
 
 ## Milestone 41: Binding color
 
@@ -756,7 +757,7 @@ Model: Sonnet 5.5, medium (a small Locker addition). Start milestone 41 (Binding
 
 Before editing src:
 
-* Check git state (milestone 39 must not be in progress: both touch `marketRules.ts` and the Locker).
+* Check git state (no other round 3 milestone in progress in this folder; 38 should be on main).
 * Read CLAUDE.md, ARCHITECTURE.md's Locker and outfit notes (grep `outfit.v1`), GAME_DESIGN.md milestone 37's pack colors (the last outfit colors added, the model to copy), and these files: src/core/outfit.ts (`COLOR_PARTS`, `PACK_PARTS`, the defaults and the reader), src/render/skierRig.ts (`FIXED.binding`, `FIXED.boardBinding`, the boot and binding builders near the end of the file), src/ui/lockerMenu.ts (`paintRow`), src/online/look.ts, src/online/marketRules.ts (what an outfit may carry), worker/src/market.ts, src/multiplayer/looks.ts, src/online/limits.ts (`OUTFIT_MAX`).
 
 Build:
@@ -776,4 +777,4 @@ Check:
 * Screenshots: skis and the snowboard in the Locker preview and riding, in three colors; an old save loads with today's colors; a saved look and a market outfit (`?boards=test`, local Worker) carry it; a second window in a lobby shows it.
 * Storage blocked, embed, console clean.
 
-Update GAME_DESIGN.md (milestone 41's entry and the Locker's colors) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy the Worker if it changed, then `git pull --rebase` and push main.
+Update GAME_DESIGN.md (milestone 41's entry and the Locker's colors) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (pull and rebase, build and test, deploy the Worker, push main).
