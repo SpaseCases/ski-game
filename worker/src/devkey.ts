@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
-import { DEV_CODE_MAX, DEV_CODE_MIN } from '../../src/online/limits.ts';
+import { DEV_CODE_MAX } from '../../src/online/limits.ts';
 import { Refused, type RateLimit } from './http.ts';
 
 // The developer's code (2026-12-08: the developer can change it from the
@@ -84,10 +84,10 @@ export async function needCode(env: DevKeyEnv, code: unknown, who: string): Prom
   if (!(await devCodeOk(env, code))) throw new Refused(403, 'code');
 }
 
-/** Changes the developer's code: `code` must be the current one, `next` DEV_CODE_MIN to DEV_CODE_MAX characters with no spaces at the ends. */
+/** Changes the developer's code: `code` must be the current one, `next` 1 to DEV_CODE_MAX characters with no spaces at the ends. */
 export async function changeCode(env: DevKeyEnv, code: unknown, next: unknown, who: string): Promise<void> {
   if (env.DEV && !(await env.DEV.limit({ key: who })).success) throw new Refused(429, 'slow down');
-  if (typeof next !== 'string' || next.trim() !== next || next.length < DEV_CODE_MIN || next.length > DEV_CODE_MAX) throw new Refused(400, 'next');
+  if (typeof next !== 'string' || next.trim() !== next || next.length === 0 || next.length > DEV_CODE_MAX) throw new Refused(400, 'next');
   if (typeof code !== 'string' || code.length === 0 || code.length > DEV_CODE_MAX) throw new Refused(403, 'code');
   if (!(await env.DEVKEY.getByName('dev').change(code, next))) throw new Refused(403, 'code');
 }

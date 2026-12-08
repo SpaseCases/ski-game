@@ -2,8 +2,8 @@
 //   cd worker && npm run dev        (in one terminal; worker/.dev.vars holds DEV_CODE=<a throwaway>)
 //   DEV_CODE=<that throwaway> node test/dev.test.mjs
 // A removal needs the code and takes the name's entry off that board only;
-// a changed code works everywhere the old one did, the old one stops, a too
-// short new code is refused, and the code is put back at the end. The
+// a changed code works everywhere the old one did (a one-letter code too),
+// the old one stops, an empty new code is refused, and the code is put back at the end. The
 // code's rate limit makes it wait out a minute or two (about 2 minutes in all).
 const API = process.env.API ?? 'http://localhost:8787';
 const FIRST = process.env.DEV_CODE;
@@ -49,7 +49,7 @@ ok(await has('test-cheats'), 'the cheats board keeps its own entry');
 ok((await call('POST', '/v1/dev/remove', {}, { board: 'test', name, code: FIRST })).status === 200, 'removing a name with no entry is fine');
 
 const NEXT = `changed-${Math.random().toString(36).slice(2, 10)}`;
-ok((await call('POST', '/v1/dev/code', {}, { code: FIRST, next: 'short' })).status === 400, 'a new code under 8 characters is refused');
+ok((await call('POST', '/v1/dev/code', {}, { code: FIRST, next: '' })).status === 400, 'an empty new code is refused');
 ok((await call('POST', '/v1/dev/code', {}, { code: FIRST, next: ' padded-code ' })).status === 400, 'a new code with spaces at the ends is refused');
 ok((await call('POST', '/v1/dev/code', {}, { code: 'wrong-code-here', next: NEXT })).status === 403, 'a change with the wrong code is refused');
 ok((await call('POST', '/v1/market/dev', {}, { code: FIRST })).status === 200, 'the first code still works after the refusals');
@@ -59,7 +59,9 @@ ok((await call('POST', '/v1/market/dev', {}, { code: NEXT })).status === 200, 't
 ok((await call('POST', '/v1/dev/remove', {}, { board: 'test-cheats', name, code: NEXT })).status === 200, 'and for removals');
 ok(!(await has('test-cheats')), 'which take the cheats entry off too');
 ok((await call('GET', '/v1/dev/reset', { key: 'anything-at-all-123' })).status === 403, 'the reset route is shut without DEV_RESET');
-ok((await call('POST', '/v1/dev/code', {}, { code: NEXT, next: FIRST })).status === 200, 'the code is put back');
+ok((await call('POST', '/v1/dev/code', {}, { code: NEXT, next: 'x' })).status === 200, 'a one-letter code is taken');
+ok((await call('POST', '/v1/market/dev', {}, { code: 'x' })).status === 200, 'and works');
+ok((await call('POST', '/v1/dev/code', {}, { code: 'x', next: FIRST })).status === 200, 'the code is put back');
 ok((await call('POST', '/v1/market/dev', {}, { code: FIRST })).status === 200, 'and the first code works again');
 
 console.log(failures ? `${failures} failed` : 'all passed');

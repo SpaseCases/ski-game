@@ -3,7 +3,7 @@ import { stepWeather, type WeatherId } from '../core/weather.ts';
 import { board, plank, setHints, setPlankKeys, type Screen } from './menus.ts';
 import { setPlankWeather } from './weatherPicker.ts';
 import { isTouchScreen } from './phone.ts';
-import { DEV_CODE_MAX, DEV_CODE_MIN } from '../online/limits.ts';
+import { DEV_CODE_MAX } from '../online/limits.ts';
 
 // The two bottom screens: the title (before any map is loaded) and the pause
 // menu (Esc or P while riding). Both are a sign board of planks; the title
@@ -177,7 +177,6 @@ export class TitleScreen extends PlankScreen {
     this.changeInput.maxLength = DEV_CODE_MAX;
     this.changeInput.autocomplete = 'new-password';
     this.changeInput.spellcheck = false;
-    this.changeInput.placeholder = `${DEV_CODE_MIN}+ characters`;
     this.changeSave = document.createElement('button');
     this.changeSave.type = 'button';
     this.changeSave.className = 'dev-act';
@@ -304,8 +303,8 @@ export class TitleScreen extends PlankScreen {
   /** Save: the Worker swaps the code; on yes the new one is saved here and shows in the code box. */
   private saveChange(): void {
     const next = this.changeInput.value.trim();
-    if (next.length < DEV_CODE_MIN) {
-      this.devNote.textContent = `The new code needs at least ${DEV_CODE_MIN} characters.`;
+    if (next.length === 0) {
+      this.devNote.textContent = 'Type the new code first.';
       this.devNote.classList.add('is-problem');
       return;
     }
@@ -326,7 +325,7 @@ export class TitleScreen extends PlankScreen {
         return;
       }
       this.devNote.textContent =
-        answer === 'wrong' ? 'The Worker refused the current code, so nothing changed. Fix the code above first.' : answer === 'bad' ? `The new code needs ${DEV_CODE_MIN} to ${DEV_CODE_MAX} characters.` : "Can't reach the Worker (offline or too many tries); nothing changed.";
+        answer === 'wrong' ? 'The Worker refused the current code, so nothing changed. Fix the code above first.' : answer === 'bad' ? `The new code can be at most ${DEV_CODE_MAX} characters.` : "Can't reach the Worker (offline or too many tries); nothing changed.";
       this.devNote.classList.add('is-problem');
     });
   }
