@@ -139,6 +139,16 @@
   text-align: right;
 }
 
+/* The developer's Remove (2026-12-08): one more column. */
+.lb-rows.has-remove .lb-row {
+  grid-template-columns: 4.2em 24px minmax(0, 1fr) auto 5.6em;
+}
+
+.lb-remove {
+  min-height: 24px;
+  font-size: 12px;
+}
+
 /* The gap between the top of the board and the player's own row further down. */
 .lb-gap {
   height: 10px;
@@ -313,6 +323,10 @@
   .lb-row {
     grid-template-columns: 3.6em 22px minmax(0, 1fr) auto;
     font-size: 14px;
+  }
+
+  .lb-rows.has-remove .lb-row {
+    grid-template-columns: 3.6em 22px minmax(0, 1fr) auto 5.2em;
   }
 }
 

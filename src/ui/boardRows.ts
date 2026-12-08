@@ -6,7 +6,8 @@ import { formatTime } from './raceHud.ts';
 // The rows of a leaderboard, shared by the Leaderboards screen and the
 // finish-line board: rank, the skier's look, name and score. The top three
 // carry trail signs (double black diamond, black diamond, blue square), and
-// the player's own row is marked like a focused plank. Part of the lazy
+// the player's own row is marked like a focused plank. With the dev unlock
+// the Leaderboards screen adds a Remove to each row. Part of the lazy
 // leaderboard chunk.
 
 const MARKS: Record<number, string> = {
@@ -28,19 +29,20 @@ export function rankText(rank: number): string {
  * Fills `list` with `entries`, then `mine` under a gap if it isn't among
  * them. `myName` marks the player's row ('' for none).
  */
-export function fillRows(list: HTMLElement, kind: BoardKind, entries: readonly Entry[], myName: string, mine: Entry | null = null): void {
+export function fillRows(list: HTMLElement, kind: BoardKind, entries: readonly Entry[], myName: string, mine: Entry | null = null, onRemove: ((e: Entry) => void) | null = null): void {
   const me = myName ? nameKey(myName) : null;
-  const rows = entries.map((e) => row(kind, e, me));
+  const rows = entries.map((e) => row(kind, e, me, onRemove));
   if (mine && !entries.some((e) => nameKey(e.name) === nameKey(mine.name))) {
     const gap = document.createElement('li');
     gap.className = 'lb-gap';
     gap.setAttribute('aria-hidden', 'true');
-    rows.push(gap, row(kind, mine, me));
+    rows.push(gap, row(kind, mine, me, onRemove));
   }
+  list.classList.toggle('has-remove', onRemove !== null);
   list.replaceChildren(...rows);
 }
 
-function row(kind: BoardKind, e: Entry, me: string | null): HTMLElement {
+function row(kind: BoardKind, e: Entry, me: string | null, onRemove: ((e: Entry) => void) | null): HTMLElement {
   const li = document.createElement('li');
   li.className = 'lb-row';
   if (me !== null && nameKey(e.name) === me) li.classList.add('is-me');
@@ -62,5 +64,31 @@ function row(kind: BoardKind, e: Entry, me: string | null): HTMLElement {
   score.className = 'lb-score';
   score.textContent = scoreText(kind, e.value);
   li.append(rank, look, name, score);
+  if (onRemove) li.append(removeButton(e, onRemove));
   return li;
+}
+
+/** The developer's Remove (2026-12-08): asks twice ("Sure?"), and a click elsewhere puts it back. */
+function removeButton(e: Entry, onRemove: (e: Entry) => void): HTMLButtonElement {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'dev-act lb-remove';
+  b.textContent = 'Remove';
+  b.setAttribute('aria-label', `Remove ${e.name} from this board`);
+  b.addEventListener('click', () => {
+    if (b.classList.contains('is-armed')) {
+      b.disabled = true;
+      b.textContent = 'Removing…';
+      onRemove(e);
+    } else {
+      b.classList.add('is-armed');
+      b.textContent = 'Sure?';
+    }
+  });
+  b.addEventListener('blur', () => {
+    if (b.disabled) return;
+    b.classList.remove('is-armed');
+    b.textContent = 'Remove';
+  });
+  return b;
 }

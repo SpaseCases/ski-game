@@ -3249,8 +3249,55 @@ body {
   margin-top: 8px;
 }
 
-.dev-box[hidden] {
+.dev-box[hidden],
+.dev-change[hidden] {
   display: none;
+}
+
+/* The developer's small buttons (2026-12-08): Change code on the title, Remove on the Leaderboards. */
+.dev-act {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: var(--plank);
+  color: var(--snow);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dev-act:hover {
+  background: var(--plank-hover);
+}
+
+.dev-act:focus {
+  outline: 3px solid var(--flag);
+  outline-offset: 2px;
+}
+
+.dev-act:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.dev-act.is-armed {
+  background: var(--flag);
+  color: var(--ink);
+}
+
+/* Change code: the button under the code's note, then the new code's row with Save. */
+.dev-change-open {
+  margin-top: 8px;
+}
+
+.dev-change {
+  margin-top: 10px;
+}
+
+.dev-change .name-row .dev-act {
+  flex: none;
 }
 
 /* Controllers (milestone 26). A pad button's keycap: rounder, so hints read as buttons. */

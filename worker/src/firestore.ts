@@ -89,6 +89,11 @@ export class FirestoreStore implements Store {
     }
   }
 
+  async deleteEntry(board: string, key: string): Promise<void> {
+    // Firestore answers a delete of a document that isn't there with OK too.
+    await this.call('DELETE', `${this.documents}/${urlPath(`${this.boardsRoot}/${board}/names/${key}`)}`, undefined);
+  }
+
   async top(board: string, n: number): Promise<Row[]> {
     const docs = await this.runQuery(`${this.boardsRoot}/${board}`, {
       from: [{ collectionId: 'names' }],

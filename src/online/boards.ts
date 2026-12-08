@@ -126,3 +126,13 @@ export async function post(ref: BoardRef, name: string, value: number, look: str
   const entry = result.entry ? toEntry(result.entry) : null;
   return result.posted && entry ? { posted: true, entry } : { posted: false, entry };
 }
+
+/**
+ * The developer (2026-12-08): takes `name`'s entry off this board (the clean
+ * or the cheats list, whichever `ref` is), with the dev code. Rejects with an
+ * ApiError (403: the Worker refused the code) or when offline.
+ */
+export async function removeEntry(ref: BoardRef, name: string, code: string): Promise<void> {
+  await apiSend('POST', '/v1/dev/remove', { board: boardId(ref), name, code });
+  for (const key of cache.keys()) if (key.startsWith(`${boardId(ref)}#`)) cache.delete(key);
+}

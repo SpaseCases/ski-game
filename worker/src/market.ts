@@ -19,7 +19,8 @@ import {
   UPLOADS_PER_ADDRESS,
   UPLOADS_PER_NAME,
 } from '../../src/online/marketRules.ts';
-import { jsonBody, Refused, type RateLimit } from './http.ts';
+import { needCode, type DevKeyEnv } from './devkey.ts';
+import { jsonBody, Refused } from './http.ts';
 import type { MarketItem, MarketQuery, Store } from './store.ts';
 
 // The marketplace (milestone 24): players share outfits, garments and ski
@@ -48,14 +49,11 @@ import type { MarketItem, MarketQuery, Store } from './store.ts';
 //   POST /v1/market/restore    {id, code}  bring a hidden item back (the developer, milestone 31)
 //   POST /v1/market/dev        {code}      is the code right? (the title's dev box)
 
-export interface MarketEnv {
-  /** The developer's code (a secret: `npx wrangler secret put DEV_CODE`; locally worker/.dev.vars). */
-  DEV_CODE?: string;
+/** The developer's code (DEV_CODE, or the one set from the game) and its rate limit come from DevKeyEnv (devkey.ts). */
+export interface MarketEnv extends DevKeyEnv {
   GCP_SERVICE_ACCOUNT?: string;
   /** "off" turns the memory cache off, to test the Cache API locally. */
   MARKET_MEMORY?: string;
-  /** Tries of the code per address a minute. */
-  DEV?: RateLimit;
   /** "memory" for local play-tests (see index.ts). */
   STORE?: string;
 }
@@ -369,20 +367,6 @@ function newId(): string {
   let out = '';
   for (const b of bytes) out += ID_LETTERS[b % ID_LETTERS.length];
   return out;
-}
-
-/** Refuses unless `code` is the developer's (the DEV_CODE secret), compared in constant time, a few tries a minute per address. */
-async function needCode(env: MarketEnv, code: unknown, who: string): Promise<void> {
-  if (env.DEV && !(await env.DEV.limit({ key: who })).success) throw new Refused(429, 'slow down');
-  if (!env.DEV_CODE || typeof code !== 'string' || code.length === 0 || code.length > 200) throw new Refused(403, 'code');
-  const [a, b] = await Promise.all([sha256(env.DEV_CODE), sha256(code)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
-  if (diff !== 0) throw new Refused(403, 'code');
-}
-
-async function sha256(text: string): Promise<Uint8Array> {
-  return new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 }
 
 /**

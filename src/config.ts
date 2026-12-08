@@ -484,12 +484,19 @@ export const CONFIG = {
      * pressed up to butterPressMax s. A press with no pivot counts from
      * butterPressMin s. Popping out of a press is an ollie (tails) or a
      * nollie (tips): the air's trick is named after it and adds ollieBonus.
+     * One butter scores at most butterPointsMax (spin on as long as you like:
+     * the name keeps counting, the points stop), and only the first
+     * butterComboMax butters in a combo count; past that a butter scores
+     * nothing, adds no multiplier and doesn't top up the timer (2026-12-08:
+     * holding a tail butter and spinning forever was worth any score).
      */
     butterMin: 0.5,
     butterSpinPoints: 75,
     butterPressPoints: 50,
     butterPressMax: 3,
     butterPressMin: 0.6,
+    butterPointsMax: 4000,
+    butterComboMax: 10,
     ollieBonus: 0.25,
     /**
      * Gaps, each a trick of its own: an open gap jump cleared from its

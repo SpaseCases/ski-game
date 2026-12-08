@@ -122,3 +122,8 @@ export async function hiddenItems(code: string): Promise<HiddenItem[]> {
 export async function checkCode(code: string): Promise<void> {
   await apiSend('POST', '/v1/market/dev', { code });
 }
+
+/** The developer (2026-12-08): changes the code from `code` to `next` (rejects with a 403 when `code` isn't the current one, a 400 when `next` won't do). */
+export async function changeCode(code: string, next: string): Promise<void> {
+  await apiSend('POST', '/v1/dev/code', { code, next });
+}

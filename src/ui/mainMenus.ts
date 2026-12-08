@@ -3,6 +3,7 @@ import { stepWeather, type WeatherId } from '../core/weather.ts';
 import { board, plank, setHints, setPlankKeys, type Screen } from './menus.ts';
 import { setPlankWeather } from './weatherPicker.ts';
 import { isTouchScreen } from './phone.ts';
+import { DEV_CODE_MAX, DEV_CODE_MIN } from '../online/limits.ts';
 
 // The two bottom screens: the title (before any map is loaded) and the pause
 // menu (Esc or P while riding). Both are a sign board of planks; the title
@@ -69,6 +70,8 @@ export interface TitleActions {
   setDevCode: (code: string) => void;
   /** Asks the Worker whether it takes the code. */
   checkDevCode: (code: string) => Promise<'ok' | 'wrong' | 'offline'>;
+  /** Changes the developer's code to `next` (the saved code is the current one); on 'ok' it's saved as the code. */
+  changeDevCode: (next: string) => Promise<'ok' | 'wrong' | 'bad' | 'offline'>;
 }
 
 const NAME_NOTE = 'A nickname, not your real name. 3 to 16 letters, digits, spaces, - and _.';
@@ -88,6 +91,11 @@ export class TitleScreen extends PlankScreen {
   private readonly devNote: HTMLElement;
   private devTimer = 0;
   private devToken = 0;
+  /** Change code (2026-12-08): the button that opens it, and the new code's box with Save. */
+  private readonly changeOpen: HTMLButtonElement;
+  private readonly changeBox: HTMLElement;
+  private readonly changeInput: HTMLInputElement;
+  private readonly changeSave: HTMLButtonElement;
   /** Milestone 38: riding now, visitors today and all-time visits (online/stats.ts), under the description; hidden until the Worker answers. */
   private readonly stats: HTMLElement;
 
@@ -149,7 +157,35 @@ export class TitleScreen extends PlankScreen {
     this.devNote = document.createElement('p');
     this.devNote.className = 'name-note';
     this.devNote.setAttribute('aria-live', 'polite');
-    this.devBox.append(devRow, this.devNote);
+    // Change code: a new code typed once and saved; the Worker takes it only with the current code.
+    this.changeOpen = document.createElement('button');
+    this.changeOpen.type = 'button';
+    this.changeOpen.className = 'dev-act dev-change-open';
+    this.changeOpen.textContent = 'Change code';
+    this.changeOpen.addEventListener('click', () => this.openChange(this.changeBox.hidden !== false));
+    this.changeBox = document.createElement('div');
+    this.changeBox.className = 'dev-change';
+    this.changeBox.hidden = true;
+    const changeRow = document.createElement('label');
+    changeRow.className = 'name-row';
+    const changeLabel = document.createElement('span');
+    changeLabel.className = 'name-label';
+    changeLabel.textContent = 'New code';
+    this.changeInput = document.createElement('input');
+    this.changeInput.type = 'password';
+    this.changeInput.className = 'text-box name-input';
+    this.changeInput.maxLength = DEV_CODE_MAX;
+    this.changeInput.autocomplete = 'new-password';
+    this.changeInput.spellcheck = false;
+    this.changeInput.placeholder = `${DEV_CODE_MIN}+ characters`;
+    this.changeSave = document.createElement('button');
+    this.changeSave.type = 'button';
+    this.changeSave.className = 'dev-act';
+    this.changeSave.textContent = 'Save';
+    this.changeSave.addEventListener('click', () => this.saveChange());
+    changeRow.append(changeLabel, this.changeInput, this.changeSave);
+    this.changeBox.append(changeRow);
+    this.devBox.append(devRow, this.devNote, this.changeOpen, this.changeBox);
     box.append(row, this.nameNote, this.devBox);
     this.list.after(box);
     this.padNote = document.createElement('p');
@@ -176,6 +212,15 @@ export class TitleScreen extends PlankScreen {
 
   /** Enter in the name box keeps it and goes back to the planks (in the code box, it checks the code there too). */
   onKey(e: KeyboardEvent): boolean {
+    if (e.target === this.changeInput && e.key === 'Enter') {
+      this.saveChange();
+      return true;
+    }
+    if (e.target === this.changeInput && e.key === 'Escape') {
+      this.openChange(false);
+      this.changeOpen.focus();
+      return true;
+    }
     if (e.target === this.devInput && e.key === 'Enter') {
       this.list.querySelector('button')?.focus();
       return true;
@@ -216,6 +261,7 @@ export class TitleScreen extends PlankScreen {
             this.devInput.value = this.actions.devCode();
             this.devNote.textContent = DEV_NOTE;
             this.devNote.classList.remove('is-problem');
+            this.openChange(false);
           }
         },
         () => {},
@@ -236,8 +282,52 @@ export class TitleScreen extends PlankScreen {
     this.devNote.textContent = 'Checking…';
     void this.actions.checkDevCode(code).then((answer) => {
       if (this.devInput.value.trim() !== code) return;
-      this.devNote.textContent = answer === 'ok' ? 'Code accepted. Remove shows on marketplace items.' : answer === 'wrong' ? 'The Worker refused that code.' : "Can't check it now (offline); it's saved.";
+      this.devNote.textContent = answer === 'ok' ? 'Code accepted. Remove shows on marketplace items and leaderboard rows.' : answer === 'wrong' ? 'The Worker refused that code.' : "Can't check it now (offline); it's saved.";
       this.devNote.classList.toggle('is-problem', answer === 'wrong');
+    });
+  }
+
+  /** Shows or hides the new code's box (emptied either way). */
+  private openChange(open: boolean): void {
+    this.changeBox.hidden = !open;
+    this.changeInput.value = '';
+    this.changeSave.disabled = false;
+    this.changeOpen.setAttribute('aria-expanded', String(open));
+    this.changeOpen.textContent = open ? 'Cancel' : 'Change code';
+    if (open) {
+      this.devNote.textContent = `Type the new code, then Save. The code above must be the current one. Other computers will need the new code.`;
+      this.devNote.classList.remove('is-problem');
+      this.changeInput.focus();
+    }
+  }
+
+  /** Save: the Worker swaps the code; on yes the new one is saved here and shows in the code box. */
+  private saveChange(): void {
+    const next = this.changeInput.value.trim();
+    if (next.length < DEV_CODE_MIN) {
+      this.devNote.textContent = `The new code needs at least ${DEV_CODE_MIN} characters.`;
+      this.devNote.classList.add('is-problem');
+      return;
+    }
+    if (next === this.actions.devCode()) {
+      this.devNote.textContent = "That's the code already.";
+      this.devNote.classList.add('is-problem');
+      return;
+    }
+    this.changeSave.disabled = true;
+    this.devNote.textContent = 'Changing…';
+    this.devNote.classList.remove('is-problem');
+    void this.actions.changeDevCode(next).then((answer) => {
+      this.changeSave.disabled = false;
+      if (answer === 'ok') {
+        this.devInput.value = next;
+        this.openChange(false);
+        this.devNote.textContent = 'Code changed and saved here. The old code no longer works anywhere.';
+        return;
+      }
+      this.devNote.textContent =
+        answer === 'wrong' ? 'The Worker refused the current code, so nothing changed. Fix the code above first.' : answer === 'bad' ? `The new code needs ${DEV_CODE_MIN} to ${DEV_CODE_MAX} characters.` : "Can't reach the Worker (offline or too many tries); nothing changed.";
+      this.devNote.classList.add('is-problem');
     });
   }
 

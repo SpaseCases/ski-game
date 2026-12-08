@@ -9,7 +9,7 @@ import { MarketPanel, type MarketHooks } from '../ui/marketPanel.ts';
 import { ShareSign, SlotPicker, type ShareRequest } from '../ui/marketSigns.ts';
 import type { Screen } from '../ui/menus.ts';
 import { ApiError } from './api.ts';
-import { checkCode } from './market.ts';
+import { changeCode, checkCode } from './market.ts';
 import { boardFor, post, type BoardRef, type PostResult } from './boards.ts';
 import { encodeLook, setLookTables, type LookTables } from './look.ts';
 import { fetchLook, saveLook, type SavedLook } from './looks.ts';
@@ -39,6 +39,8 @@ export interface OnlineHooks {
   push: (screen: Screen) => void;
   /** What the marketplace needs from the game (thumbnails, Use, the outfit to share). */
   market: MarketHooks;
+  /** The developer's code while the Worker has accepted it on this computer, else '': the Leaderboards screen's Remove shows. */
+  devCode: () => string;
 }
 
 export interface Online {
@@ -63,7 +65,12 @@ export interface Online {
   openShare: (request: ShareRequest) => void;
   /** Whether the Worker takes the developer's code. */
   checkCode: (code: string) => Promise<'ok' | 'wrong' | 'offline'>;
+  /** Changes the developer's code from `code` to `next` (2026-12-08). */
+  changeCode: (code: string, next: string) => Promise<DevCodeChange>;
 }
+
+/** How changing the developer's code went: done, the current code refused, the new one refused (too short), or no answer. */
+export type DevCodeChange = 'ok' | 'wrong' | 'bad' | 'offline';
 
 export function createOnline(hooks: OnlineHooks): Online {
   setLookTables(hooks.lookTables);
@@ -71,7 +78,7 @@ export function createOnline(hooks: OnlineHooks): Online {
   const posts = new Map<string, { at: number; state: Promise<PostResult> | PostResult | 'error' }>();
   const keyOf = (ref: BoardRef): string => `${ref.board.id}${ref.cheats ? '-cheats' : ''}`;
 
-  const screen = new LeaderboardScreen(hooks.myName, hooks.back);
+  const screen = new LeaderboardScreen(hooks.myName, hooks.back, hooks.devCode);
   const finish = new FinishBoard(hooks.finishSlot, {
     myName: hooks.myName,
     postFor: (ref, since) => {
@@ -106,6 +113,11 @@ export function createOnline(hooks: OnlineHooks): Online {
       checkCode(code).then(
         () => 'ok' as const,
         (err: unknown) => (err instanceof ApiError && err.status === 403 ? ('wrong' as const) : ('offline' as const)),
+      ),
+    changeCode: (code, next) =>
+      changeCode(code, next).then(
+        () => 'ok' as const,
+        (err: unknown) => (err instanceof ApiError && err.status === 403 ? ('wrong' as const) : err instanceof ApiError && err.status === 400 ? ('bad' as const) : ('offline' as const)),
       ),
     lookPrompt: new LookPrompt(),
     fetchLook,

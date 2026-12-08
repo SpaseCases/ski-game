@@ -40,3 +40,7 @@ export const LOOK_FORMAT = /^[a-z0-9]{0,24}$/;
 /** A saved look's sizes (nine checkerboard ski slots come to about 30,000 characters). */
 export const OUTFIT_MAX = 2000;
 export const SKIS_MAX = 50000;
+
+/** The developer's code, when changed from the game (2026-12-08; worker/src/devkey.ts): 8 to 200 characters, no spaces at the ends. */
+export const DEV_CODE_MIN = 8;
+export const DEV_CODE_MAX = 200;

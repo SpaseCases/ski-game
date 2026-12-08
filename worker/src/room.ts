@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { devCodeOk, type DevKey } from './devkey.ts';
 import { nameProblem, tidyName } from '../../src/core/playerName.ts';
 import { OUTFIT_MAX } from '../../src/online/limits.ts';
 import {
@@ -44,7 +45,8 @@ const SWEEP_MS = 5_000;
 const SAVE_MS = 10_000;
 
 export interface RoomEnv {
-  DEV_CODE?: string;
+  /** The developer's code's keeper (devkey.ts): a hello with the right code gets the developer's powers. */
+  DEVKEY: DurableObjectNamespace<DevKey>;
   LOBBIES: DurableObjectNamespace<Lobbies>;
 }
 
@@ -286,7 +288,7 @@ export class Room extends DurableObject<RoomEnv> {
     if (typeof name !== 'string' || tidyName(name) !== name || (nameProblem(name) !== null && !STAND_IN_NAME.test(name))) return this.drop(ws, seat, CLOSE.bad, 'name');
     if (typeof outfit !== 'string' || outfit.length > OUTFIT_MAX || !jsonObject(outfit)) return this.drop(ws, seat, CLOSE.bad, 'outfit');
     if (typeof tok !== 'string' || !TOKEN_FORMAT.test(tok)) return this.drop(ws, seat, CLOSE.bad, 'token');
-    const dev = typeof m.dev === 'string' && (await devCode(this.env.DEV_CODE, m.dev));
+    const dev = typeof m.dev === 'string' && (await devCodeOk(this.env, m.dev));
     // The same game rejoining (a tab back from sleep): its old connection goes.
     for (const other of this.riders()) {
       const s = seatOf(other);
@@ -433,16 +435,6 @@ function jsonObject(text: string): boolean {
   } catch {
     return false;
   }
-}
-
-/** Whether `code` is the developer's (the DEV_CODE secret), compared in constant time. */
-async function devCode(secret: string | undefined, code: string): Promise<boolean> {
-  if (!secret || code.length === 0 || code.length > 200) return false;
-  const hash = async (t: string): Promise<Uint8Array> => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)));
-  const [a, b] = await Promise.all([hash(secret), hash(code)]);
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
-  return diff === 0;
 }
 
 /** The sequence number an echo test message carries ("q"), or -1. */

@@ -272,6 +272,20 @@ const titleScreen = new TitleScreen({
         devAnswer(code, r);
         return r;
       }),
+  // 2026-12-08: the Worker swaps the code (it needs the current one); the new one is saved here and counts as checked.
+  changeDevCode: (next) => {
+    const code = settings.devCode;
+    return loadOnline()
+      .then((o) => o.changeCode(code, next), () => 'offline' as const)
+      .then((r) => {
+        if (r === 'ok') {
+          settings.devCode = next;
+          saveSettings(settings);
+          devAnswer(next, 'ok');
+        }
+        return r;
+      });
+  },
 });
 const pauseScreen = new PauseScreen({
   resume: closeMenus,
@@ -679,6 +693,7 @@ function loadOnline(): Promise<Online> {
           devCode: () => (devName ? settings.devCode : ''),
           myName: () => settings.name,
         },
+        devCode: () => (devUnlocked() ? settings.devCode : ''),
       });
       o.finish.setKey(mainInput(settings.bindings, settings.padBindings, 'board'));
       menus.add(o.screen);

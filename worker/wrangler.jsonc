@@ -29,8 +29,9 @@
   // Multiplayer (milestone 27): one Durable Object per room, SQLite-backed (the only kind on Workers Free).
   // One per lobby (room.ts), and one list of open lobbies per map (lobbies.ts).
   // Milestone 38: the visitor and live-player tracker (stats.ts), one object per set.
-  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LOBBIES", "class_name": "Lobbies" }, { "name": "STATS", "class_name": "Stats" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Lobbies"] }, { "tag": "v3", "new_sqlite_classes": ["Stats"] }],
+  // 2026-12-08: the developer's code as changed from the game (devkey.ts), one object, `dev`.
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }, { "name": "LOBBIES", "class_name": "Lobbies" }, { "name": "STATS", "class_name": "Stats" }, { "name": "DEVKEY", "class_name": "DevKey" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Lobbies"] }, { "tag": "v3", "new_sqlite_classes": ["Stats"] }, { "tag": "v4", "new_sqlite_classes": ["DevKey"] }],
   // Once a day: marketplace items hidden by reports a week ago come back (worker/src/market.ts restoreHidden).
   "triggers": { "crons": ["17 9 * * *"] }
 }

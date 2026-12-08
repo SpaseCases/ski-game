@@ -1,13 +1,15 @@
 import { tidyName } from '../core/playerName.ts';
-import { BOARDS, entryOf, searchNames, topEntries, type BoardRef } from '../online/boards.ts';
+import { ApiError } from '../online/api.ts';
+import { BOARDS, entryOf, removeEntry, searchNames, topEntries, type BoardRef, type Entry } from '../online/boards.ts';
 import { fillRows } from './boardRows.ts';
 import { addBackButton, board, setHints, type Screen } from './menus.ts';
 
 // The Leaderboards screen (from the title, pause and map select): one board
 // at a time, ← and → step through them, C switches Clean and Cheats, and /
 // jumps to the name search. Shows the top 10 and, when the player's name is
-// further down, their own row under a gap. Part of the lazy leaderboard
-// chunk; offline it says so and the rest of the game carries on.
+// further down, their own row under a gap. With the dev unlock each row has
+// a Remove (2026-12-08) that takes that name off the board shown. Part of the
+// lazy leaderboard chunk; offline it says so and the rest of the game carries on.
 
 const TOP = 10;
 const FOUND = 8;
@@ -34,9 +36,12 @@ export class LeaderboardScreen implements Screen {
   private token = 0;
   private searchTimer = 0;
   private readonly myName: () => string;
+  /** The developer's code while accepted, else '' (no Remove). */
+  private readonly devCode: () => string;
 
-  constructor(myName: () => string, onBack: () => void) {
+  constructor(myName: () => string, onBack: () => void, devCode: () => string = () => '') {
     this.myName = myName;
+    this.devCode = devCode;
     const b = board('Leaderboards', 'leaderboards-screen');
     this.el = b.el;
     addBackButton(b.head, onBack);
@@ -168,17 +173,18 @@ export class LeaderboardScreen implements Screen {
     this.caption.textContent = query ? `Names starting with “${query}”` : `Top ${TOP}`;
     this.status.textContent = 'Loading…';
     this.list.classList.add('is-loading');
+    const remove = this.devCode() ? (e: Entry): void => this.remove(ref, e) : null;
     try {
       const name = this.myName();
       if (query) {
         const found = await searchNames(ref, query, FOUND);
         if (token !== this.token) return;
-        fillRows(this.list, ref.board.kind, found, name);
+        fillRows(this.list, ref.board.kind, found, name, null, remove);
         this.status.textContent = found.length ? '' : `No names on this board start with “${query}”.`;
       } else {
         const [top, mine] = await Promise.all([topEntries(ref, TOP), name ? entryOf(ref, name) : Promise.resolve(null)]);
         if (token !== this.token) return;
-        fillRows(this.list, ref.board.kind, top, name, mine);
+        fillRows(this.list, ref.board.kind, top, name, mine, remove);
         this.status.textContent = top.length ? '' : ref.cheats ? 'No scores with cheats on yet.' : 'No scores yet: be the first.';
       }
     } catch {
@@ -188,6 +194,26 @@ export class LeaderboardScreen implements Screen {
     } finally {
       if (token === this.token) this.list.classList.remove('is-loading');
     }
+  }
+
+  /** The developer's Remove: takes `e` off the board shown, then shows the board again with a note. */
+  private remove(ref: BoardRef, e: Entry): void {
+    const code = this.devCode();
+    if (!code) return;
+    removeEntry(ref, e.name, code).then(
+      () => {
+        void this.load().then(() => {
+          if (this.ref.board === ref.board && this.ref.cheats === ref.cheats) this.status.textContent = `Removed ${e.name} from ${ref.board.title}${ref.cheats ? ' (cheats)' : ''}.`;
+        });
+      },
+      (err: unknown) => {
+        const why = err instanceof ApiError && err.status === 403 ? 'The Worker refused the dev code.' : err instanceof ApiError && err.status === 429 ? 'Too many tries: wait a minute.' : OFFLINE_TEXT;
+        // The board again (the Remove buttons back), then why nothing was removed.
+        void this.load().then(() => {
+          if (this.ref.board === ref.board && this.ref.cheats === ref.cheats) this.status.textContent = why;
+        });
+      },
+    );
   }
 }
 

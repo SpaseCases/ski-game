@@ -118,3 +118,20 @@ kind on the free plan), bound in `wrangler.jsonc` with migrations `v1` and
   address, so keep them loose.
 - After editing `wrangler.jsonc`, run `npm run types` and commit
   `worker-configuration.d.ts`.
+
+## The developer's code from the game, and leaderboard removals (2026-12-08; changes the live game, so ask first)
+
+1. **Redeploy** (`npm run deploy`): it adds the `DevKey` Durable Object
+   (migration `v4`) and the routes `POST /v1/dev/remove` and `POST /v1/dev/code`.
+   Until then the game's Remove on leaderboard rows and Change code on the title
+   just say offline.
+2. **Changing the code** happens in the game: the title's dev box, Change code.
+   From then on only the new code works (the `DEV_CODE` secret stops being the
+   code, but stays set: it still salts the address hashes, so leave it).
+3. **Forgot the new code?** Put the `DEV_CODE` secret back in charge:
+   `npx wrangler secret put DEV_RESET` (any 16+ characters), `npm run deploy`,
+   open `https://parklaps-api.parklaps-api.workers.dev/v1/dev/reset?set=live&key=<that value>`
+   once, then `npx wrangler secret delete DEV_RESET` and `npm run deploy` again.
+4. **Check locally:** `npm run dev`, then
+   `DEV_CODE=<the code in .dev.vars> node test/dev.test.mjs` (about 2 minutes: it
+   waits out the code's rate limit).

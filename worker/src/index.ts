@@ -2,6 +2,7 @@ import { nameKey, nameProblem, tidyName } from '../../src/core/playerName.ts';
 import { boardKind, LIST_MAX, LOOK_FORMAT, OUTFIT_MAX, RANK_LIMIT, SKIS_MAX, valueInRange } from '../../src/online/limits.ts';
 import { FirestoreStore } from './firestore.ts';
 import { jsonBody, Refused, type RateLimit } from './http.ts';
+import { changeCode, DevKey, needCode } from './devkey.ts';
 import { marketRoute, restoreHidden, type MarketEnv } from './market.ts';
 import { CLOSE, CODE_LENGTH, CODE_FORMAT, CODE_LETTERS, LIST_ALL, lobbyTitleProblem, MP_MAPS, tidyTitle } from '../../src/online/mpRules.ts';
 import { Lobbies } from './lobbies.ts';
@@ -25,6 +26,9 @@ import { beats, MemoryStore, type Row, type Store } from './store.ts';
 //   GET  /v1/look?name=              the look saved under a name, or null
 //   PUT  /v1/look   {name, outfit, skis}
 //   /v1/market...                    the marketplace (milestone 24: market.ts)
+//   POST /v1/dev/remove {board, name, code}   delete a name's entry from a board (the developer, 2026-12-08)
+//   POST /v1/dev/code   {code, next}          change the developer's code (devkey.ts)
+//   GET  /v1/dev/reset?key=          forget the changed code (only while the DEV_RESET secret is set)
 //   GET  /v1/stats?id=&visit=1       the tracker (milestone 38: stats.ts): check in, get riding now, today, all time
 //   GET  /v1/mp/lobbies?map=         a map's open lobbies (multiplayer, milestone 27: lobbies.ts); no map: every map's (milestone 33)
 //   GET  /v1/mp/lobby?code=          one lobby's map, title and riders
@@ -54,9 +58,11 @@ export interface Env extends MarketEnv {
   LOBBIES: DurableObjectNamespace<Lobbies>;
   /** The tracker (milestone 38): one object per set, `stats-live` and `stats-test`. */
   STATS: DurableObjectNamespace<Stats>;
+  /** Set only to recover a forgotten changed code (worker/README.md); unset otherwise. */
+  DEV_RESET?: string;
 }
 
-export { Lobbies, Room, Stats };
+export { DevKey, Lobbies, Room, Stats };
 
 /** The local store lives as long as the dev Worker does. */
 const memory = new MemoryStore();
@@ -232,6 +238,26 @@ async function route(request: Request, env: Env, ctx: ExecutionContext | undefin
     }
     case 'POST /v1/post':
       return post(store, await jsonBody(request));
+    case 'POST /v1/dev/remove': {
+      // The developer takes a name's entry off one board (the clean or the cheats list).
+      const b = await jsonBody(request);
+      await needCode(env, b.code, who);
+      const board = boardParam(b.board);
+      const name = b.name;
+      if (typeof name !== 'string' || tidyName(name) !== name || !/^[a-z0-9 _-]{1,16}$/.test(nameKey(name))) throw new Refused(400, 'name');
+      await store.deleteEntry(board, nameKey(name));
+      return { ok: true };
+    }
+    case 'POST /v1/dev/code': {
+      const b = await jsonBody(request);
+      await changeCode(env, b.code, b.next, who);
+      return { ok: true };
+    }
+    case 'GET /v1/dev/reset': {
+      if (!env.DEV_RESET || env.DEV_RESET.length < 16 || q.get('key') !== env.DEV_RESET) throw new Refused(403, 'code');
+      await env.DEVKEY.getByName('dev').reset();
+      return { ok: true, note: 'The DEV_CODE secret is the code again. Now delete DEV_RESET and redeploy.' };
+    }
     case 'GET /v1/look': {
       const look = await store.look(nameKey(nameParam(q.get('name'), false)));
       return { look };

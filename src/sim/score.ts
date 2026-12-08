@@ -179,6 +179,8 @@ export interface ScoreState {
   /** Events made so far (readers keep their own count of those seen). */
   seq: number;
   readonly counts: Map<string, number>;
+  /** Butters counted in the live combo (at most CONFIG.score.butterComboMax score). */
+  butters: number;
   readonly air: AirTrack;
   readonly rail: RailTrack;
   readonly butter: ButterTrack;
@@ -200,6 +202,7 @@ export function createScore(): ScoreState {
     events,
     seq: 0,
     counts: new Map(),
+    butters: 0,
     air: {
       active: false,
       time: 0,
@@ -444,6 +447,7 @@ function clearCombo(sc: ScoreState): void {
   sc.flow = 0;
   sc.tainted = false;
   sc.counts.clear();
+  sc.butters = 0;
 }
 
 function clearTracks(sc: ScoreState): void {
@@ -844,23 +848,31 @@ function butterName(b: ButterTrack): string {
   return b.time >= C.butterPressMin ? `${what} press` : '';
 }
 
-/** The butter in progress (for the HUD), or '' when not pressing or not counting yet. */
+/** The butter in progress (for the HUD), or '' when not pressing, not counting yet, or past the combo's butterComboMax. */
 export function liveButter(sc: ScoreState): string {
+  if (sc.active && sc.butters >= CONFIG.score.butterComboMax) return '';
   return sc.butter.active ? butterName(sc.butter) : '';
 }
 
-/** A press let go (or popped out of): a pivot of 180 or more, or a press held long enough, is a trick. */
+/**
+ * A press let go (or popped out of): a pivot of 180 or more, or a press
+ * held long enough, is a trick, worth at most butterPointsMax, and only the
+ * combo's first butterComboMax butters count.
+ */
 function endButter(sc: ScoreState): void {
   const b = sc.butter;
   b.active = false;
   const C = CONFIG.score;
   const name = butterName(b);
   if (name === '') return;
+  // Past butterComboMax butters in one combo, another one doesn't count at all.
+  if (sc.active && sc.butters >= C.butterComboMax) return;
   const deg = counted;
-  const points = (deg / 180) * C.butterSpinPoints + C.butterPressPoints * Math.min(b.time, C.butterPressMax);
+  const points = Math.min(C.butterPointsMax, (deg / 180) * C.butterSpinPoints + C.butterPressPoints * Math.min(b.time, C.butterPressMax));
   const ev = nextEvent(sc);
   ev.grabCount = 0;
   addTrick(sc, ev, name, name, points, true);
+  sc.butters++;
   ev.meters = 0;
   ev.landing = '';
   ev.switchOut = false;

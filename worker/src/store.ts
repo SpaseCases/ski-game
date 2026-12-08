@@ -112,6 +112,8 @@ export interface Store {
    * null: only if there's none yet). False when someone else wrote first.
    */
   putEntry(board: string, key: string, row: Row, version: string | null): Promise<boolean>;
+  /** Deletes a name's entry (nothing happens when there's none). */
+  deleteEntry(board: string, key: string): Promise<void>;
   /** The best `n` entries. */
   top(board: string, n: number): Promise<Row[]>;
   /** How many entries beat `value`, counted up to RANK_LIMIT. */
@@ -225,6 +227,10 @@ export class MemoryStore implements Store {
     if ((now ? String(now.version) : null) !== version) return false;
     b.set(key, { row: { ...row }, version: ++this.clock });
     return true;
+  }
+
+  async deleteEntry(board: string, key: string): Promise<void> {
+    this.board(board).delete(key);
   }
 
   async top(board: string, n: number): Promise<Row[]> {
