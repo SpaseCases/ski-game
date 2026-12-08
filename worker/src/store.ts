@@ -50,6 +50,8 @@ export interface MarketItem {
   data: string;
   /** An outfit's 16-character look (src/online/look.ts), else ''. */
   look: string;
+  /** Milestone 39: a ski item's carved shape, or an outfit's skis' (src/online/marketRules.ts shapeOk), else '' (and for items from before). */
+  shape: string;
   /** Every start of every word of the title and name, for search. */
   words: string[];
   /**

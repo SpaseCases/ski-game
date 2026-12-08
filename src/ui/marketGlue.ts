@@ -1,5 +1,5 @@
 import { BOARD_TYPES, boardType } from '../core/boards.ts';
-import { boardGear, customGraphic, customId, gearBoard, gearType, graphicFromText, setSlotText, slotText, type Gear } from '../core/customSkis.ts';
+import { boardGear, customGraphic, customId, gearBoard, gearType, graphicFromText, setSlotText, slotShapeText, slotText, type Gear } from '../core/customSkis.ts';
 import { setWearSlotText, wearCells, wearFromText, wearPalette, wearPattern, wearSlot, wearSlotText, wornOutfit } from '../core/customWear.ts';
 import { GARMENTS, isCustomPattern, outfitFrom, type Garment, type Outfit } from '../core/outfit.ts';
 import { CUSTOM_SLOTS, SKI_TYPES, skiType, type SkiId } from '../core/skis.ts';
@@ -94,7 +94,7 @@ export function marketThumb(it: MarketItem): HTMLElement {
   const canvas = document.createElement('canvas');
   if (it.kind === 'skis' || it.kind === 'board') {
     const gear = gearOf(it.kind, it.type);
-    const g = gear ? graphicFromText(gear, it.data) : null;
+    const g = gear ? graphicFromText(gear, it.data, it.shape ?? null) : null;
     if (gear && g) {
       paintUpright(canvas, gear, g);
       canvas.className = 'mk-upright';
@@ -138,7 +138,8 @@ export function slotShare(kind: SlotKind, gearOrGarment: Gear | Garment, slot: n
   const canvas = document.createElement('canvas');
   paintGear(canvas, gear, g);
   const board = gearBoard(gear);
-  return { kind: board ? 'board' : 'skis', type: board ?? gear, data, look: '', what: `${gearName(gear)}: Custom ${slot + 1}`, thumb: canvas };
+  const shape = board ? null : slotShapeText(gear, slot);
+  return { kind: board ? 'board' : 'skis', type: board ?? gear, data, look: '', ...(shape ? { shape } : {}), what: `${gearName(gear)}: Custom ${slot + 1}`, thumb: canvas };
 }
 
 /** The slot a worn custom ski or board graphic names (customId's "custom-<gear>-<n>"), or -1. */
@@ -163,7 +164,9 @@ export function outfitShare(o: Outfit): Omit<ShareRequest, 'thumb' | 'look'> {
     board: boardSlot >= 0 ? slotText(boardGear(o.board), boardSlot) : null,
   };
   const painted = [data.jacket, data.pants, data.skis, data.board].filter((x) => x).length;
-  return { kind: 'outfit', type: '', data: JSON.stringify(data), what: painted ? `Your outfit, with ${painted} painted part${painted === 1 ? '' : 's'}` : 'Your outfit' };
+  // The skis' carved shape rides on the item, not in the outfit's data (older games would read that as unreadable).
+  const shape = skiSlot >= 0 ? slotShapeText(o.ski, skiSlot) : null;
+  return { kind: 'outfit', type: '', data: JSON.stringify(data), ...(shape ? { shape } : {}), what: painted ? `Your outfit, with ${painted} painted part${painted === 1 ? '' : 's'}` : 'Your outfit' };
 }
 
 /** A free slot of that gear or garment, or (all painted) one the player picks to paint over; null when they cancel. */
@@ -188,7 +191,7 @@ export async function useItem(it: MarketItem, pick: SlotPick, h: GlueHooks): Pro
     if (!gear || !graphicFromText(gear, it.data)) throw new Error('unreadable');
     const slot = await slotFor(it.kind, gear, pick);
     if (slot === null) return null;
-    setSlotText(gear, slot, it.data);
+    setSlotText(gear, slot, it.data, it.shape ?? null);
     h.skisChanged();
     const board = gearBoard(gear);
     const o = h.outfit();
@@ -258,7 +261,7 @@ async function useOutfit(it: MarketItem, pick: SlotPick, h: GlueHooks): Promise<
       setWearSlotText(p.kind, slot, p.text);
       h.wearChanged(p.kind);
     } else {
-      setSlotText(p.gear!, slot, p.text);
+      setSlotText(p.gear!, slot, p.text, p.kind === 'skis' ? (it.shape ?? null) : null);
     }
   });
   if (at.has('skis') || at.has('board')) h.skisChanged();

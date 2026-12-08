@@ -22,7 +22,8 @@ import { setWearArt, type WearGarment } from '../render/wearPanels.ts';
 export interface PaintKit {
   customId(gear: Gear, slot: number): string;
   boardGear(id: Outfit['board']): Gear;
-  graphicFromText(gear: Gear, text: string): SkiGraphic | null;
+  /** A painted slot read; a ski's carved by its shape text (milestone 39) when it has one. */
+  graphicFromText(gear: Gear, text: string, shape?: string | null): SkiGraphic | null;
   /** A painted garment slot read, with its palette (EDIT_PALETTE's colors, then the slot's own hex colors). */
   wearFromText(garment: WearGarment, text: string): { cells: Uint8Array; trims: number[]; colors: readonly string[] } | null;
 }
@@ -114,7 +115,10 @@ export function paintedLook(outfitJson: string, skisText: string | null, n: numb
   // Skis: customSkis.v1's lists by ski type.
   const skiSlot = slotOf(o.ski, sent.ski);
   const skiText = skiSlot >= 0 ? listAt(saved[o.ski], skiSlot) : null;
-  const ski = skiText ? graphicFromText(o.ski, skiText) : null;
+  // Its carved shape (milestone 39): the `shapes` object, by ski type like the slots.
+  const shapes = saved.shapes && typeof saved.shapes === 'object' ? (saved.shapes as Record<string, unknown>) : null;
+  const shapeText = skiSlot >= 0 && shapes ? listAt(shapes[o.ski], skiSlot) : null;
+  const ski = skiText ? graphicFromText(o.ski, skiText, shapeText) : null;
   if (ski) {
     const id = `mp${n}s`;
     RIDER_GRAPHICS.set(id, { ...ski, id });

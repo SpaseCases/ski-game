@@ -17,6 +17,8 @@ export interface ShareRequest {
   type: string;
   data: string;
   look: string;
+  /** A carved ski's shape (milestone 39), on skis or an outfit wearing them. */
+  shape?: string;
   what: string;
   thumb?: HTMLElement;
 }
@@ -154,7 +156,7 @@ export class ShareSign implements Screen {
     this.note.classList.remove('is-problem');
     this.note.textContent = 'Sharing…';
     try {
-      await share({ kind: req.kind, type: req.type, title, name: this.name, data: req.data, look: req.look }, this.code);
+      await share({ kind: req.kind, type: req.type, title, name: this.name, data: req.data, look: req.look, ...(req.shape ? { shape: req.shape } : {}) }, this.code);
       this.done = true;
       this.note.textContent = 'Shared! It shows in the Market within a minute.';
       this.input.disabled = true;

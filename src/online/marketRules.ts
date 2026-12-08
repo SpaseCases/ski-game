@@ -164,6 +164,35 @@ export function slotOk(kind: 'skis' | 'board' | 'jacket' | 'pants', type: string
   return extra === undefined && size > 0 && letterOk(text[0], size) && runCount(top ?? '', size) === cells && runCount(base ?? '', size) === cells;
 }
 
+/** Fixed sizes of a carved ski's shape (core/skis.ts SHAPE_STATIONS, SHAPE_ACROSS; main checks them in dev builds). */
+export const SHAPE_STATIONS = 65;
+export const SHAPE_ACROSS = 9;
+/** A shape's text, at most this many characters (every station different, with run digits, is under it). */
+export const SHAPE_MAX = 400;
+
+/**
+ * Whether `text` is a carved ski's shape as core/customSkis.ts shapeText
+ * writes it (milestone 39): `=` or `~`, then the inside edge's depths, the
+ * outside edge's (empty after `=`), the tip's and the tail's cuts, run by
+ * run in letters, and four rocker letters, split by `/`. The game brings
+ * the numbers within the ski type's limits when it reads one.
+ */
+export function shapeOk(text: unknown): boolean {
+  if (typeof text !== 'string' || text.length > SHAPE_MAX || (text[0] !== '=' && text[0] !== '~')) return false;
+  const [inside, outside, tip, tail, rocker, extra] = text.slice(1).split('/');
+  const n = LETTERS.length;
+  return (
+    extra === undefined &&
+    runCount(inside ?? '', n) === SHAPE_STATIONS &&
+    (text[0] === '=' ? outside === '' : runCount(outside ?? '', n) === SHAPE_STATIONS) &&
+    runCount(tip ?? '', n) === SHAPE_ACROSS &&
+    runCount(tail ?? '', n) === SHAPE_ACROSS &&
+    rocker !== undefined &&
+    rocker.length === 4 &&
+    [...rocker].every((c) => letterOk(c, n))
+  );
+}
+
 /** An outfit item's data, read: null when it isn't one. */
 export interface OutfitData {
   outfit: Record<string, string | boolean>;

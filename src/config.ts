@@ -1176,6 +1176,30 @@ export const CONFIG = {
   },
 
   /**
+   * Carved skis (milestone 39): how far a custom ski slot's shape may go
+   * from its plank (straight sides at the type's widest half width, square
+   * ends, the type's length). Looks only: the stats stay the ski type's.
+   */
+  carve: {
+    /** How much of each edge may be carved away, as a share of the plank's half width (0.4: down to 60%). */
+    sideMax: 0.4,
+    /** How far (m) the tip or the tail may be cut back, at any point across it (enough for a swallowtail or a long point). */
+    endMax: 0.25,
+    /**
+     * The binding under the boot, in m from the boot's middle along the ski
+     * toward the toe and the heel (the toe piece to the brake pads, with a
+     * centimeter spare): a side can't be carved narrower than the ski type's
+     * own outline here, and no rocker starts here.
+     */
+    bindingToe: 0.3,
+    bindingHeel: 0.345,
+    /** Each rocker's height may go up to this many times the type's taller stock rocker (Park 24, Big 26, Carving 11 cm). */
+    rockerMax: 2,
+    /** A rocker starts at least this far (m) from the end of the plank. */
+    rockerEndGap: 0.05,
+  },
+
+  /**
    * Snowboards (milestone 22): like `skis`, the board multiplies these
    * numbers in their blocks above (before any cheat), in place of the ski's.
    * Three boards like the three skis (the Locker, part 2). The park

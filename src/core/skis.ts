@@ -70,6 +70,8 @@ export interface PixelArt {
 export interface SkiGraphic {
   id: string;
   name: string;
+  /** A custom ski slot's carved shape (milestone 39), already within its limits; none draws the type's own outline. */
+  shape?: SkiShape;
   /** The base's color (the underside; under baseLayers if it has them) and, if not the top sheet's edge color, the sidewalls. */
   base: string;
   sidewall?: string;
@@ -549,6 +551,226 @@ export function aspectOf(m: SkiModel): number {
   return m.length / 2 / mean;
 }
 
+// ------------------------------------------------------ the carved shape
+
+// A custom ski slot may be carved (milestone 39): starting from a plank, the
+// type's length with straight sides at its widest half width (W) and square
+// ends, each edge is carved in at stations along the ski, each end cut back
+// at points across it, and the tip and the tail each get their own rocker.
+// Both skis are alike, the right one mirrored, so the inside edges match:
+// `inside` and `outside` name the edges, not left and right. Every number is
+// a whole step (saved as one letter each, core/customSkis.ts), within
+// CONFIG.carve's limits. The shape is looks only: the stats stay the type's.
+
+/** Stations along a carved ski, tail to tip (the plank's length in 64 steps). */
+export const SHAPE_STATIONS = 65;
+/** Points across each end, outside edge to inside edge. */
+export const SHAPE_ACROSS = 9;
+/** A rocker's start and height are each 0..SHAPE_STEPS of their range. */
+export const SHAPE_STEPS = 51;
+/** Edges are carved in hundredths of W; ends cut back in half centimeters. */
+const EDGE_UNIT = 0.01;
+const CUT_UNIT = 0.005;
+
+export interface SkiShape {
+  /** Both edges alike (`outside` copies `inside`), and each end mirrored across its middle. */
+  symmetric: boolean;
+  /** Depth carved into each edge at each station (tail first), in hundredths of W. */
+  inside: Uint8Array;
+  outside: Uint8Array;
+  /** How far each end is cut back at each point across (outside edge first), in half centimeters. */
+  tipCut: Uint8Array;
+  tailCut: Uint8Array;
+  /** Each rocker's start (from the binding out to near the end) and height (flat up to the most), in steps of SHAPE_STEPS. */
+  tipStart: number;
+  tipHeight: number;
+  tailStart: number;
+  tailHeight: number;
+}
+
+/** The plank's half width (m): the type's widest. */
+export function plankHalf(m: SkiModel): number {
+  return Math.max(...m.width.map(([, hw]) => hw));
+}
+
+/** How far (m) a station is from the middle of the ski (tail -half, tip half). */
+function stationAlong(m: SkiModel, k: number): number {
+  return -m.length / 2 + (m.length * k) / (SHAPE_STATIONS - 1);
+}
+
+/** The deepest an edge may be carved at station k, in hundredths of W: CONFIG.carve.sideMax, but no deeper than the type's own outline under the binding. */
+export function sideLimit(m: SkiModel, k: number): number {
+  const most = Math.round(CONFIG.carve.sideMax / EDGE_UNIT);
+  const along = stationAlong(m, k);
+  const fromBoot = along + m.mount;
+  if (fromBoot > CONFIG.carve.bindingToe || fromBoot < -CONFIG.carve.bindingHeel) return most;
+  return Math.min(most, stockDepth(m, along));
+}
+
+/** The type's own outline at `along` as a depth into the plank, in hundredths of W. */
+function stockDepth(m: SkiModel, along: number): number {
+  return Math.max(0, Math.round((1 - halfWidthAt(m, along) / plankHalf(m)) / EDGE_UNIT));
+}
+
+/** The most an end may be cut back, in half centimeters. */
+export function cutLimit(): number {
+  return Math.round(CONFIG.carve.endMax / CUT_UNIT);
+}
+
+/** A rocker's range on this type: where it may start (m from the middle), how high it may go (m), and its curve's power. */
+export function rockerRange(m: SkiModel, end: 'tip' | 'tail'): { startMin: number; startMax: number; heightMax: number; power: number } {
+  const half = m.length / 2;
+  const startMin = end === 'tip' ? CONFIG.carve.bindingToe - m.mount : CONFIG.carve.bindingHeel + m.mount;
+  const own = m[end];
+  const other = m[end === 'tip' ? 'tail' : 'tip'];
+  return {
+    startMin,
+    startMax: Math.max(startMin, half - CONFIG.carve.rockerEndGap),
+    heightMax: CONFIG.carve.rockerMax * Math.max(m.tip.height, m.tail.height),
+    // A flat stock end (Carving's tail) bends like the other end.
+    power: own.height > 0 ? own.power : other.power,
+  };
+}
+
+function step(value: number, min: number, max: number): number {
+  return max > min ? Math.max(0, Math.min(SHAPE_STEPS, Math.round(((value - min) / (max - min)) * SHAPE_STEPS))) : 0;
+}
+
+function rockerSteps(m: SkiModel, s: SkiShape): void {
+  for (const end of ['tip', 'tail'] as const) {
+    const r = rockerRange(m, end);
+    s[`${end}Start`] = step(m[end].start, r.startMin, r.startMax);
+    s[`${end}Height`] = step(m[end].height, 0, r.heightMax);
+  }
+}
+
+/** A plank of this type: nothing carved, the type's own rockers. */
+export function plankShape(m: SkiModel): SkiShape {
+  const s: SkiShape = {
+    symmetric: true,
+    inside: new Uint8Array(SHAPE_STATIONS),
+    outside: new Uint8Array(SHAPE_STATIONS),
+    tipCut: new Uint8Array(SHAPE_ACROSS),
+    tailCut: new Uint8Array(SHAPE_ACROSS),
+    tipStart: 0,
+    tipHeight: 0,
+    tailStart: 0,
+    tailHeight: 0,
+  };
+  rockerSteps(m, s);
+  return s;
+}
+
+/** The type's own outline as a carved plank: its sidecut, its rounded ends cut back, its rockers. */
+export function stockShape(m: SkiModel): SkiShape {
+  const s = plankShape(m);
+  for (let k = 0; k < SHAPE_STATIONS; k++) {
+    const d = Math.min(sideLimit(m, k), stockDepth(m, stationAlong(m, k)));
+    s.inside[k] = d;
+    s.outside[k] = d;
+  }
+  // halfWidthAt rounds an end off over `round` m, never under 0.3 of its width: a point |v| across reaches the end back by round (1 - sqrt(1 - v²)).
+  for (let p = 0; p < SHAPE_ACROSS; p++) {
+    const v = Math.abs(-1 + (2 * p) / (SHAPE_ACROSS - 1));
+    for (const [cut, round] of [
+      [s.tipCut, m.tipRound],
+      [s.tailCut, m.tailRound],
+    ] as const) {
+      cut[p] = v <= 0.3 ? 0 : Math.min(cutLimit(), Math.round((round * (1 - Math.sqrt(1 - v * v))) / CUT_UNIT));
+    }
+  }
+  return s;
+}
+
+/** Brings a shape within its type's limits, in place (a saved or shared shape may come from anywhere). */
+export function clampShape(m: SkiModel, s: SkiShape): SkiShape {
+  if (s.symmetric) {
+    s.outside.set(s.inside);
+    // Each end mirrored from its outside half.
+    for (const cut of [s.tipCut, s.tailCut]) for (let p = 0; p < SHAPE_ACROSS >> 1; p++) cut[SHAPE_ACROSS - 1 - p] = cut[p]!;
+  }
+  for (let k = 0; k < SHAPE_STATIONS; k++) {
+    const most = sideLimit(m, k);
+    s.inside[k] = Math.min(s.inside[k]!, most);
+    s.outside[k] = Math.min(s.outside[k]!, most);
+  }
+  const cuts = cutLimit();
+  for (let p = 0; p < SHAPE_ACROSS; p++) {
+    s.tipCut[p] = Math.min(s.tipCut[p]!, cuts);
+    s.tailCut[p] = Math.min(s.tailCut[p]!, cuts);
+  }
+  for (const key of ['tipStart', 'tipHeight', 'tailStart', 'tailHeight'] as const) s[key] = Math.max(0, Math.min(SHAPE_STEPS, Math.round(s[key]) || 0));
+  return s;
+}
+
+/**
+ * A carved ski's outline in meters, for one ski of the pair: its half
+ * widths toward -x (`left`) and +x (`right`) at each station, where each
+ * end sits (along) at each point across from v = -1 to 1, and its rockers.
+ */
+export interface CarvedOutline {
+  half: number;
+  left: Float64Array;
+  right: Float64Array;
+  tipEnd: Float64Array;
+  tailEnd: Float64Array;
+  tip: Rise;
+  tail: Rise;
+}
+
+export function carvedOutline(m: SkiModel, s: SkiShape, side: Side): CarvedOutline {
+  const W = plankHalf(m);
+  const half = m.length / 2;
+  // The left ski's outside edge is its left (-x); the right ski's, its right.
+  const [leftEdge, rightEdge] = side < 0 ? [s.outside, s.inside] : [s.inside, s.outside];
+  const left = new Float64Array(SHAPE_STATIONS);
+  const right = new Float64Array(SHAPE_STATIONS);
+  for (let k = 0; k < SHAPE_STATIONS; k++) {
+    left[k] = W * (1 - leftEdge[k]! * EDGE_UNIT);
+    right[k] = W * (1 - rightEdge[k]! * EDGE_UNIT);
+  }
+  const tipEnd = new Float64Array(SHAPE_ACROSS);
+  const tailEnd = new Float64Array(SHAPE_ACROSS);
+  for (let p = 0; p < SHAPE_ACROSS; p++) {
+    // Point p from v = -1: the outside edge first on the left ski, the inside edge on the right.
+    const q = side < 0 ? p : SHAPE_ACROSS - 1 - p;
+    tipEnd[p] = half - s.tipCut[q]! * CUT_UNIT;
+    tailEnd[p] = -half + s.tailCut[q]! * CUT_UNIT;
+  }
+  const rise = (end: 'tip' | 'tail'): Rise => {
+    const r = rockerRange(m, end);
+    const st = s[`${end}Start`];
+    const ht = s[`${end}Height`];
+    return { start: r.startMin + ((r.startMax - r.startMin) * st) / SHAPE_STEPS, height: (r.heightMax * ht) / SHAPE_STEPS, power: r.power };
+  };
+  return { half, left, right, tipEnd, tailEnd, tip: rise('tip'), tail: rise('tail') };
+}
+
+/** The carved ski's half widths toward -x and +x (m) at `along`, into `out`. */
+export function carvedWidths(o: CarvedOutline, along: number, out: [number, number]): [number, number] {
+  const t = Math.max(0, Math.min(SHAPE_STATIONS - 1, ((along + o.half) / (2 * o.half)) * (SHAPE_STATIONS - 1)));
+  const k = Math.min(SHAPE_STATIONS - 2, Math.floor(t));
+  const f = t - k;
+  out[0] = o.left[k]! + (o.left[k + 1]! - o.left[k]!) * f;
+  out[1] = o.right[k]! + (o.right[k + 1]! - o.right[k]!) * f;
+  return out;
+}
+
+/** Where the tip's (or the tail's) end sits (along, m) at v across (-1..1), straight between the points across. */
+export function carvedEnd(o: CarvedOutline, v: number, tip: boolean): number {
+  const ends = tip ? o.tipEnd : o.tailEnd;
+  const t = Math.max(0, Math.min(SHAPE_ACROSS - 1, ((v + 1) / 2) * (SHAPE_ACROSS - 1)));
+  const p = Math.min(SHAPE_ACROSS - 2, Math.floor(t));
+  return ends[p]! + (ends[p + 1]! - ends[p]!) * (t - p);
+}
+
+/** Height (m) of the carved ski's base above flat snow at `along`. */
+export function carvedRise(o: CarvedOutline, along: number): number {
+  const r = along > 0 ? o.tip : o.tail;
+  const t = Math.max(0, (Math.abs(along) - r.start) / Math.max(1e-6, o.half - r.start));
+  return r.height * Math.min(1, t) ** r.power;
+}
+
 // ----------------------------------------------------------- the painter
 
 /**
@@ -558,6 +780,10 @@ export function aspectOf(m: SkiModel): number {
  * outline, at `pxPerM` pixels per meter, from x = 0, its middle on y = `mid`.
  */
 export function drawSki(type: { model: SkiModel }, g: SkiGraphic, side: Side, base: boolean, pxPerM: number, mid: number, put: (x: number, y: number, hex: string) => void): void {
+  if (g.shape) {
+    drawCarved(type.model, g, g.shape, side, base, pxPerM, mid, put);
+    return;
+  }
   const m = type.model;
   const half = m.length / 2;
   const aspect = aspectOf(m);
@@ -576,6 +802,37 @@ export function drawSki(type: { model: SkiModel }, g: SkiGraphic, side: Side, ba
     const hw = halfWidthAt(m, along) * pxPerM;
     for (let py = Math.ceil(mid - hw - 0.5); py < mid + hw; py++) {
       const col = Math.min(m.cols - 1, Math.max(0, Math.floor(((py + 0.5 - (mid - hw)) / (2 * hw)) * m.cols)));
+      put(px, py, (rowColors[col] ||= graphicColor(g, u, -1 + (2 * col + 1) / m.cols, aspect, side, base)));
+    }
+  }
+}
+
+const widths: [number, number] = [0, 0];
+
+/** drawSki for a carved ski: the same cells, inside its carved outline (the sides squeeze the columns; a cell past a cut end is gone). */
+function drawCarved(m: SkiModel, g: SkiGraphic, shape: SkiShape, side: Side, base: boolean, pxPerM: number, mid: number, put: (x: number, y: number, hex: string) => void): void {
+  const o = carvedOutline(m, shape, side);
+  const half = m.length / 2;
+  const aspect = aspectOf(m);
+  const w = Math.round(m.length * pxPerM);
+  const rowColors: string[] = new Array<string>(m.cols).fill('');
+  let colorsRow = -1;
+  for (let px = 0; px < w; px++) {
+    const along = -half + ((px + 0.5) / w) * m.length;
+    const row = Math.min(m.rows - 1, Math.floor(((along + half) / m.length) * m.rows));
+    const u = ((row + 0.5) / m.rows) * 2 - 1;
+    if (row !== colorsRow) {
+      colorsRow = row;
+      rowColors.fill('');
+    }
+    carvedWidths(o, along, widths);
+    const top = mid - widths[0] * pxPerM;
+    const span = (widths[0] + widths[1]) * pxPerM;
+    for (let py = Math.ceil(top - 0.5); py < top + span; py++) {
+      const t = (py + 0.5 - top) / span;
+      const v = 2 * t - 1;
+      if (along > carvedEnd(o, v, true) || along < carvedEnd(o, v, false)) continue;
+      const col = Math.min(m.cols - 1, Math.max(0, Math.floor(t * m.cols)));
       put(px, py, (rowColors[col] ||= graphicColor(g, u, -1 + (2 * col + 1) / m.cols, aspect, side, base)));
     }
   }

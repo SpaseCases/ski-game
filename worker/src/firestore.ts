@@ -340,6 +340,7 @@ function itemFields(it: MarketItem): Record<string, Value> {
     strikes: int(it.strikes),
     data: str(it.data),
     look: str(it.look),
+    shape: str(it.shape),
     words: strings(it.words),
     by: str(it.by),
   };
@@ -372,6 +373,8 @@ function toItem(doc: Doc): MarketItem | null {
     strikes: n('strikes'),
     data,
     look: s('look') ?? '',
+    // Milestone 39: items from before have none.
+    shape: s('shape') ?? '',
     words: list('words'),
     // Since 2026-11-30: items from before have none.
     by: s('by') ?? '',

@@ -7,12 +7,12 @@ import { Gamepads, type PadKind } from './core/gamepad.ts';
 import { startLoop } from './core/loop.ts';
 import { PointerOrbit } from './core/pointerOrbit.ts';
 import { bestCombo, submitCombo } from './core/bests.ts';
-import { boardGear, customId, deleteCustom, EDIT_PALETTE, OWN_COLORS, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, setCustomSkisText, type Gear } from './core/customSkis.ts';
+import { boardGear, customId, deleteCustom, EDIT_PALETTE, OWN_COLORS, gearBoard, graphicFromText, loadCustomSkis, lookSkisText, paintedSlots, presetShape, saveCustom, setCustomShape, setCustomSkisText, SHAPE_PRESETS, shapeFromText, slotShapeText, startShape, type Gear, type ShapePreset } from './core/customSkis.ts';
 import { WEAR_TRIMS, wearSize } from './render/wearPanels.ts';
 import { deleteWear, loadCustomWear, paintedWear, setWearText, wearFromText, wearJson, wearPattern, wornOutfit } from './core/customWear.ts';
 import { BOARD_TYPES, boardType, mainColor, type BoardId } from './core/boards.ts';
 import { GARMENTS, HEADWEAR, loadOutfit, LOOK_PATTERNS, outfitFrom, PALETTE, saveOutfit, type Garment, type Outfit } from './core/outfit.ts';
-import { SKI_TYPES, skiType, type SkiId } from './core/skis.ts';
+import { SHAPE_ACROSS, SHAPE_STATIONS, SKI_TYPES, skiType, type SkiId, type SkiShape } from './core/skis.ts';
 import {
   decorDensity,
   loadSettings,
@@ -707,6 +707,7 @@ if (import.meta.env.DEV) {
       if (r.WEAR_TRIM_COUNT[g] !== WEAR_TRIMS[g]) wrong.push(`${g} trims`);
     }
     if (r.PALETTE_SIZE !== EDIT_PALETTE.length) wrong.push('palette');
+    if (r.SHAPE_STATIONS !== SHAPE_STATIONS || r.SHAPE_ACROSS !== SHAPE_ACROSS) wrong.push('ski shape');
     if (r.OWN_MAX !== OWN_COLORS) wrong.push('own colors');
     if (wrong.length) console.error(`marketRules.ts is out of date: ${wrong.join(', ')}`);
   });
@@ -1517,6 +1518,36 @@ if (import.meta.env.DEV) {
         return outfit;
       },
       setOutfit,
+      /**
+       * Carved skis (milestone 39): carves a custom ski slot (by default the
+       * one worn, else Custom 1 of the worn type, which it then wears) with a
+       * preset ('plank', 'stock', 'sidecut', 'asymmetric', 'swallowtail'),
+       * shape text (core/customSkis.ts shapeText) or a SkiShape, or makes it
+       * uncarved (null); saves and repaints like painting. Returns the shape's
+       * text. carveText() reads a slot's.
+       */
+      carve: (shape: string | SkiShape | null, ski: SkiId = outfit.ski, slot?: number) => {
+        const worn = [0, 1, 2].find((s) => customId(ski, s) === outfit.skiGraphic && outfit.ski === ski);
+        const at = slot ?? worn ?? 0;
+        const next =
+          shape === null
+            ? null
+            : typeof shape !== 'string'
+              ? shape
+              : shape === 'plank' || shape === 'stock'
+                ? startShape(ski, shape)
+                : (SHAPE_PRESETS as readonly string[]).includes(shape)
+                  ? presetShape(ski, shape as ShapePreset)
+                  : shapeFromText(ski, shape);
+        if (shape !== null && !next) throw new Error('not a shape');
+        setCustomShape(ski, at, next);
+        saveCustom(ski);
+        skisDirty = true;
+        if (outfit.ski !== ski || outfit.skiGraphic !== customId(ski, at)) setOutfit({ ...outfit, ride: 'skis', ski, skiGraphic: customId(ski, at) });
+        else repaintSkis();
+        return slotShapeText(ski, at);
+      },
+      carveText: (ski: SkiId = outfit.ski, slot = 0) => slotShapeText(ski, slot),
       /** The game camera (milestone 18) and the switch the camera key makes ('chase' or 'first'). */
       gameCamera,
       setCameraView: (v: CameraView) => setCameraView(v, true),

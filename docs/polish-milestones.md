@@ -696,6 +696,8 @@ What's decided (Case, 2026-12-07):
   * **rocker:** the tip and the tail each get their own rocker (where it starts and how high, from flat to twice the stock ski's height), the same on both skis.
 * Every limit is a number in config.ts.
 
+Case's answers at the start (2026-12-07): the ends may be cut **25 cm** deep; the plank is the type's **widest point**, and the sides' 60% limit is measured **from the plank** whichever start is picked; each rocker goes up to **twice the type's taller stock end** (Park 24, Big 26, Carving 11 cm), so Carving's flat tail can rocker; game versions from before the update draw a carved ski **uncarved, in its stock outline**. Decided in the session: the sides squeeze the painted columns (as the stock sidecuts do), and only the end cuts take cells away; under the binding (toe piece to brake) a side can't be carved narrower than the type's own stock outline there, and no rocker starts under it.
+
 Build:
 
 * **The data:** a shape per slot, for example edge depths at stations along the ski (inside and outside), an end cut at points across each end (tip and tail), and the two rockers. Store it in a way old games and old saves ignore: a separate key next to customSkis.v1's slots, not a change to the slot's text, which older games, the Worker's `slotOk` and the market reject if it grows a part. Read it back with every value clamped to the limits.

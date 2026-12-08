@@ -21,6 +21,8 @@ export interface MarketItem {
   data: string;
   /** An outfit's look code (look.ts), else ''. */
   look: string;
+  /** Milestone 39: a ski item's carved shape, or an outfit's skis' (core/customSkis.ts shapeText); none when uncarved or shared before. */
+  shape?: string;
 }
 
 /** A hidden item as the developer sees it. */
@@ -68,6 +70,8 @@ export interface Share {
   name: string;
   data: string;
   look: string;
+  /** A carved ski's shape (only a Worker from milestone 39 on takes it; none when uncarved). */
+  shape?: string;
 }
 
 /** Shares an item; its new id. With the developer's code (`code`), it doesn't count against the day's caps. */

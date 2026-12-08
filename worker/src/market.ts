@@ -2,6 +2,8 @@ import { blockedText, nameKey, nameProblem, tidyName } from '../../src/core/play
 import { LOOK_FORMAT } from '../../src/online/limits.ts';
 import {
   dataOk,
+  readOutfitData,
+  shapeOk,
   dayOf,
   HIDDEN_DAYS,
   isMarketKind,
@@ -36,7 +38,7 @@ import type { MarketItem, MarketQuery, Store } from './store.ts';
 // itself, but stays in the developer's Hidden list to bring back or remove.
 //
 //   GET  /v1/market?kind=&sort=new|used&q=&after=   a page of items
-//   POST /v1/market            {kind, type, title, name, data, look}  share one
+//   POST /v1/market            {kind, type, title, name, data, look, shape?}  share one
 //   POST /v1/market/use        {id}        one more use
 //   POST /v1/market/report     {id}        a report (enough hide it)
 //   POST /v1/market/remove     {id, code}  delete it for good (the developer)
@@ -108,7 +110,7 @@ async function forget(): Promise<void> {
 
 /** What a browse answer holds of an item (not its reports or search words). */
 function wire(it: MarketItem): Record<string, unknown> {
-  return { id: it.id, kind: it.kind, type: it.type, title: it.title, name: it.name, created: it.created, uses: it.uses, data: it.data, look: it.look };
+  return { id: it.id, kind: it.kind, type: it.type, title: it.title, name: it.name, created: it.created, uses: it.uses, data: it.data, look: it.look, ...(it.shape ? { shape: it.shape } : {}) };
 }
 
 /** The answer to a market route: JSON, or a browse page's text with where it came from. */
@@ -252,6 +254,9 @@ async function upload(store: Store, b: Record<string, unknown>, address: string,
   if (typeof data !== 'string' || !dataOk(kind, type, data)) throw new Refused(400, 'data');
   const look = b.look;
   if (typeof look !== 'string' || (kind === 'outfit' ? !look || !LOOK_FORMAT.test(look) : look !== '')) throw new Refused(400, 'look');
+  // Milestone 39: a carved ski's shape, on a ski item or an outfit wearing custom skis (older games send none).
+  const shape = b.shape ?? '';
+  if (shape !== '' && (!shapeOk(shape) || !(kind === 'skis' || (kind === 'outfit' && readOutfitData(data)?.skis)))) throw new Refused(400, 'shape');
 
   const dev = b.code !== undefined;
   if (dev) await needCode(env, b.code, who);
@@ -262,7 +267,7 @@ async function upload(store: Store, b: Record<string, unknown>, address: string,
   for (let tries = 0; tries < 3; tries++) {
     const counters = await store.counters(keys);
     if (!dev && (counters[0]!.count >= UPLOADS_PER_NAME || counters[1]!.count >= UPLOADS_PER_ADDRESS)) throw new Refused(429, 'limit');
-    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, strikes: 0, data, look, words: searchWords(title, name), by: dev ? '' : address };
+    const item: MarketItem = { id: newId(), kind, type, title, name, created: now, uses: 0, reports: [], hidden: false, hiddenAt: 0, strikes: 0, data, look, shape: shape as string, words: searchWords(title, name), by: dev ? '' : address };
     if (await store.createMarketItem(item, counters)) {
       await forget();
       return { id: item.id };
