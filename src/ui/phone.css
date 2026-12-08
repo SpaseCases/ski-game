@@ -301,7 +301,8 @@ body {
   }
 
   /* Paint chips big enough for a finger: ten to a row. */
-  .paint-chips {
+  .paint-chips,
+  .paint-chips.has-stock {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 

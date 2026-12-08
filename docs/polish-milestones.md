@@ -271,7 +271,7 @@ Decided on 2026-12-07 (milestones 38 to 41, Case's last round of small changes; 
 | 38 | Online by default and the player tracker | quick join on picking a map, Ride with others on and remembered, a title line with visitors today, all-time visits and riding now | yes (the counter and check-ins) | e3bb678, pushed 2026-12-07; Worker deployed (version 28b19931) |
 | 39 | Carved skis, part 1: the shape | a carved outline and rocker per custom ski slot: saved, drawn in 3D and flat, carried in looks, lobbies and the market | yes (the market and looks take the shape) | not started |
 | 40 | Carved skis, part 2: the Shape tab | the carving tool in the ski editor: plank start, symmetric or not, ends and swallowtails, tip and tail rocker, the limits | no (unless 39 left it) | not started (after 39) |
-| 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | maybe (if the Worker checks the outfit's keys) | not started |
+| 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | no (the Worker doesn't list the outfit's keys) | committed 2026-12-07 (bindings remodelled at Case's request) |
 
 ---
 
@@ -780,3 +780,5 @@ Check:
 * Storage blocked, embed, console clean.
 
 Update GAME_DESIGN.md (milestone 41's entry and the Locker's colors) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (pull and rebase, build and test, deploy the Worker, push main).
+
+**Result (2026-12-07, PC session):** built. Case's answers: the Bindings row after Boots; buckles and ratchets stay silver; and "redo the model", so both bindings were rebuilt from parts (see GAME_DESIGN.md milestone 41). Checks: `npm run build` clean; all 16 tools/sim outputs byte-identical; tools/model clearance, boardBody, boardReach and skis byte-identical; budget: skis +288 and board +840 triangles a rider, no new draw calls (worst look 14,036). Locker: the row picks, saves to outfit.v1 and is reached by the arrow keys. An old save reads as stock; a saved look and a market outfit (`readOutfitData`) keep the color; lobbies read the outfit through `outfitFrom`. No Worker file changed, so no Worker deploy. A screenshot-only review found no flicker; its notes (the board's front read as one block, the ski heel tower too big) were fixed. Not checked: two real windows in a lobby with the local Worker, a production frame-time trace, and the lifted back foot in the board's foot push (it carries its binding off the board, as before, now a bigger one).

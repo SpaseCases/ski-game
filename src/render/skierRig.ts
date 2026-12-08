@@ -195,7 +195,7 @@ export class SkierRig {
       this.forearms.push(add(new BufferGeometry()));
       this.thighs.push(add(buildThigh(pants, side)));
       this.shins.push(add(new BufferGeometry()));
-      this.feet.push(add(buildFoot(c.boots, buildSki(outfit, side))));
+      this.feet.push(add(buildFoot(c.boots, buildSki(outfit, side), outfit.bindings)));
       this.poles.push(add(pole));
     }
     this.setShins(pants, c.boots);
@@ -233,7 +233,7 @@ export class SkierRig {
     const boots = colors(this.outfit).boots;
     this.feet.forEach((m, i) => {
       const side = i === 0 ? -1 : 1;
-      swap([m], on ? buildBoardFoot(side, boots) : buildFoot(boots, buildSki(this.outfit, side)));
+      swap([m], on ? buildBoardFoot(side, boots, this.outfit.bindings) : buildFoot(boots, buildSki(this.outfit, side), this.outfit.bindings));
     });
     swap([this.board], on ? buildBoard(this.outfit) : new BufferGeometry());
     this.board.visible = on;
@@ -262,10 +262,10 @@ export class SkierRig {
     }
     if (jacketChanged || changed('mittens')) this.setForearms(jacket, c.mittens);
     if (pantsChanged || changed('boots')) this.setShins(pants, c.boots);
-    if (changed('boots', 'ski', 'skiGraphic')) {
+    if (changed('boots', 'bindings', 'ski', 'skiGraphic')) {
       this.feet.forEach((m, i) => {
         const side = i === 0 ? -1 : 1;
-        swap([m], this.boardMode ? buildBoardFoot(side, c.boots) : buildFoot(c.boots, buildSki(next, side)));
+        swap([m], this.boardMode ? buildBoardFoot(side, c.boots, next.bindings) : buildFoot(c.boots, buildSki(next, side), next.bindings));
       });
     }
     // The hood is the jacket's colors and pattern (milestone 37).
@@ -286,7 +286,7 @@ export class SkierRig {
     const boots = colors(this.outfit).boots;
     this.feet.forEach((m, i) => {
       const side = i === 0 ? -1 : 1;
-      swap([m], buildFoot(boots, buildSki(this.outfit, side)));
+      swap([m], buildFoot(boots, buildSki(this.outfit, side), this.outfit.bindings));
     });
   }
 
@@ -2880,47 +2880,174 @@ function buildShin(w: Wear, boot: Color, side: number): BufferGeometry {
 /** Baggy park pants: thigh and knee radius, and the flared hem's. */
 const PANTS = { thigh: THIGH_RADIUS, knee: 0.116, hem: 0.132 };
 
-/** Boot (shell, sole), binding (with its heel buckle) and `ski` (from buildSki), in the foot frame (origin at the ankle). */
-function buildFoot(boot: Color, ski: BufferGeometry): BufferGeometry {
-  const parts = [
+/**
+ * Boot (shell, sole), ski binding and `ski` (from buildSki), in the foot
+ * frame (origin at the ankle, the toe toward -z, the ski's top about 0.138 m
+ * under it). Milestone 41 rebuilt the binding from parts after Case called
+ * the old three boxes bad: a toe piece (base, sloped housing, a jaw over the
+ * sole's toe, side wings and a silver release screw), the plate under the
+ * boot, and a heel piece (track, a tower with a jaw over the heel, a silver
+ * step-in lever and the brake's arms and pads). `bindings` colors the
+ * housings, jaws, wings and plate ('' keeps the stock dark ones); the base,
+ * track and brake stay dark and the screw and lever silver.
+ */
+function buildFoot(boot: Color, ski: BufferGeometry, bindings: string): BufferGeometry {
+  const color = bindings || FIXED.binding;
+  const dark = FIXED.bootSole;
+  // Under the boot the base pieces sink 2–4 mm into the ski (its top sits at -0.136 to -0.140 by type), never level with it.
+  const base = -0.142;
+  const parts: BufferGeometry[] = [
     paint(bootShell(), boot),
     paint(new BoxGeometry(0.118, 0.022, 0.33).translate(0, -0.104, -0.015), FIXED.bootSole),
-    paint(new BoxGeometry(0.09, 0.025, 0.4).translate(0, -0.1275, 0), FIXED.binding),
-    // Binding toe and heel pieces hugging the sole.
-    paint(new BoxGeometry(0.075, 0.04, 0.06).translate(0, -0.1, -0.205), FIXED.binding),
-    paint(new BoxGeometry(0.08, 0.05, 0.07).translate(0, -0.095, 0.18), FIXED.binding),
-    paint(new BoxGeometry(0.05, 0.012, 0.03).translate(0, -0.074, 0.19), FIXED.buckle),
+    // The plate under the boot, its top just under the sole's.
+    paint(new BoxGeometry(0.058, 0.0255, 0.3).translate(0, base + 0.01275, -0.02), color),
+    // Toe piece: base, the housing sloping down to the front, the jaw over the sole's toe and a wing each side of it.
+    paint(new BoxGeometry(0.066, 0.014, 0.14).translate(0, base + 0.007, -0.24), dark),
+    paint(wedge(0.062, 0.044, 0.1, 0.022, 0.05).translate(0, base + 0.014, -0.245), color),
+    paint(wedge(0.074, 0.066, 0.03, 0.018, 0.022).translate(0, -0.1, -0.19), color),
+    paint(new BoxGeometry(0.01, 0.026, 0.045).translate(-0.065, -0.104, -0.18), color),
+    paint(new BoxGeometry(0.01, 0.026, 0.045).translate(0.065, -0.104, -0.18), color),
+    paint(new CylinderGeometry(0.008, 0.008, 0.006, 6).rotateX(Math.PI / 2).translate(0, -0.113, -0.297), FIXED.buckle),
+    // Heel piece: the track, the tower (tallest at the boot), its jaw over the heel, the step-in lever rising behind.
+    paint(new BoxGeometry(0.066, 0.014, 0.18).translate(0, base + 0.007, 0.22), dark),
+    paint(wedge(0.066, 0.05, 0.11, 0.062, 0.048).translate(0, base + 0.014, 0.225), color),
+    paint(wedge(0.07, 0.064, 0.036, 0.016, 0.016).translate(0, -0.092, 0.164), color),
+    paint(new BoxGeometry(0.04, 0.008, 0.07).rotateX(-0.5).translate(0, -0.078, 0.3), FIXED.buckle),
     ski,
   ];
-  // No buckles on the boot's sides (milestone 28): under the pants' flared
-  // hem they never showed, and with the legs hidden in first person (a
-  // grab's view, level air, the dev scope) the two on the cuff, which the
-  // shin carries, were left floating beside the boot as white dots.
+  // The brake: an arm folded along each side of the track and a pad at its end.
+  for (const s of [-1, 1]) {
+    parts.push(paint(new BoxGeometry(0.007, 0.008, 0.13).translate(s * 0.0365, base + 0.008, 0.235), dark));
+    parts.push(paint(new BoxGeometry(0.012, 0.018, 0.03).translate(s * 0.04, base + 0.009, 0.3), dark));
+  }
   return merge(parts);
 }
 
 /**
  * A snowboard boot in its binding (milestone 22), in the foot frame (origin
  * at the ankle, the board's top 0.146 m under it): a softer, roomier boot
- * than the ski's, a baseplate under it, a highback behind the heel and two
- * straps over the instep and the ankle with their ratchets on the outside.
+ * than the ski's, in a binding rebuilt from parts in milestone 41: a dark
+ * floor, sidewalls, a heelcup round the heel's corners, a highback in two
+ * tiers curving round the back of the boot, an ankle strap over the instep
+ * (its sides running back to the sidewalls) and a toe strap capping the toe, with silver ratchets on the outside. `bindings`
+ * colors all but the floor and the ratchets ('' keeps the stock dark ones).
+ * Straps and walls follow bootShell's corners (it's a box, square in
+ * section), held 2 mm or more off it.
  */
-function buildBoardFoot(side: number, boot: Color): BufferGeometry {
+function buildBoardFoot(side: number, boot: Color, bindings: string): BufferGeometry {
   const drop = 0.015;
-  const parts = [
+  const color = bindings || FIXED.boardBinding;
+  const floor = -0.147;
+  // The straps a shade darker than the walls, so the front doesn't read as one block of color.
+  const strapColor = shade(new Color(color), 0.78);
+  const parts: BufferGeometry[] = [
     paint(bootShell().scale(1.06, 1.05, 1.04).translate(0, -drop, 0), boot),
     paint(new BoxGeometry(0.125, 0.024, 0.33).translate(0, -0.104 - drop, -0.015), FIXED.bootSole),
-    // Baseplate on the board, the heel cup and the highback behind the calf.
-    paint(new BoxGeometry(0.15, 0.016, 0.3).translate(0, -0.138, -0.01), FIXED.boardBinding),
-    paint(new BoxGeometry(0.15, 0.06, 0.03).translate(0, -0.105, 0.155), FIXED.boardBinding),
-    paint(new BoxGeometry(0.13, 0.2, 0.016).rotateX(0.18).translate(0, -0.02, 0.17), FIXED.boardBinding),
-    // Straps across the instep and the ankle, a little wider than the boot.
-    paint(new BoxGeometry(0.15, 0.03, 0.07).translate(0, -0.02, -0.07), FIXED.boardBinding),
-    paint(new BoxGeometry(0.15, 0.035, 0.06).translate(0, 0.045, 0.04), FIXED.boardBinding),
-    paint(new BoxGeometry(0.018, 0.026, 0.04).translate(side * 0.078, -0.02, -0.07), FIXED.ratchet),
-    paint(new BoxGeometry(0.018, 0.03, 0.04).translate(side * 0.078, 0.045, 0.04), FIXED.ratchet),
+    paint(new BoxGeometry(0.13, 0.0155, 0.32).translate(0, floor + 0.00775, -0.01), FIXED.boardBinding),
   ];
+  for (const s of [-1, 1]) parts.push(paint(wedge(0.007, 0.007, 0.27, 0.018, 0.034).translate(s * 0.068, floor, -0.005), color));
+  // The heelcup and the highback's lower tier: one wall round the heel's corners (seen from above).
+  const heel = roundedBack(0.068, 0.155, 0.02, 0.06);
+  parts.push(...wall(heel, floor, 0.07, 0.007).map((g) => paint(g, color)));
+  // The highback: wide round the heel, narrower above, its sides kept behind the pants' flared hem (0.132 m round the shin).
+  const back: BufferGeometry[] = [
+    ...wall(roundedBack(0.072, 0.158, 0.034, 0.13), -0.08, 0.1, 0.008),
+    ...wall(roundedBack(0.056, 0.158, 0.034, 0.14), 0.018, 0.09, 0.008),
+  ];
+  // Leaning a little forward from its foot, toward the calf.
+  for (const g of back) parts.push(paint(g.translate(0, 0.08, -0.158).rotateX(-0.08).translate(0, -0.08, 0.158), color));
+  // The ankle strap over the instep, just under the pants' hem, and its sides running back and down to the sidewalls.
+  const instep: [number, number][] = [
+    [-0.07, -0.03],
+    [-0.066, -0.011],
+    [0.066, -0.011],
+    [0.07, -0.03],
+  ];
+  parts.push(...strap(instep, 0.012, 0.045).map((g) => paint(g.translate(0, 0, -0.045), strapColor)));
+  for (const s of [-1, 1]) parts.push(paint(rod(new Vector3(s * 0.076, -0.028, -0.045), new Vector3(s * 0.072, -0.122, 0.06), 0.006, 0.026), strapColor));
+  // The toe strap over the toe, square-ish like the boot's toe.
+  const toe: [number, number][] = [
+    [-0.068, -0.13],
+    [-0.068, -0.03],
+    [-0.058, -0.012],
+    [0.058, -0.012],
+    [0.068, -0.03],
+    [0.068, -0.13],
+  ];
+  parts.push(...strap(toe, 0.01, 0.05).map((g) => paint(g.translate(0, 0, -0.105), strapColor)));
+  // Ratchets on the outside of each strap.
+  parts.push(paint(new BoxGeometry(0.012, 0.024, 0.032).translate(side * 0.082, -0.04, -0.045), FIXED.ratchet));
+  parts.push(paint(new BoxGeometry(0.012, 0.024, 0.036).translate(side * 0.079, -0.06, -0.105), FIXED.ratchet));
   return merge(parts);
+}
+
+/** A box whose bottom sits at y 0, `w` wide; its top narrows to `topW` and slopes from `yFront` (at -z) to `yBack` (at +z), `len` long, centred on x and z. */
+function wedge(w: number, topW: number, len: number, yFront: number, yBack: number): BufferGeometry {
+  const g = new BoxGeometry(1, 1, 1);
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) {
+    const top = p.getY(i) > 0;
+    const z = p.getZ(i);
+    p.setXYZ(i, p.getX(i) * (top ? topW : w), top ? (z < 0 ? yFront : yBack) : 0, z * len);
+  }
+  return g;
+}
+
+/** A path round the back of the heel, seen from above: up the -x side from z `z0`, round a corner of radius `r` to the back at z `zBack`, and down the +x side, `halfW` out. */
+function roundedBack(halfW: number, zBack: number, r: number, z0: number): [number, number][] {
+  const out: [number, number][] = [[-halfW, z0]];
+  const corner = (cx: number, from: number): void => {
+    for (let k = 0; k <= 3; k++) {
+      const a = from + (Math.PI / 2) * (k / 3);
+      out.push([cx + r * Math.sin(a), zBack - r + r * Math.cos(a)]);
+    }
+  };
+  corner(-halfW + r, -Math.PI / 2);
+  corner(halfW - r, 0);
+  out.push([halfW, z0]);
+  return out;
+}
+
+/** An upright wall along a path seen from above (x, z), `h` tall from `y0`, `t` thick, built outward of the path (to the left of its direction): one box a stretch, overlapping at the bends. */
+function wall(path: readonly [number, number][], y0: number, h: number, t: number): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [ax, az] = path[i]!;
+    const [bx, bz] = path[i + 1]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) continue;
+    const nx = -dz / len;
+    const nz = dx / len;
+    out.push(new BoxGeometry(len + t, h, t).rotateY(Math.atan2(-dz, dx)).translate((ax + bx) / 2 + (nx * t) / 2, y0 + h / 2, (az + bz) / 2 + (nz * t) / 2));
+  }
+  return out;
+}
+
+/** A strap across the foot along a path in its cross-section (x, y), `t` thick and `depth` long in z, built outward (up and out) of the path. */
+function strap(path: readonly [number, number][], t: number, depth: number): BufferGeometry[] {
+  const out: BufferGeometry[] = [];
+  for (let i = 0; i + 1 < path.length; i++) {
+    const [ax, ay] = path[i]!;
+    const [bx, by] = path[i + 1]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len = Math.hypot(dx, dy);
+    const nx = -dy / len;
+    const ny = dx / len;
+    out.push(new BoxGeometry(len + t, t, depth).rotateZ(Math.atan2(dy, dx)).translate((ax + bx) / 2 + (nx * t) / 2, (ay + by) / 2 + (ny * t) / 2, 0));
+  }
+  return out;
+}
+
+/** A box from `a` to `b`, `w` by `d` in section. */
+function rod(a: Vector3, b: Vector3, w: number, d: number): BufferGeometry {
+  const dir = b.clone().sub(a);
+  const len = dir.length();
+  return new BoxGeometry(w, len, d)
+    .applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), dir.normalize()))
+    .translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
 }
 
 /** The snowboard, built regular: its base on the snow at y = 0, its nose toward -X (see render/boardPoses.ts). */

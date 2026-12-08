@@ -381,6 +381,9 @@ for (const g of GARMENTS) {
 if (params.get('poles') === '0') outfit.poles = false;
 // Milestone 37: every entry with the pack on (?pack=1), for the tucks and grabs.
 if (params.get('pack') === '1') outfit.pack = true;
+// Milestone 41: the bindings' color (?bindings=ff7a1a).
+const bindings = params.get('bindings');
+if (bindings && /^[0-9a-f]{6}$/i.test(bindings)) outfit.bindings = `#${bindings}`;
 const glow = Number(params.get('glow') ?? 0);
 
 interface View {

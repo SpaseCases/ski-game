@@ -158,6 +158,7 @@ export class LockerScreen implements Screen, StageWindow {
   /** The avalanche pack (milestone 37): Off / On, and its two colors' strips (shown while it's on). */
   private readonly packButtons: HTMLButtonElement[] = [];
   private readonly packRows = new Map<PackPart, PaintRow>();
+  private bindingRow: PaintRow | null = null;
   /** Each garment's pattern tiles and second-color strip. */
   private readonly patterns = new Map<Garment, { name: HTMLElement; tiles: Map<Pattern, HTMLButtonElement>; accent: PaintRow }>();
   /** Each garment's custom slots: the pick button, its note and its thumbnail. */
@@ -313,6 +314,11 @@ export class LockerScreen implements Screen, StageWindow {
       this.rows.set(id, row);
       const garment = GARMENTS.find((g) => g.id === id);
       if (garment) this.buildPattern(panel, garment);
+      // Milestone 41: the bindings' color sits under the boots, with a Stock chip for the dark ones.
+      if (id === 'boots') {
+        this.bindingRow = paintRow('Bindings', (hex) => this.pick({ bindings: hex }), true);
+        panel.appendChild(this.bindingRow.row);
+      }
     }
 
     // Milestone 37: an avalanche airbag pack on the back, in a main and a second color.
@@ -724,6 +730,8 @@ export class LockerScreen implements Screen, StageWindow {
       r.row.classList.toggle('is-covered', hidden || own);
       r.name.textContent = hidden ? `${colorName(o[id])}, under the pumpkin` : own ? `${colorName(o[id])}, under So Faded` : colorName(o[id]);
     }
+    for (const [hex, chip] of this.bindingRow!.chips) chip.setAttribute('aria-pressed', String(o.bindings === hex));
+    this.bindingRow!.name.textContent = o.bindings ? colorName(o.bindings) : 'Stock';
     this.packButtons.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 1) === o.pack)));
     for (const { id } of PACK_PARTS) {
       const r = this.packRows.get(id)!;
@@ -858,7 +866,7 @@ interface PaintRow {
 }
 
 /** A labelled strip of paint chips, one per palette color, calling `onPick` with the color picked. */
-function paintRow(name: string, onPick: (hex: string) => void): PaintRow {
+function paintRow(name: string, onPick: (hex: string) => void, stock = false): PaintRow {
   const row = document.createElement('div');
   row.className = 'paint-row';
   row.setAttribute('role', 'group');
@@ -872,13 +880,13 @@ function paintRow(name: string, onPick: (hex: string) => void): PaintRow {
   chosen.className = 'paint-name';
   label.append(part, chosen);
   const strip = document.createElement('div');
-  strip.className = 'paint-chips';
+  strip.className = stock ? 'paint-chips has-stock' : 'paint-chips';
   const chips = new Map<string, HTMLButtonElement>();
-  for (const color of PALETTE) {
+  for (const color of stock ? [{ name: 'Stock', hex: '' }, ...PALETTE] : PALETTE) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = 'chip';
-    chip.style.setProperty('--chip', color.hex);
+    chip.className = color.hex ? 'chip' : 'chip chip-stock';
+    chip.style.setProperty('--chip', color.hex || '#1c1f25');
     chip.setAttribute('aria-label', `${name}: ${color.name}`);
     chip.title = color.name;
     chip.addEventListener('click', () => onPick(color.hex));

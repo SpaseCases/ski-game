@@ -130,6 +130,8 @@ export type Outfit = Record<ColorPart, string> & {
   pack: boolean;
   packColor: string;
   packAccent: string;
+  /** Milestone 41: the ski and snowboard bindings' color, '' for the stock dark ones (an older save). */
+  bindings: string;
 };
 
 export type Ride = 'skis' | 'board';
@@ -161,6 +163,7 @@ export const DEFAULT_OUTFIT: Readonly<Outfit> = {
   pack: false,
   packColor: '#d33a3f',
   packAccent: '#2c3037',
+  bindings: '',
 };
 /** The pack's two colors, in the Locker's order (milestone 37). */
 export type PackPart = 'packColor' | 'packAccent';
@@ -221,6 +224,8 @@ export function outfitFrom(json: string | null): Outfit {
     const v = saved[id];
     if (typeof v === 'string' && PALETTE.some((c) => c.hex === v)) out[id] = v;
   }
+  // Milestone 41's bindings color: missing, '' or unknown keeps the stock ones.
+  if (PALETTE.some((c) => c.hex === saved.bindings)) out.bindings = saved.bindings as string;
   const ski = SKI_TYPES.find((s) => s.id === saved.ski);
   if (ski) {
     out.ski = ski.id;
