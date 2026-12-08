@@ -36,7 +36,7 @@ const INCLUDE = /\/src\/(boot\.ts$|main\.ts$|poses\.ts$|ui\/.+\.ts$|online\/.+\.
  * and the shared online/mpRules.ts it reads) run every frame or every
  * message (up to 75 a second), and the socket (connection.ts) every message.
  */
-const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|wearGrid|devScope|padNav|padTesterDraw)|multiplayer\/(index|remote|riders|wire|connection|snowballs)|online\/mpRules)\.ts$/;
+const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|shapeTab|wearGrid|devScope|padNav|padTesterDraw)|multiplayer\/(index|remote|riders|wire|connection|snowballs)|online\/mpRules)\.ts$/;
 
 /** @type {import('javascript-obfuscator').ObfuscatorOptions} */
 const OPTIONS = {

@@ -3552,3 +3552,118 @@ body {
   background: var(--flag);
   color: var(--ink);
 }
+
+/* The ski editor's Paint / Shape switch and its Shape tab (milestone 40). */
+.segmented.editor-tabs {
+  display: inline-flex;
+  margin-bottom: 8px;
+}
+
+.editor-tabs .segment {
+  flex: none;
+  min-width: 7em;
+}
+
+.shape-pane {
+  display: grid;
+  gap: 12px;
+}
+
+.shape-pane[hidden] {
+  display: none;
+}
+
+.shape-bench {
+  display: grid;
+  gap: 2px;
+}
+
+.shape-top,
+.shape-side {
+  display: block;
+  touch-action: none;
+}
+
+.shape-top {
+  cursor: crosshair;
+  border-radius: 2px;
+}
+
+.shape-top:focus {
+  outline: 3px solid var(--flag);
+  outline-offset: 2px;
+}
+
+.shape-edge-label {
+  color: var(--frost);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+.shape-ruler {
+  margin: 2px 0 8px;
+}
+
+.shape-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.shape-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+}
+
+.shape-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.shape-group > .editor-label {
+  flex-basis: 100%;
+  margin-bottom: 0;
+}
+
+.shape-rockers {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 4.5em;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.shape-rockers > .shape-group {
+  grid-column: 1 / -1;
+}
+
+.shape-slider {
+  display: contents;
+  color: var(--snow);
+  font-size: 14px;
+}
+
+.shape-slider input {
+  width: 100%;
+}
+
+.shape-value {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.editor-tool.is-armed {
+  background: #b8462e;
+}
+
+@media (max-width: 900px) {
+  .shape-lower {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

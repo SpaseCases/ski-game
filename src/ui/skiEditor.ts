@@ -6,25 +6,28 @@ import {
   customId,
   customLinked,
   customPalette,
+  customShape,
   customSidewall,
   EDIT_PALETTE,
   gearBoard,
   gearType,
   saveCustom,
   setCustomLinked,
+  setCustomShape,
   setCustomSidewall,
   type Face,
   type Gear,
 } from '../core/customSkis.ts';
 import { boardGraphic } from '../core/boards.ts';
-import { skiGraphic, type Side, type SkiGraphic, type SkiId, type SkiModel } from '../core/skis.ts';
+import { carvedEnd, carvedOutline, skiGraphic, type Side, type SkiGraphic, type SkiId, type SkiModel, type SkiShape } from '../core/skis.ts';
 import { BINDINGS } from '../render/boardPoses.ts';
 import type { Rect, StageWindow } from '../render/lockerStage.ts';
 import { keycap } from './keyNames.ts';
 import { PaintGrid } from './paintGrid.ts';
 import { previewCanvas } from './lockerMenu.ts';
 import { HexColors } from './hexColors.ts';
-import { board, EDITOR_PAD_HINTS, EDITOR_PAD_KEYS, setHints, type Screen } from './menus.ts';
+import { board, EDITOR_PAD_HINTS, EDITOR_PAD_KEYS, SHAPE_PAD_HINTS, SHAPE_PAD_KEYS, setHints, type PadKeys, type Screen } from './menus.ts';
+import { cloneShape, ShapeTab } from './shapeTab.ts';
 import { paintSkis } from './skiThumb.ts';
 import { signText } from './signText.ts';
 import { menuPadY } from './phone.ts';
@@ -67,6 +70,8 @@ interface Snapshot {
   base: Uint8Array;
   sidewall: number;
   linked: boolean;
+  /** The carved shape (milestone 40), null while uncarved. */
+  shape: SkiShape | null;
 }
 /** Undo steps kept. */
 const UNDO_MAX = 60;
@@ -105,11 +110,25 @@ const HINTS = [
   [['Esc'], 'Done'],
 ] as const;
 const BOARD_HINTS = HINTS.filter(([keys]) => keys[0] !== 'V');
+/** The Shape tab's keys (milestone 40): the cursor runs round the outline. */
+const SHAPE_HINTS = [
+  [['←', '→'], 'Move round the outline'],
+  [['↓'], 'Carve'],
+  [['↑'], 'Put back'],
+  [['1', '3'], 'Brush size'],
+  [['C', 'X'], 'Carve or put back'],
+  [['S'], 'Symmetric'],
+  [['Z'], 'Undo'],
+  [['T'], 'Paint or Shape'],
+  [['Esc'], 'Done'],
+] as const;
 
 export class SkiEditorScreen implements Screen, StageWindow {
   readonly el: HTMLElement;
-  /** The pad (milestone 26): X undoes, Y takes the color under the cursor, LB / RB the color before or after. */
-  readonly padKeys = EDITOR_PAD_KEYS;
+  /** The pad (milestone 26): X undoes, Y takes the color under the cursor, LB / RB the color before or after; on the Shape tab, Y carves or puts back, LB / RB the brush. */
+  get padKeys(): PadKeys {
+    return this.tab === 'shape' ? SHAPE_PAD_KEYS : EDITOR_PAD_KEYS;
+  }
   private readonly hooks: SkiEditorHooks;
   private readonly title: HTMLElement;
   private readonly sub: HTMLElement;
@@ -149,6 +168,15 @@ export class SkiEditorScreen implements Screen, StageWindow {
   private readonly rect: Rect = { x: 0, y: 0, width: 0, height: 0 };
   /** The preview's own canvas in the window (render/lockerStage.ts present copies it in). */
   private readonly preview: CanvasRenderingContext2D | null;
+  /** Paint or Shape (milestone 40, skis only), the panes they show, and the Shape tab. */
+  private tab: 'paint' | 'shape' = 'paint';
+  private readonly tabs: HTMLElement;
+  private readonly tabButtons: HTMLButtonElement[] = [];
+  private readonly paintPane: HTMLElement;
+  private readonly shapeTab: ShapeTab;
+  /** The line under the title for each tab. */
+  private paintSub = '';
+  private shapeSub = '';
 
   private gear: Gear = 'park';
   private slot = 0;
@@ -394,10 +422,35 @@ export class SkiEditorScreen implements Screen, StageWindow {
     frame.appendChild(this.view);
 
     lower.append(palette, tools);
+    // Paint or Shape (milestone 40): the paint's switches, grid and tools, or the Shape tab.
+    this.tabs = document.createElement('div');
+    this.tabs.className = 'segmented editor-segments editor-tabs';
+    this.tabs.setAttribute('role', 'group');
+    this.tabs.setAttribute('aria-label', 'Paint or shape');
+    for (const [tab, name] of [
+      ['paint', 'Paint'],
+      ['shape', 'Shape'],
+    ] as const) {
+      const b = segment(name, '', () => this.setTab(tab));
+      this.tabs.appendChild(b);
+      this.tabButtons.push(b);
+    }
+    this.tabs.appendChild(keycap('T'));
+    this.paintPane = document.createElement('div');
+    this.paintPane.append(switches, this.bench, mid, lower);
+    this.shapeTab = new ShapeTab(
+      {
+        remember: () => this.remember(),
+        changed: () => this.changed(),
+        save: () => this.save(),
+      },
+      { count: () => this.undo.length, back: () => this.stepBack() },
+    );
+    this.shapeTab.el.hidden = true;
     // The 3D window beside the rest (above it on a narrow screen), never moving: only the rest scrolls.
     this.main = document.createElement('div');
     this.main.className = 'editor-main';
-    this.main.append(switches, this.bench, mid, lower);
+    this.main.append(this.tabs, this.paintPane, this.shapeTab.el);
     const layout = document.createElement('div');
     layout.className = 'editor-layout';
     layout.append(this.main, frame);
@@ -427,19 +480,24 @@ export class SkiEditorScreen implements Screen, StageWindow {
     this.hoverAlong = -1;
     this.undo = [];
     this.unbuilt = false;
+    this.shapeTab.open(gear, slot);
+    // A board is never carved: always its paint.
+    this.tabs.hidden = this.g.onBoard;
+    if (this.g.onBoard) this.tab = 'paint';
     const heading = this.g.onBoard ? 'Board editor' : 'Ski editor';
     this.title.replaceChildren(signText(heading));
     this.el.setAttribute('aria-label', heading);
-    this.sub.textContent = this.g.onBoard
+    this.paintSub = this.g.onBoard
       ? `Custom ${slot + 1} on the ${type.name} board. Paint the top sheet and the base; it saves as you paint.`
       : `Custom ${slot + 1} on the ${type.name} ski. Paint the top sheets and the bases, both skis alike or each its own, one at a time or side by side; it saves as you paint.`;
+    this.shapeSub = `Custom ${slot + 1} on the ${type.name} ski. Carve its outline and set its rockers, the same on both skis (the right one mirrored). It rides like the ${type.name} ski whatever its shape.`;
+    this.showTab();
     this.skiGroup.hidden = this.g.onBoard;
     this.mirrorAcrossButton.hidden = this.g.onBoard;
     this.shapeLabel.textContent = this.g.onBoard ? 'On the board' : 'On the ski';
     this.tipLabel.textContent = this.g.onBoard ? 'Nose' : 'Tip';
     this.view.setAttribute('aria-label', this.g.onBoard ? 'Your board, turning slowly' : 'Your skis, turning slowly');
     this.wallsButton.title = this.g.onBoard ? 'The board’s edges take the picked color' : 'The sidewalls and ends take the picked color';
-    setHints(this.foot, this.g.onBoard ? BOARD_HINTS : HINTS, EDITOR_PAD_HINTS);
     // The ruler's mark: where the boots stand on a ski, the bindings on a board.
     const m = this.model;
     const span = this.g.onBoard ? BINDING_SPAN : BOOT_LENGTH;
@@ -458,11 +516,13 @@ export class SkiEditorScreen implements Screen, StageWindow {
     this.hooks.shown(true);
     this.sync();
     this.layout();
-    return this.grid;
+    this.shapeTab.show(this.tab === 'shape');
+    return this.tab === 'shape' ? this.shapeTab.top : this.grid;
   }
 
   leave(): void {
     this.shown = false;
+    this.shapeTab.show(false);
     this.liftPen();
     this.endDrag();
     this.build();
@@ -491,6 +551,19 @@ export class SkiEditorScreen implements Screen, StageWindow {
       if (e.key !== 'Escape') return false;
       this.grid.focus();
       return true;
+    }
+    if (!this.g.onBoard && !e.repeat && !e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 't') {
+      this.setTab(this.tab === 'paint' ? 'shape' : 'paint');
+      return true;
+    }
+    if (this.tab === 'shape') {
+      if (this.shapeTab.onKey(e)) return true;
+      if (e.altKey || e.metaKey) return false;
+      if (e.key.toLowerCase() === 'z') {
+        this.stepBack();
+        return true;
+      }
+      return false;
     }
     const onGrid = document.activeElement === this.grid;
     if (onGrid) {
@@ -731,6 +804,7 @@ export class SkiEditorScreen implements Screen, StageWindow {
       base: customFace(this.gear, this.slot, 'base').cells.slice(),
       sidewall: customSidewall(this.gear, this.slot),
       linked: this.linked,
+      shape: ((s) => (s ? cloneShape(s) : null))(customShape(this.gear, this.slot)),
     });
     if (this.undo.length > UNDO_MAX) this.undo.shift();
     this.undoButton.disabled = false;
@@ -738,15 +812,42 @@ export class SkiEditorScreen implements Screen, StageWindow {
 
   private stepBack(): void {
     if (this.penDown || this.dragging) return;
+    this.shapeTab.flushKeys();
     const last = this.undo.pop();
     if (!last) return;
     customFace(this.gear, this.slot, 'top').cells.set(last.top);
     customFace(this.gear, this.slot, 'base').cells.set(last.base);
     setCustomSidewall(this.gear, this.slot, last.sidewall);
     setCustomLinked(this.gear, this.slot, last.linked);
+    if (!this.g.onBoard) setCustomShape(this.gear, this.slot, last.shape);
     this.changed();
     this.save();
     this.sync();
+    this.shapeTab.sync();
+  }
+
+  /** Paint or Shape: shows its pane, its hints and the pad's keys, and focuses it. */
+  private setTab(tab: 'paint' | 'shape'): void {
+    if (tab === this.tab || this.g.onBoard) return;
+    this.liftPen();
+    this.endDrag();
+    this.tab = tab;
+    this.showTab();
+    if (tab === 'shape') this.shapeTab.top.focus({ preventScroll: true });
+    else {
+      this.layout();
+      this.grid.focus({ preventScroll: true });
+    }
+  }
+
+  private showTab(): void {
+    const shape = this.tab === 'shape';
+    this.paintPane.hidden = shape;
+    this.shapeTab.el.hidden = !shape;
+    this.tabButtons.forEach((b, i) => b.setAttribute('aria-pressed', String((i === 1) === shape)));
+    this.sub.textContent = shape ? this.shapeSub : this.paintSub;
+    setHints(this.foot, shape ? SHAPE_HINTS : this.g.onBoard ? BOARD_HINTS : HINTS, shape ? SHAPE_PAD_HINTS : EDITOR_PAD_HINTS);
+    if (this.shown) this.shapeTab.show(shape);
   }
 
   private setColor(i: number): void {
@@ -897,6 +998,10 @@ export class SkiEditorScreen implements Screen, StageWindow {
   /** Sizes the grid to the bench and the true-shape ski to its box (on opening and when the window resizes). */
   private layout(): void {
     if (!this.shown) return;
+    if (this.tab === 'shape') {
+      this.shapeTab.layout();
+      return;
+    }
     const width = contentWidth(this.bench);
     // On opening, side by side when both grids fit at a readable size. The
     // strip under the grid is drawn first (a canvas not yet drawn has its
@@ -960,9 +1065,34 @@ export class SkiEditorScreen implements Screen, StageWindow {
     // The cells and lines, then where the tool would paint under the mouse and the keyboard cursor's box.
     const hover = this.dragging ? -1 : this.hoverAlong;
     this.g.draw(ctx, s, dpr, this.tool === 'pencil', hover, this.hoverX, document.activeElement === this.grid, this.along, this.x);
+    this.drawCarvedOff(ctx, s);
     const name = colorName(this.g.art.colors, cells[this.g.index(this.along, this.x)]!);
     const where = `${this.place(this.g.sideAt(this.x))}, ${this.face}`;
     this.status.textContent = `${where}: ${this.along + 1} of ${rows} along, ${this.g.colAt(this.x) + 1} of ${cols} across, ${name}`;
+  }
+
+  /** A carved ski (milestone 40): the cells past a cut end are gone, shaded over (painting them still works, and shows if the end is put back). */
+  private drawCarvedOff(ctx: CanvasRenderingContext2D, s: number): void {
+    const shape = this.g.onBoard ? null : customShape(this.gear, this.slot);
+    if (!shape) return;
+    const { rows, cols } = this;
+    const m = this.model;
+    const half = m.length / 2;
+    const skis = this.g.pair ? 2 : 1;
+    ctx.fillStyle = 'rgb(8 16 28 / 0.78)';
+    for (let k = 0; k < skis; k++) {
+      const side = this.g.pair ? k : this.g.side;
+      const o = carvedOutline(m, shape, side === 0 ? -1 : 1);
+      for (let c = 0; c < cols; c++) {
+        const v = -1 + (2 * c + 1) / cols;
+        const tip = carvedEnd(o, v, true);
+        const tail = carvedEnd(o, v, false);
+        for (let a = 0; a < rows; a++) {
+          const along = -half + ((a + 0.5) / rows) * m.length;
+          if (along > tip || along < tail) ctx.fillRect(a * s, (k * cols + c) * s, s, s);
+        }
+      }
+    }
   }
 
   /** What's painted at the cursor: the board, both skis, or one of them. */
