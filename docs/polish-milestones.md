@@ -1,4 +1,4 @@
-# Polish pass: milestones 28 to 41
+# Polish pass: milestones 28 to 43
 
 ## Cloud-built milestones waiting on review (added 2026-11-28)
 
@@ -256,6 +256,13 @@ Decided on 2026-12-07 (milestones 38 to 41, Case's last round of small changes; 
 - **Binding color (41):** one color, picked in the Locker.
 - **Deploy:** Case approved pushing and deploying the Worker for these milestones once each is built and checked: deploy the Worker first, then push main.
 
+Decided on 2026-12-08 (milestones 42 and 43, round 4; Case: "This is the last major change, only bug fixes after this"):
+- **After round 4, only bug fixes.** No new features unless Case asks for one by name.
+- **Carving gets finer (42):** the Shape tab's knife makes fine details and round corners too hard. Build a pixel carver "or something else" that does them well (the session finds out whether the tool or the data's resolution is at fault, then offers designs). **Camber** joins the same milestone: it edits the same files and the same saved shape, so one format change and one Worker deploy cover both.
+- **Optimization pass (43):** aggressive, to make the game run faster and smoother. It runs last, so it measures the finished game, and it changes nothing players can see without Case's OK.
+- **Worker deployed 2026-12-08 (version c4e8ceb3)** with 8b822ce and 00b8525 from another session: the developer's Remove on leaderboard rows and changing the dev code from the title. Its tests (`npm test` and `test/dev.test.mjs`) passed against the local Worker first.
+- **Deploy:** each milestone asks Case in its question round whether to deploy the Worker and push once it's built and checked (round 3's approval doesn't carry over).
+
 | # | Milestone | Items | Worker deploy | Status |
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
@@ -272,6 +279,8 @@ Decided on 2026-12-07 (milestones 38 to 41, Case's last round of small changes; 
 | 39 | Carved skis, part 1: the shape | a carved outline and rocker per custom ski slot: saved, drawn in 3D and flat, carried in looks, lobbies and the market | yes (the market and looks take the shape) | done 2026-12-08 (e865679 and the docs commit); Worker deployed (version 068b7169), pushed. The frame-time check was skipped at Case's word |
 | 40 | Carved skis, part 2: the Shape tab | the carving tool in the ski editor: plank start, symmetric or not, ends and swallowtails, tip and tail rocker, the limits | no (unless 39 left it) | done 2026-12-08 (this commit); no Worker change. Frame-time checks skipped at Case's word |
 | 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | no (the Worker doesn't list the outfit's keys) | committed 2026-12-07 (bindings remodelled at Case's request) |
+| 42 | Carving, part 3: a finer carver and camber | a pixel carver (or a better tool) for fine details and round corners, a finer saved shape if the data is the limit, and a camber option | yes (the shape's format and size limit) | |
+| 43 | Optimization pass | measure every map on a production build at Low and Auto, then cut frame time, hitches, load and menu time without changing the look | probably no | |
 
 ---
 
@@ -789,3 +798,112 @@ Check:
 Update GAME_DESIGN.md (milestone 41's entry and the Locker's colors) and ARCHITECTURE.md, and commit on main. Mark its Status row in this file in the same commit. Then, approved by Case on 2026-12-07: deploy and push in the order under "Round 3" above (pull and rebase, build and test, deploy the Worker, push main).
 
 **Result (2026-12-07, PC session):** built. Case's answers: the Bindings row after Boots; buckles and ratchets stay silver; and "redo the model", so both bindings were rebuilt from parts (see GAME_DESIGN.md milestone 41). Checks: `npm run build` clean; all 16 tools/sim outputs byte-identical; tools/model clearance, boardBody, boardReach and skis byte-identical; budget: skis +288 and board +840 triangles a rider, no new draw calls (worst look 14,036). Locker: the row picks, saves to outfit.v1 and is reached by the arrow keys. An old save reads as stock; a saved look and a market outfit (`readOutfitData`) keep the color; lobbies read the outfit through `outfitFrom`. No Worker file changed, so no Worker deploy. A screenshot-only review found no flicker; its notes (the board's front read as one block, the ski heel tower too big) were fixed. Not checked: two real windows in a lobby with the local Worker, a production frame-time trace, and the lifted back foot in the board's foot push (it carries its binding off the board, as before, now a bigger one).
+
+## Round 4: milestones 42 and 43 (planned 2026-12-08, the last major change)
+
+Case's final round: after it, only bug fixes. The decisions are under "Decided on 2026-12-08" above. **PC sessions only**, the same as round 3: each asks questions, play-tests in a browser and may deploy the Worker. **Order: 42, then 43**, one at a time on main in this folder. 43 measures the game 42 leaves, and both edit this file, GAME_DESIGN.md and ARCHITECTURE.md. **Deploying,** once Case says yes in the question round, in the same order as round 3: `git pull --rebase`; `npm run build` and the Worker's tests (`npm test` in worker/ with `npm run dev` running there; `test/dev.test.mjs` too if the Worker's dev routes changed); deploy the Worker from that tree (`cd worker && npm run deploy`) if it changed since c4e8ceb3; then push main. Record the Worker version and the commit in the Status row, then post the patch notes to Basecamp (CLAUDE.md, "Basecamp patch notes").
+
+## Milestone 42: Carving, part 3: a finer carver and camber
+
+Model: Opus 5.5, high (an editor tool, the saved format and the ski's geometry). Start milestone 42 (Carving, part 3: a finer carver and camber) in docs/polish-milestones.md.
+
+Case (2026-12-08): "Make a pixel carver or something else for the ski carving, because it is really hard to do fine details and round corners", and "add a camber option to the ski shape editor".
+
+Before editing src:
+
+* Check git state: no other milestone in progress in this folder; 40's commit and 00b8525 on main.
+* Read CLAUDE.md, ARCHITECTURE.md's "Shape tab (M40)" and the ski formats (grep `skiShapes.v1`, `SkiShape`), GAME_DESIGN.md's milestone 39 and 40 entries (grep "carved skis"), and these files: src/ui/shapeTab.ts (936 lines: by range), src/ui/skiEditor.ts (by range: the tab switch, `onKey`, `listenPointer`, `layout`, the undo `Snapshot`), src/ui/paintGrid.ts, src/ui/menus.ts (`EDITOR_PAD_KEYS`, the hints), src/core/skis.ts (`SkiShape`, `SHAPE_STATIONS`, `SHAPE_STEPS`, `sideLimit`, `cutLimit`, `rockerRange`, the outline and rocker functions, `drawSki`), src/core/customSkis.ts (the shape functions and how `skiShapes.v1` is written and read), src/render/skiModel.ts, src/config.ts (`carve`), src/online/marketRules.ts (`shapeOk`, `SKI_GRIDS`), worker/src/market.ts, worker/test/shape.test.mjs, tools/model/skiHash.ts, tools/model/budget.ts, tools/dev/carveShot.ts.
+* Record a baseline: every sim output byte-identical (the shape is looks only); `skiHash.ts` for every stock graphic, every painted uncarved slot and the four `carveShot` presets; `budget.ts`'s numbers.
+
+Item 1: **find out what makes fine work hard.** With today's knife, try a round tip corner (about a 4 cm radius), a small notch, and a smooth taper, by mouse and keys. Then work out what the data can hold for each ski type: 65 stations along the ski (how many cm apart), 9 points across each end, depths in hundredths of the half width, end cuts in half centimeters. Say whether it's the tool (brush width, pointer precision, how large the ski is drawn), the data (too few points, so a round corner can't exist however it's drawn), or both. This sets how big items 2 and 3 are.
+
+Item 2: **a carver for fine details and round corners.** Offer Case designs as mockups (screenshots) and recommend one, for example:
+
+* **A pixel carver** (Case's idea): the ski drawn large as a grid of small squares, with zoom onto the tip and the tail. Click or drag removes squares from the outside in and puts them back. There are no holes, so the outline stays one piece. A Smooth switch turns the square steps into a smooth outline on the 3D ski and the flat drawings.
+* **Shape tools on today's knife:** a round-corner tool (pick a corner, drag its radius), a straight cut between two points, a smaller brush, a smoothing brush that evens out bumps, and zoom.
+* **Both:** pixels for detail, plus the round-corner tool.
+
+Whatever is picked: it works by mouse, keys (a cursor and keys to carve and put back) and controller (the pad's editor keys); carving stops at the limits and shows them; Symmetric and the mirrored other ski still work; the editor's Undo and Reset shape cover it; the flat drawing follows live, and the 3D skis rebuild when a stroke ends. It fits 1366×768 and landscape phones. A drag never misses frames on a production build at CPU 4× (ARCHITECTURE.md's note on milestone 23's lag; add the new module to `obfuscate.js`'s `EXCLUDE` if it runs per frame).
+
+Item 3: **a finer saved shape, only if item 1 shows the data is the limit.** For example more stations, more points across each end, or the outline stored as a width per few millimeters. The rules:
+
+* Shapes saved in 39's format still load and look the same (converted when read).
+* Older games still draw a carved ski uncarved (39's decision). Older games must not crash or draw garbage on the new format, so keep it under a key or field they ignore.
+* The look and market size limit (`shapeOk`, at most 400 characters today) grows only as far as the worst case needs, with the Worker's checks and tests to match.
+* The triangle count of the worst case at the new resolution, against `budget.ts`. No cracks, flipped or zero-size faces, and the sidewalls and ends stay closed.
+* `skiHash.ts` stays the same for every uncarved slot and stock graphic.
+
+Item 4: **camber.** A camber control in the Shape tab: how high the ski arches under the binding between its two contact points (where the rockers start), from flat up to a limit in config.ts (propose one; real skis arch a few millimeters, and the game may show more). The side view shows it. It is looks only, like rocker: the stats stay the ski type's. It's saved in the shape, so it goes wherever the shape goes (this computer, saved looks, lobbies, the market), and older games ignore it. The arch must not float the boots or push the ends into the snow: say how (for example the binding plate stays put and the contact points stay on the snow), and check it with tools/model's clearance tool. The geometry is built once per outfit change, never per frame.
+
+Ask me with AskUserQuestion, after item 1, recommending one option each time:
+
+* The carver's design (item 2's mockups), and whether today's knife stays beside it.
+* Pixel steps or a smooth outline on the 3D ski (screenshots of a round corner both ways).
+* Camber: how high it may go, whether reverse camber (a dip under the foot) is in too, and how it looks while riding (the same arch always, or pressed flat on the snow).
+* Deploying the Worker and pushing main once it's built and checked (recommend yes).
+
+Check:
+
+* `npm run build` with zero errors; every sim output byte-identical; `skiHash.ts` unchanged for uncarved and stock skis; 39's presets look the same; `budget.ts` within budget; the Worker's tests pass, with new ones for the format and camber.
+* Carve a 4 cm round tip corner, a fine swallowtail notch and an asymmetric ski with camber, by mouse, keys and controller (the pad tester's fake pad if no pad), and screenshot each in the editor, the Locker and riding (chase and first person), close up from the side, above and below. A screenshot-only review by a subagent: gaps, flicker, bad faces, boots floating or sunk.
+* The limits hold; undo and reset work; the shape survives a reload, a saved look loaded back, a market share and take (`?boards=test`, the local Worker), and a second window in a lobby. A shape saved before this milestone loads the same.
+* The editor's drag on a production build at CPU 4× doesn't miss frames. 1366×768 and landscape phone fit. Embed, console clean.
+
+Update GAME_DESIGN.md (milestone 42's entry and the ski editor's description), ARCHITECTURE.md (the Shape tab, the format, what's fragile) and `worker/README.md` if the Worker changed, and commit on main. Mark its Status row in this file in the same commit. Then deploy and push as Case answered, in the order under "Round 4" above. Write anything milestone 43 should measure (for example the new carver's per-frame cost) into its section below.
+
+## Milestone 43: Optimization pass
+
+Model: Opus 5.5, high (performance across the render, the UI and the online code). Start milestone 43 (Optimization pass) in docs/polish-milestones.md, only after 42 is on main.
+
+Case (2026-12-08): "Do an aggressive optimization pass to make it run faster and smoother." Aggressive here means any change to the code that keeps the game looking and playing the same. Anything players would see goes to Case first.
+
+Before editing src:
+
+* Check git state: 42 on main, nothing else in progress in this folder.
+* Read CLAUDE.md (the performance rules, the hard constraints and the obfuscation notes: `obfuscate.js`'s `EXCLUDE` must cover every module that runs per frame), ARCHITECTURE.md's "The big picture" and "One frame", "Rendering: world and quality" (all of its **Fragile** list), "Rendering: skier and camera" and "Multiplayer" (grep each heading, read the range), GAME_DESIGN.md's "Measured in milestone 8" table and "Known issues" (grep), and the game-design skill's `performance.md`. Then read only the files the measurements point at, by range. src/main.ts (1,840 lines) and src/render/skierRig.ts (3,088) are big.
+* Record the baselines every change is checked against: every tools/sim output byte-identical, tools/model's outputs, and screenshots of each map from the same spots (parallax-threejs checkpoint per map).
+
+Step 1: **measure, before changing anything.** On the production build (`npm run build`, then `npm run preview`: obfuscation changes the costs), a 1366×657 window, CPU slowed 4×, at Low and at Auto:
+
+* Riding: the same scripted ride through the dev hook on every map (Park, Jam Park, Freeride summit and town, Slalom, Big Air, City, Proving Ground) in bluebird, plus night and blizzard on two maps. For each: frame CPU median, 95th percentile and worst; long frames (over 16.7 ms and over 33 ms) a minute; draw calls, triangles and shader programs; GC pauses; GPU time by timer queries where the browser gives them. Use Chrome DevTools traces for the worst spots.
+* Hitches: a respawn after a crash, terrain chunk streaming at speed, an Auto step, an avalanche, the first open of each menu, joining a lobby, and a full lobby (15 bots, carved and painted skis). This also covers the frame-time checks 39 and 40 skipped.
+* Loading: bytes and time to the title, from the first input to riding, and each map's load time.
+* Menus and editors: opening the Locker, the ski editor (painting and the Shape tab), the market and the lobby list.
+
+Write the table into this section (the same format as milestone 8's), with the worst offenders first.
+
+Step 2: **fix the biggest costs first**, each measured alone (before and after) and committed alone, so a fix that doesn't pay can be dropped. Leads from ARCHITECTURE.md and GAME_DESIGN.md to check against the measurements, not a to-do list:
+
+* `SlalomView` re-uploads every instance matrix every frame.
+* An Auto step-down's `setQuality` recompiles the decor material mid-ride without `warm`.
+* Low builds far-tree stand-ins for a 20 m band that is mostly fog.
+* Features, rails, gates, lifts and checkpoints are never culled.
+* About 38 KB allocated a frame (mostly inside Three.js's renderer), and a 30 to 50 ms major GC after a map load.
+* The light pools' fragment code runs by day too.
+* Per frame: HUD and DOM writes that force layout, the corner map's redraws, other riders' rigs and their updates, audio node work, and anything per frame that isn't in `EXCLUDE`.
+* Shader compiles at first sight of something (warm them where it's cheap).
+
+Hard lines (never crossed to save time):
+
+* Every sim output stays byte-identical; the fixed 120 Hz step and the physics don't change.
+* No allocations in the per-frame loop; nothing loads or runs before the first input; WebGLRenderer only; no new dependencies; the obfuscator's runtime-costly options stay off.
+* The game looks the same on every preset: screenshot diffs per map before and after. A cut that changes the look (tree density, view distance, particles, pixel ratio, Auto's ladder, fog) is only a proposal for Case, with the time it saves and screenshots.
+* Multiplayer, leaderboards, the market and the tracker keep working, and the Worker's request counts don't grow.
+
+Ask me with AskUserQuestion, at the start, recommending one option each time:
+
+* Where it feels slow or stutters to me (which maps, menus, lobbies, and on which computer: the school Chromebook or this PC).
+
+And after step 1's measurements:
+
+* Which of the look-changing cuts to make, if any (each with its ms saved and screenshots).
+* Deploying and pushing main once it's checked (recommend yes; the Worker only if this milestone changed it).
+
+Size: if the session nears about 300K of context, stop at a clean commit, write a handoff into this section (what's measured, what's fixed, what's next), and split the rest into 43b (for example load time, menus and editors).
+
+Check:
+
+* `npm run build` with zero errors; every sim output byte-identical; tools/model outputs the same; the before and after table for every map at Low and Auto, with long frames counted; no map's screenshot changed (or only the changes Case approved); a lobby with the local Worker and `?boards=test` still works; the first load fetches nothing new before the first input (the network log); embed, console clean.
+* **Owner playtest:** Case on the school Chromebook, Low then Auto: report the frame-rate readout on two maps and any spot that stutters.
+
+Update GAME_DESIGN.md (milestone 43's entry, the measured table, Known issues) and ARCHITECTURE.md (what changed, what's fragile now), and commit on main. Mark its Status row in this file in the same commit. Then deploy and push as Case answered, in the order under "Round 4" above.
