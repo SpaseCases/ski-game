@@ -50,12 +50,12 @@ export const EDITOR_PAD_KEYS: PadKeys = {
   rb: { key: ']', code: 'BracketRight' },
 };
 
-/** The ski editor's Shape tab (milestone 40): X undoes, Y switches Carve and Put back, LB / RB the brush. */
+/** The ski editor's Shape tab (milestone 40): X undoes, Y switches Carve and Put back; LB zooms (whole, tip, tail) and RB picks the next tool (milestone 42). */
 export const SHAPE_PAD_KEYS: PadKeys = {
   x: { key: 'z', code: 'KeyZ' },
   y: { key: 'x', code: 'KeyX' },
-  lb: { key: '[', code: 'BracketLeft' },
-  rb: { key: ']', code: 'BracketRight' },
+  lb: { key: 'v', code: 'KeyV' },
+  rb: { key: 'n', code: 'KeyN' },
 };
 
 /** The Shape tab's hints with a pad: the d-pad runs round the outline (down carves, up puts back). */
@@ -64,7 +64,8 @@ export const SHAPE_PAD_HINTS = [
   [['PadDown', 'PadA'], 'Carve'],
   [['PadUp'], 'Put back'],
   [['PadY'], 'Carve or put back'],
-  [['PadLB', 'PadRB'], 'Brush size'],
+  [['PadLB'], 'Zoom'],
+  [['PadRB'], 'Tool'],
   [['PadX'], 'Undo'],
   [['L stick'], 'Tools'],
   [['PadB'], 'Done'],

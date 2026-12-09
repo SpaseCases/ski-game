@@ -115,7 +115,9 @@ const SHAPE_HINTS = [
   [['←', '→'], 'Move round the outline'],
   [['↓'], 'Carve'],
   [['↑'], 'Put back'],
-  [['1', '3'], 'Brush size'],
+  [['K', 'P', 'R'], 'Knife, Pixels, Round corner'],
+  [['V'], 'Zoom: whole, tip, tail'],
+  [['1', '3'], 'Knife size'],
   [['C', 'X'], 'Carve or put back'],
   [['S'], 'Symmetric'],
   [['Z'], 'Undo'],
@@ -125,7 +127,7 @@ const SHAPE_HINTS = [
 
 export class SkiEditorScreen implements Screen, StageWindow {
   readonly el: HTMLElement;
-  /** The pad (milestone 26): X undoes, Y takes the color under the cursor, LB / RB the color before or after; on the Shape tab, Y carves or puts back, LB / RB the brush. */
+  /** The pad (milestone 26): X undoes, Y takes the color under the cursor, LB / RB the color before or after; on the Shape tab, Y carves or puts back, LB zooms and RB picks the next tool. */
   get padKeys(): PadKeys {
     return this.tab === 'shape' ? SHAPE_PAD_KEYS : EDITOR_PAD_KEYS;
   }

@@ -3631,6 +3631,11 @@ body {
   touch-action: none;
 }
 
+.shape-side[hidden],
+.shape-edge-label[hidden] {
+  display: none;
+}
+
 .shape-top {
   cursor: crosshair;
   border-radius: 2px;

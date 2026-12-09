@@ -1461,6 +1461,8 @@ if (import.meta.env.DEV) {
       scene,
       renderer,
       backdrop: view.backdrop,
+      /** The Locker's and the editors' preview (milestone 42's camber checks read its rig). */
+      stage: lockerStage,
       config: CONFIG,
       /** The numbers the sim runs on (CONFIG with the cheats); call rebuildTuning() after editing config. */
       tuning: TUNING,
