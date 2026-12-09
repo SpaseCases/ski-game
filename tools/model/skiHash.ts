@@ -11,7 +11,7 @@
 import { createHash } from 'node:crypto';
 import { BOARD_TYPES } from '../../src/core/boards.ts';
 import { boardGear, copyStock, customFace, customGraphic, gearType, presetShape, setCustomShape, SHAPE_PRESETS, startShape, type Gear, type ShapePreset } from '../../src/core/customSkis.ts';
-import { drawSki, SKI_TYPES, type Side, type SkiGraphic } from '../../src/core/skis.ts';
+import { drawSki, SHAPE_ACROSS, SHAPE_STATIONS, SKI_TYPES, type Side, type SkiGraphic } from '../../src/core/skis.ts';
 import { buildSkiGeometry } from '../../src/render/skiModel.ts';
 
 function modelHash(gear: Gear, g: SkiGraphic, side: Side): string {
@@ -80,8 +80,22 @@ if (process.argv.includes('--carved')) {
     const before = plain.getAttribute('position').count / 3;
     plain.dispose();
     const parts: string[] = [];
-    for (const name of [...SHAPE_PRESETS, 'stock'] as Preset[]) {
-      setCustomShape(gear, 2, name === 'stock' ? startShape(gear, 'stock') : presetShape(gear, name));
+    // Milestone 42: two busy shapes at the finer resolution, a notch every few stations on both edges and ends cut every which way (the triangle cap's case).
+    const busy = (kind: 'notchy' | 'busy') => {
+      const s = startShape(gear, 'plank');
+      s.symmetric = false;
+      for (let k = 0; k < SHAPE_STATIONS; k++) {
+        s.inside[k] = kind === 'notchy' ? (k % 8 < 4 ? 0 : 12) : (k * 7919) % 41;
+        s.outside[k] = kind === 'notchy' ? ((k + 4) % 8 < 4 ? 0 : 18) : (k * 104729) % 41;
+      }
+      for (let p = 0; p < SHAPE_ACROSS; p++) {
+        s.tipCut[p] = kind === 'notchy' ? (p % 4 < 2 ? 0 : 20) : (p * 37) % 250;
+        s.tailCut[p] = kind === 'notchy' ? (p % 4 < 2 ? 20 : 0) : (p * 53) % 250;
+      }
+      return s;
+    };
+    for (const name of [...SHAPE_PRESETS, 'stock', 'notchy', 'busy'] as (Preset | 'notchy' | 'busy')[]) {
+      setCustomShape(gear, 2, name === 'stock' ? startShape(gear, 'stock') : name === 'notchy' || name === 'busy' ? busy(name) : presetShape(gear, name));
       for (const side of [-1, 1] as const) {
         const geo = buildSkiGeometry(type.model, g, side);
         const p = geo.getAttribute('position');

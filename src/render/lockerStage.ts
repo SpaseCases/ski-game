@@ -155,6 +155,11 @@ export class LockerStage {
     this.rig?.repaintWear(garment);
   }
 
+  /** The skis are framed (the ski editor): a cambered ski shows its arch then (milestone 42), pressed flat otherwise. */
+  get skisShown(): boolean {
+    return this.skis;
+  }
+
   /** Frames the skis (true) or the whole skier (a change forgets the hand's tilt and zoom). */
   showSkis(on: boolean): void {
     if (on !== this.skis) this.resetHand();
@@ -244,6 +249,7 @@ export class LockerStage {
   /** The stage on its own (no map loaded): built the first time it's needed. */
   renderStage(renderer: WebGLRenderer, rect: Rect): void {
     if (!this.rig) this.build();
+    this.rig!.setCamber(this.skis ? 1 : 0);
     this.turntable.rotation.y = -this.angle;
     this.stance.updateMatrix();
     this.turntable.updateMatrix();

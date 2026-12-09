@@ -1,11 +1,13 @@
 import { CONFIG } from '../config.ts';
 import { customId, customShape, customSidewall, customPalette, gearType, setCustomShape, startShape, type Gear } from '../core/customSkis.ts';
 import {
+  carvedArch,
   carvedEnd,
   carvedOutline,
   carvedRise,
   carvedWidths,
   clampShape,
+  CUT_UNIT,
   cutLimit,
   plankHalf,
   rockerRange,
@@ -47,12 +49,12 @@ export interface ShapeHost {
 
 type Region = 'top' | 'bottom' | 'tip' | 'tail';
 /** Edge brush: stations either side of the one under the pointer; end brush: points either side. */
-const EDGE_BRUSH = [1, 3, 7] as const;
-const END_BRUSH = [0, 1, 2] as const;
+const EDGE_BRUSH = [2, 10, 28] as const;
+const END_BRUSH = [1, 4, 8] as const;
 const BRUSH_NAMES = ['S', 'M', 'L'] as const;
-/** One key press carves this deep: hundredths of the plank's half width on an edge, half centimeters on an end (Shift: 4 times). */
-const EDGE_STEP = 3;
-const END_STEP = 2;
+/** One key press carves this deep: hundredths of the plank's half width on an edge, millimeters on an end (Shift: 4 times). */
+const EDGE_STEP = 2;
+const END_STEP = 5;
 const JUMP = 4;
 /** The top view's height for the ski (CSS px), and the side view's canvas height. */
 const TOP_SKI = 92;
@@ -113,7 +115,7 @@ export class ShapeTab {
   private hoverX = 0;
   private hoverY = 0;
   /** The keyboard cursor's place on the outline (LOOP). */
-  private cursor = 20;
+  private cursor = 80;
   private keyTimer = 0;
   private sliding = false;
   private armed: HTMLButtonElement | null = null;
@@ -224,7 +226,7 @@ export class ShapeTab {
     this.model = gearType(gear).model;
     this.dragging = null;
     this.hover = null;
-    this.cursor = 20;
+    this.cursor = 80;
     this.disarm();
   }
 
@@ -347,13 +349,13 @@ export class ShapeTab {
     }
   }
 
-  /** Cuts (or puts back) an end round point p across toward `depth` (half centimeters). */
+  /** Cuts (or puts back) an end round point p across toward `depth` (millimeters). */
   private carveEnd(s: SkiShape, region: 'tip' | 'tail', p: number, depth: number, back: boolean): void {
     const cut = region === 'tip' ? s.tipCut : s.tailCut;
     const r = END_BRUSH[this.brush]!;
     const most = cutLimit();
     for (let j = Math.max(0, p - r); j <= Math.min(SHAPE_ACROSS - 1, p + r); j++) {
-      const w = r === 0 ? 1 : 0.5 + 0.5 * Math.cos((Math.PI * Math.abs(j - p)) / (r + 1));
+      const w = 0.5 + 0.5 * Math.cos((Math.PI * Math.abs(j - p)) / (r + 1));
       // Symmetric: the outside half of each end is kept (clampShape mirrors it), so a stroke on the inside half writes its mirror.
       const q = s.symmetric ? Math.min(j, SHAPE_ACROSS - 1 - j) : j;
       const cur = cut[q]!;
@@ -376,7 +378,7 @@ export class ShapeTab {
     const v = Math.max(-1, Math.min(1, (y - this.mid) / (W * this.ys)));
     const p = Math.round(((v + 1) / 2) * (SHAPE_ACROSS - 1));
     const inward = region === 'tip' ? this.x0 + m.length * this.xs - x : x - this.x0;
-    return [p, Math.max(0, inward / this.xs / 0.005)];
+    return [p, Math.max(0, inward / this.xs / CUT_UNIT)];
   }
 
   /** Which part of the outline is nearest a point on the top view. */
@@ -688,7 +690,7 @@ export class ShapeTab {
         else ctx.lineTo(x, y);
       }
     }
-    const cut = cutLimit() * 0.005 * this.xs;
+    const cut = cutLimit() * CUT_UNIT * this.xs;
     ctx.moveTo(right - cut, plankTop);
     ctx.lineTo(right - cut, plankBottom);
     ctx.moveTo(left + cut, plankTop);
@@ -789,7 +791,7 @@ export class ShapeTab {
     for (let p = p0 + 1; p <= p1; p++) ctx.lineTo(...pointAt(p));
     ctx.stroke();
     const [ex, ey] = pointAt(at);
-    const x = depth >= 0 ? (tip ? this.px(half - depth * 0.005) : this.px(-half + depth * 0.005)) : ex;
+    const x = depth >= 0 ? (tip ? this.px(half - depth * CUT_UNIT) : this.px(-half + depth * CUT_UNIT)) : ex;
     dot(ctx, x, ey, cursor);
   }
 
@@ -830,7 +832,8 @@ export class ShapeTab {
     for (let i = 0; i <= steps; i++) {
       const along = from + ((to - from) * i) / steps;
       const x = this.px(along);
-      const y = base - carvedRise(o, along) * zs;
+      // With its camber's arch (milestone 42): the editor shows the ski off the snow.
+      const y = base - (carvedRise(o, along) + carvedArch(o, along)) * zs;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }

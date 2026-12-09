@@ -559,18 +559,23 @@ export function aspectOf(m: SkiModel): number {
 // at points across it, and the tip and the tail each get their own rocker.
 // Both skis are alike, the right one mirrored, so the inside edges match:
 // `inside` and `outside` name the edges, not left and right. Every number is
-// a whole step (saved as one letter each, core/customSkis.ts), within
-// CONFIG.carve's limits. The shape is looks only: the stats stay the type's.
+// a whole step (saved as letters, core/customSkis.ts), within CONFIG.carve's
+// limits. The shape is looks only: the stats stay the type's. Milestone 42
+// made it four times finer (257 stations, about 7 mm apart; 33 points across
+// each end, 3 to 5 mm apart; end cuts in millimeters) so round corners and
+// small notches hold, and added camber. 39's shapes are converted when read.
 
-/** Stations along a carved ski, tail to tip (the plank's length in 64 steps). */
-export const SHAPE_STATIONS = 65;
-/** Points across each end, outside edge to inside edge. */
-export const SHAPE_ACROSS = 9;
+/** Stations along a carved ski, tail to tip (the plank's length in 256 steps; milestone 39 had 65). */
+export const SHAPE_STATIONS = 257;
+/** Points across each end, outside edge to inside edge (milestone 39 had 9). */
+export const SHAPE_ACROSS = 33;
 /** A rocker's start and height are each 0..SHAPE_STEPS of their range. */
 export const SHAPE_STEPS = 51;
-/** Edges are carved in hundredths of W; ends cut back in half centimeters. */
-const EDGE_UNIT = 0.01;
-const CUT_UNIT = 0.005;
+/** Camber's step when the ski is flat (0 is the deepest reverse camber, 2 x CAMBER_FLAT the most camber). */
+export const CAMBER_FLAT = 25;
+/** Edges are carved in hundredths of W; ends cut back in millimeters (half centimeters before milestone 42). */
+export const EDGE_UNIT = 0.01;
+export const CUT_UNIT = 0.001;
 
 export interface SkiShape {
   /** Both edges alike (`outside` copies `inside`), and each end mirrored across its middle. */
@@ -578,7 +583,7 @@ export interface SkiShape {
   /** Depth carved into each edge at each station (tail first), in hundredths of W. */
   inside: Uint8Array;
   outside: Uint8Array;
-  /** How far each end is cut back at each point across (outside edge first), in half centimeters. */
+  /** How far each end is cut back at each point across (outside edge first), in millimeters. */
   tipCut: Uint8Array;
   tailCut: Uint8Array;
   /** Each rocker's start (from the binding out to near the end) and height (flat up to the most), in steps of SHAPE_STEPS. */
@@ -586,6 +591,8 @@ export interface SkiShape {
   tipHeight: number;
   tailStart: number;
   tailHeight: number;
+  /** How the ski arches under the binding between the rockers' starts (milestone 42): CAMBER_FLAT is flat, above it camber, below it reverse camber, each step CONFIG.carve.camberMax / CAMBER_FLAT. Looks only, and pressed flat on the snow. */
+  camber: number;
 }
 
 /** The plank's half width (m): the type's widest. */
@@ -612,7 +619,7 @@ function stockDepth(m: SkiModel, along: number): number {
   return Math.max(0, Math.round((1 - halfWidthAt(m, along) / plankHalf(m)) / EDGE_UNIT));
 }
 
-/** The most an end may be cut back, in half centimeters. */
+/** The most an end may be cut back, in millimeters. */
 export function cutLimit(): number {
   return Math.round(CONFIG.carve.endMax / CUT_UNIT);
 }
@@ -656,6 +663,7 @@ export function plankShape(m: SkiModel): SkiShape {
     tipHeight: 0,
     tailStart: 0,
     tailHeight: 0,
+    camber: CAMBER_FLAT,
   };
   rockerSteps(m, s);
   return s;
@@ -700,6 +708,7 @@ export function clampShape(m: SkiModel, s: SkiShape): SkiShape {
     s.tailCut[p] = Math.min(s.tailCut[p]!, cuts);
   }
   for (const key of ['tipStart', 'tipHeight', 'tailStart', 'tailHeight'] as const) s[key] = Math.max(0, Math.min(SHAPE_STEPS, Math.round(s[key]) || 0));
+  s.camber = Number.isFinite(s.camber) ? Math.max(0, Math.min(2 * CAMBER_FLAT, Math.round(s.camber))) : CAMBER_FLAT;
   return s;
 }
 
@@ -716,6 +725,10 @@ export interface CarvedOutline {
   tailEnd: Float64Array;
   tip: Rise;
   tail: Rise;
+  /** Camber's height (m) under the binding: + an arch, - a dip, 0 flat (milestone 42). */
+  camber: number;
+  /** Where the boot sits (along, m): the arch is measured from here, so the binding stays put. */
+  boot: number;
 }
 
 export function carvedOutline(m: SkiModel, s: SkiShape, side: Side): CarvedOutline {
@@ -743,7 +756,8 @@ export function carvedOutline(m: SkiModel, s: SkiShape, side: Side): CarvedOutli
     const ht = s[`${end}Height`];
     return { start: r.startMin + ((r.startMax - r.startMin) * st) / SHAPE_STEPS, height: (r.heightMax * ht) / SHAPE_STEPS, power: r.power };
   };
-  return { half, left, right, tipEnd, tailEnd, tip: rise('tip'), tail: rise('tail') };
+  const camber = (CONFIG.carve.camberMax * (s.camber - CAMBER_FLAT)) / CAMBER_FLAT;
+  return { half, left, right, tipEnd, tailEnd, tip: rise('tip'), tail: rise('tail'), camber, boot: -m.mount };
 }
 
 /** The carved ski's half widths toward -x and +x (m) at `along`, into `out`. */
@@ -769,6 +783,24 @@ export function carvedRise(o: CarvedOutline, along: number): number {
   const r = along > 0 ? o.tip : o.tail;
   const t = Math.max(0, (Math.abs(along) - r.start) / Math.max(1e-6, o.half - r.start));
   return r.height * Math.min(1, t) ** r.power;
+}
+
+/** The arch's own height (m) at `along`: a half sine between the two rockers' starts (where the ski meets flat snow), nothing past them. */
+function archAt(o: CarvedOutline, along: number): number {
+  const from = -o.tail.start;
+  const to = o.tip.start;
+  if (along <= from || along >= to || to <= from) return 0;
+  return o.camber * Math.sin((Math.PI * (along - from)) / (to - from));
+}
+
+/**
+ * How far (m) camber moves the base at `along`, the binding held still
+ * (milestone 42): an arched ski drops its contact points and ends by the
+ * arch's height at the boot; a reverse-cambered one lifts them. Add it to
+ * carvedRise for the ski off the snow; on the snow it's pressed flat (0).
+ */
+export function carvedArch(o: CarvedOutline, along: number): number {
+  return o.camber === 0 ? 0 : archAt(o, along) - archAt(o, o.boot);
 }
 
 // ----------------------------------------------------------- the painter

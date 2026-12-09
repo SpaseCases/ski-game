@@ -1,5 +1,5 @@
 import { BOARD_TYPES, boardType, CUSTOM_BOARDS, type BoardId } from './boards.ts';
-import { aspectOf, clampShape, CUSTOM, CUSTOM_SLOTS, graphicColor, plankShape, SHAPE_ACROSS, SHAPE_STATIONS, SKI_TYPES, skiType, stockShape, type PixelArt, type Side, type SkiGraphic, type SkiId, type SkiModel, type SkiShape } from './skis.ts';
+import { aspectOf, CAMBER_FLAT, clampShape, CUSTOM, plankHalf, CUSTOM_SLOTS, graphicColor, plankShape, SHAPE_ACROSS, SHAPE_STATIONS, SKI_TYPES, skiType, stockShape, type PixelArt, type Side, type SkiGraphic, type SkiId, type SkiModel, type SkiShape } from './skis.ts';
 import { readStored, writeStored } from './storage.ts';
 
 // The player's own ski and board graphics: CUSTOM_SLOTS per ski type and,
@@ -149,8 +149,9 @@ function gearList(gear: Gear): (SkiGraphic | null)[] {
 
 const KEY = 'customSkis.v1';
 const BOARD_KEY = 'customBoards.v1';
-/** The ski slots' carved shapes (milestone 39), by ski type like customSkis.v1: a key of their own, so older games and the slot text never see them. */
-const SHAPE_KEY = 'skiShapes.v1';
+/** The ski slots' carved shapes, by ski type like customSkis.v1: a key of their own, so older games and the slot text never see them. Milestone 42's finer shapes went to v2 (read back from v1 when v2 isn't there): a game from before reads v1 only, so it never writes over them. */
+const SHAPE_KEY = 'skiShapes.v2';
+const SHAPE_KEY_V1 = 'skiShapes.v1';
 /** One letter per palette index in the saved string; a run of one color is its length in digits, then the letter. */
 export const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
@@ -321,7 +322,7 @@ export function loadCustomSkis(): void {
       }
     }
   }
-  readShapes(parseObject(readStored(SHAPE_KEY)), false);
+  readShapes(parseObject(readStored(SHAPE_KEY)) ?? parseObject(readStored(SHAPE_KEY_V1)), false);
 }
 
 /** Writes the painted slots (if storage works; if not, they last the visit): the skis', the boards', or both. */
@@ -355,14 +356,14 @@ export function lookSkisText(more: Record<string, unknown> = {}): string {
   return JSON.stringify({ ...slotsJson(SKI_GEARS), boards: slotsJson(BOARD_GEARS), ...more, ...(carved ? { shapes } : {}) });
 }
 
-/** Every ski slot's shape as saved: { "park": [shape text or null, ...], ... } (skiShapes.v1, and a look's `shapes`). */
+/** Every ski slot's shape as saved: { "park": [shape text or null, ...], ... } (skiShapes.v2, and a look's `shapes`). */
 function shapesJson(): Record<string, (string | null)[]> {
   const out: Record<string, (string | null)[]> = {};
   for (const { key, gear } of SKI_GEARS) out[key] = gearList(gear).map((g, slot) => (g ? slotShapeText(gear, slot) : null));
   return out;
 }
 
-/** Carves each painted ski slot from saved shapes (skiShapes.v1's form); with `replace`, a slot they leave out goes back to uncarved. */
+/** Carves each painted ski slot from saved shapes (skiShapes.v2's form, or v1's); with `replace`, a slot they leave out goes back to uncarved. */
 function readShapes(saved: Record<string, unknown> | null, replace: boolean): void {
   for (const { key, gear } of SKI_GEARS) {
     const list = saved?.[key];
@@ -605,52 +606,107 @@ export function slotShapeText(gear: Gear, slot: number): string | null {
 }
 
 /**
- * A shape as saved: `=` (symmetric) or `~`, the inside edge's depths, a
- * `/`, the outside edge's (empty when symmetric), then the tip's and the
- * tail's cuts and the four rocker steps, each list run by run in palette
- * letters (the numbers 0 to 51: "40A" is forty stations of 0). Fixed
- * lengths, the same for every ski type (src/online/marketRules.ts shapeOk
- * checks the same).
+ * A shape as saved (milestone 42's form): `+`, then `=` (symmetric) or `~`,
+ * the inside edge's depths, a `/`, the outside edge's (empty when
+ * symmetric), the tip's and the tail's cuts, and the four rocker steps and
+ * the camber step, each list run by run ("40A" is forty stations of 0). A
+ * depth or a step is one letter (0 to 51); a cut, in millimeters, is two
+ * (base 52, "Ab" is 1). Fixed lengths, the same for every ski type
+ * (src/online/marketRules.ts shapeOk checks the same). Games from before
+ * milestone 42 read a `+` shape as uncarved.
  */
 export function shapeText(s: SkiShape): string {
-  const rocker = [s.tipStart, s.tipHeight, s.tailStart, s.tailHeight].map((n) => LETTERS[n]!).join('');
-  return `${s.symmetric ? '=' : '~'}${runs(s.inside)}/${s.symmetric ? '' : runs(s.outside)}/${runs(s.tipCut)}/${runs(s.tailCut)}/${rocker}`;
+  const steps = [s.tipStart, s.tipHeight, s.tailStart, s.tailHeight, s.camber].map((n) => LETTERS[n]!).join('');
+  return `+${s.symmetric ? '=' : '~'}${runs(s.inside)}/${s.symmetric ? '' : runs(s.outside)}/${pairRuns(s.tipCut)}/${pairRuns(s.tailCut)}/${steps}`;
 }
 
-/** A shape read from saved text for this ski type and brought within its limits, or null if it isn't one. */
+/** runs() with each value as two letters (base 52), for numbers past 51. */
+function pairRuns(values: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < values.length; ) {
+    let j = i + 1;
+    while (j < values.length && values[j] === values[i]) j++;
+    const v = values[i]!;
+    out += (j - i > 1 ? String(j - i) : '') + LETTERS[Math.floor(v / 52)]! + LETTERS[v % 52]!;
+    i = j;
+  }
+  return out;
+}
+
+/** Reads pairRuns' text into `count` values under `max`, or null if it doesn't fit exactly. */
+function pairUnruns(text: string, count: number, max: number): Uint8Array | null {
+  const out = new Uint8Array(count);
+  let n = 0;
+  for (let k = 0; k < text.length; ) {
+    let run = 0;
+    while (k < text.length && text[k]! >= '0' && text[k]! <= '9') run = run * 10 + Number(text[k++]);
+    const hi = LETTERS.indexOf(text[k++] ?? '');
+    const lo = LETTERS.indexOf(text[k++] ?? '');
+    const len = Math.max(1, run);
+    if (hi < 0 || lo < 0 || n + len > count) return null;
+    out.fill(Math.min(max, hi * 52 + lo), n, n + len);
+    n += len;
+  }
+  return n === count ? out : null;
+}
+
+/** Milestone 39's sizes: 65 stations along, 9 points across, cuts in half centimeters. */
+const V1_STATIONS = 65;
+const V1_ACROSS = 9;
+
+/** Spreads milestone 39's coarser list onto today's, straight between its points (so the outline is the same), times `scale`. */
+function finer(old: Uint8Array, count: number, scale: number): Uint8Array {
+  const out = new Uint8Array(count);
+  const per = (count - 1) / (old.length - 1);
+  for (let i = 0; i < count; i++) {
+    const t = i / per;
+    const k = Math.min(old.length - 2, Math.floor(t));
+    out[i] = Math.round((old[k]! + (old[k + 1]! - old[k]!) * (t - k)) * scale);
+  }
+  return out;
+}
+
+/** A shape read from saved text (milestone 42's, or 39's converted) for this ski type and brought within its limits, or null if it isn't one. */
 export function shapeFromText(gear: Gear, text: string): SkiShape | null {
-  if (gearBoard(gear) !== null || typeof text !== 'string' || text.length > 600) return null;
-  const sym = text[0];
+  if (gearBoard(gear) !== null || typeof text !== 'string' || text.length > 1000) return null;
+  const v2 = text[0] === '+';
+  const body = v2 ? text.slice(1) : text;
+  const sym = body[0];
   if (sym !== '=' && sym !== '~') return null;
-  const [inside, outside, tip, tail, rocker, extra] = text.slice(1).split('/');
-  if (extra !== undefined || rocker === undefined || rocker.length !== 4) return null;
+  const [inside, outside, tip, tail, steps, extra] = body.slice(1).split('/');
+  if (extra !== undefined || steps === undefined || steps.length !== (v2 ? 5 : 4)) return null;
   const size = LETTERS.length;
-  const ins = unruns(inside ?? '', SHAPE_STATIONS, size);
-  const out = sym === '=' ? (outside === '' ? ins : null) : unruns(outside ?? '', SHAPE_STATIONS, size);
-  const tipCut = unruns(tip ?? '', SHAPE_ACROSS, size);
-  const tailCut = unruns(tail ?? '', SHAPE_ACROSS, size);
-  const steps = [...rocker].map((ch) => letterIndex(ch, size));
-  if (!ins || !out || !tipCut || !tailCut || steps.some((n) => n < 0)) return null;
+  const stations = v2 ? SHAPE_STATIONS : V1_STATIONS;
+  const across = v2 ? SHAPE_ACROSS : V1_ACROSS;
+  const ins = unruns(inside ?? '', stations, size);
+  const out = sym === '=' ? (outside === '' ? ins : null) : unruns(outside ?? '', stations, size);
+  const tipCut = v2 ? pairUnruns(tip ?? '', across, 255) : unruns(tip ?? '', across, size);
+  const tailCut = v2 ? pairUnruns(tail ?? '', across, 255) : unruns(tail ?? '', across, size);
+  const nums = [...steps].map((ch) => letterIndex(ch, size));
+  if (!ins || !out || !tipCut || !tailCut || nums.some((n) => n < 0)) return null;
   const shape: SkiShape = {
     symmetric: sym === '=',
-    inside: ins,
-    outside: out === ins ? ins.slice() : out,
-    tipCut,
-    tailCut,
-    tipStart: steps[0]!,
-    tipHeight: steps[1]!,
-    tailStart: steps[2]!,
-    tailHeight: steps[3]!,
+    inside: v2 ? ins : finer(ins, SHAPE_STATIONS, 1),
+    outside: v2 ? (out === ins ? ins.slice() : out) : finer(out, SHAPE_STATIONS, 1),
+    tipCut: v2 ? tipCut : finer(tipCut, SHAPE_ACROSS, 5),
+    tailCut: v2 ? tailCut : finer(tailCut, SHAPE_ACROSS, 5),
+    tipStart: nums[0]!,
+    tipHeight: nums[1]!,
+    tailStart: nums[2]!,
+    tailHeight: nums[3]!,
+    camber: v2 ? nums[4]! : CAMBER_FLAT,
   };
   return clampShape(gearType(gear).model, shape);
 }
 
 /**
- * Four shapes to check carving against (the dev hook, tools/model/skiHash.ts):
+ * Shapes to check carving against (the dev hook, tools/model/skiHash.ts):
  * a plank, a deep sidecut, an asymmetric ski, and a swallowtail tail with a
- * rounded tip on a big rocker. Within the limits once set.
+ * rounded tip on a big rocker (milestone 39's four); and milestone 42's
+ * fine one: 4 cm round corners on the tip, a narrow swallowtail notch, a
+ * small notch in each edge and 2 cm of camber. Within the limits once set.
  */
-export const SHAPE_PRESETS = ['plank', 'sidecut', 'asymmetric', 'swallowtail'] as const;
+export const SHAPE_PRESETS = ['plank', 'sidecut', 'asymmetric', 'swallowtail', 'fine'] as const;
 export type ShapePreset = (typeof SHAPE_PRESETS)[number];
 
 export function presetShape(gear: Gear, name: ShapePreset): SkiShape {
@@ -661,7 +717,7 @@ export function presetShape(gear: Gear, name: ShapePreset): SkiShape {
   const across = (p: number): number => (p - mid) / mid; // -1 outside edge .. 1 inside edge
   if (name === 'sidecut') {
     for (let k = 0; k <= last; k++) s.inside[k] = Math.round(40 * Math.sin((Math.PI * k) / last));
-    for (let p = 0; p < SHAPE_ACROSS; p++) s.tipCut[p] = s.tailCut[p] = Math.round(16 * (1 - Math.sqrt(1 - across(p) ** 2)));
+    for (let p = 0; p < SHAPE_ACROSS; p++) s.tipCut[p] = s.tailCut[p] = Math.round(80 * (1 - Math.sqrt(1 - across(p) ** 2)));
   } else if (name === 'asymmetric') {
     s.symmetric = false;
     // The outside edge carved deep ahead of the binding, the inside behind it; the tip pointed toward the outside edge.
@@ -671,17 +727,31 @@ export function presetShape(gear: Gear, name: ShapePreset): SkiShape {
       s.inside[k] = Math.round(30 * bump(k / last, 0.03, 0.29));
     }
     for (let p = 0; p < SHAPE_ACROSS; p++) {
-      s.tipCut[p] = Math.round((p / (SHAPE_ACROSS - 1)) * 40);
-      s.tailCut[p] = Math.round(10 * (1 - Math.sqrt(1 - across(p) ** 2)));
+      s.tipCut[p] = Math.round((p / (SHAPE_ACROSS - 1)) * 200);
+      s.tailCut[p] = Math.round(50 * (1 - Math.sqrt(1 - across(p) ** 2)));
     }
   } else if (name === 'swallowtail') {
     for (let k = 0; k <= last; k++) s.inside[k] = Math.round(18 * Math.sin((Math.PI * k) / last));
     for (let p = 0; p < SHAPE_ACROSS; p++) {
-      s.tailCut[p] = Math.round(50 * (1 - Math.abs(across(p))));
-      s.tipCut[p] = Math.round(24 * (1 - Math.sqrt(1 - across(p) ** 2)));
+      s.tailCut[p] = Math.round(250 * (1 - Math.abs(across(p))));
+      s.tipCut[p] = Math.round(120 * (1 - Math.sqrt(1 - across(p) ** 2)));
     }
     s.tipStart = 4;
     s.tipHeight = 51;
+  } else if (name === 'fine') {
+    const W = plankHalf(m);
+    const r = 0.04;
+    for (let p = 0; p < SHAPE_ACROSS; p++) {
+      // A true 4 cm round on each tip corner (the points within r of an edge), in millimeters.
+      const fromEdge = (1 - Math.abs(across(p))) * W;
+      s.tipCut[p] = fromEdge >= r ? 0 : Math.round((r - Math.sqrt(r * r - (r - fromEdge) ** 2)) * 1000);
+      // A notch 2 cm wide and 6 cm deep in the middle of the tail.
+      s.tailCut[p] = Math.max(0, Math.round(60 * (1 - Math.abs(across(p) * W) / 0.01)));
+    }
+    // A small notch in each edge, 1.4 cm wide and 1 cm deep, 40 cm from the tail.
+    const at = Math.round(0.4 / (m.length / last));
+    for (let k = at - 1; k <= at + 1; k++) s.inside[k] = Math.round(((k === at ? 1 : 0.5) * 0.01) / (W * 0.01));
+    s.camber = 2 * CAMBER_FLAT;
   }
   if (s.symmetric) s.outside.set(s.inside);
   return clampShape(m, s);

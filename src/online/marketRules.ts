@@ -164,32 +164,59 @@ export function slotOk(kind: 'skis' | 'board' | 'jacket' | 'pants', type: string
   return extra === undefined && size > 0 && letterOk(text[0], size) && runCount(top ?? '', size) === cells && runCount(base ?? '', size) === cells;
 }
 
-/** Fixed sizes of a carved ski's shape (core/skis.ts SHAPE_STATIONS, SHAPE_ACROSS; main checks them in dev builds). */
-export const SHAPE_STATIONS = 65;
-export const SHAPE_ACROSS = 9;
-/** A shape's text, at most this many characters (every station different, with run digits, is under it). */
-export const SHAPE_MAX = 400;
+/** Fixed sizes of a carved ski's shape (core/skis.ts SHAPE_STATIONS, SHAPE_ACROSS; main checks them in dev builds): milestone 42's, four times finer than 39's. */
+export const SHAPE_STATIONS = 257;
+export const SHAPE_ACROSS = 33;
+/** A shape's text, at most this many characters (every station and point different is under it: 2 + 257 + 257 + 66 + 66 + 5 + 4 separators = 657). */
+export const SHAPE_MAX = 700;
+/** Milestone 39's shapes (still taken, from games from before 42): 65 stations, 9 points, at most 400 characters. */
+const SHAPE_V1 = { stations: 65, across: 9, max: 400 };
+
+/** runCount for values written as two letters each (a shape's end cuts since milestone 42), or -1. */
+function pairCount(text: string): number {
+  let n = 0;
+  let k = 0;
+  while (k < text.length) {
+    let run = 0;
+    let digits = 0;
+    while (k < text.length && text[k]! >= '0' && text[k]! <= '9') {
+      run = run * 10 + Number(text[k++]);
+      if (++digits > 5) return -1;
+    }
+    if (!letterOk(text[k++], LETTERS.length) || !letterOk(text[k++], LETTERS.length) || (digits > 0 && run < 2)) return -1;
+    n += Math.max(1, run);
+  }
+  return n;
+}
 
 /**
  * Whether `text` is a carved ski's shape as core/customSkis.ts shapeText
- * writes it (milestone 39): `=` or `~`, then the inside edge's depths, the
- * outside edge's (empty after `=`), the tip's and the tail's cuts, run by
- * run in letters, and four rocker letters, split by `/`. The game brings
- * the numbers within the ski type's limits when it reads one.
+ * writes it: since milestone 42 `+`, then `=` or `~`, the inside edge's
+ * depths, the outside edge's (empty after `=`), run by run in letters, the
+ * tip's and the tail's cuts, run by run in letter pairs, and five letters
+ * (four rocker steps and the camber), split by `/`; or milestone 39's form
+ * (no `+`, 65 and 9 values, single letters, four rocker letters). The game
+ * brings the numbers within the ski type's limits when it reads one.
  */
 export function shapeOk(text: unknown): boolean {
-  if (typeof text !== 'string' || text.length > SHAPE_MAX || (text[0] !== '=' && text[0] !== '~')) return false;
-  const [inside, outside, tip, tail, rocker, extra] = text.slice(1).split('/');
+  if (typeof text !== 'string') return false;
+  const v2 = text[0] === '+';
+  const body = v2 ? text.slice(1) : text;
+  if (text.length > (v2 ? SHAPE_MAX : SHAPE_V1.max) || (body[0] !== '=' && body[0] !== '~')) return false;
+  const [inside, outside, tip, tail, steps, extra] = body.slice(1).split('/');
   const n = LETTERS.length;
+  const stations = v2 ? SHAPE_STATIONS : SHAPE_V1.stations;
+  const across = v2 ? SHAPE_ACROSS : SHAPE_V1.across;
+  const ends = (t: string | undefined): boolean => (v2 ? pairCount(t ?? '') : runCount(t ?? '', n)) === across;
   return (
     extra === undefined &&
-    runCount(inside ?? '', n) === SHAPE_STATIONS &&
-    (text[0] === '=' ? outside === '' : runCount(outside ?? '', n) === SHAPE_STATIONS) &&
-    runCount(tip ?? '', n) === SHAPE_ACROSS &&
-    runCount(tail ?? '', n) === SHAPE_ACROSS &&
-    rocker !== undefined &&
-    rocker.length === 4 &&
-    [...rocker].every((c) => letterOk(c, n))
+    runCount(inside ?? '', n) === stations &&
+    (body[0] === '=' ? outside === '' : runCount(outside ?? '', n) === stations) &&
+    ends(tip) &&
+    ends(tail) &&
+    steps !== undefined &&
+    steps.length === (v2 ? 5 : 4) &&
+    [...steps].every((c) => letterOk(c, n))
   );
 }
 

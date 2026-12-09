@@ -400,6 +400,8 @@ export class SkierView {
     angulate(p, bodyLean, leanTotal - bodyLean, counter, onSnow, deep);
     if (firstArms > 0) raiseArms(p, firstArms * live, deep);
     this.rig.apply(p);
+    // A cambered ski (milestone 42) presses flat on the snow and springs back to its arch in the air.
+    this.rig.setCamber(this.airWeight);
     // On a rail the skis rest on the rail, not the snow.
     this.sitOnDrawnSnow(onSnow * (1 - this.railWeight) * (state.sitting ? 0 : 1));
 

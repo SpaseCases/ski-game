@@ -376,6 +376,15 @@ export class SkierRig {
   }
 
   /** How brightly the pumpkin's carved face glows: 0 by day (a dark hollow), 1 at night. */
+  /**
+   * How far a cambered ski (milestone 42) shows its arch: 0 pressed flat
+   * on the snow, 1 off it (in the air, and in the ski editor). Per frame;
+   * nothing to do for skis without camber.
+   */
+  setCamber(amount: number): void {
+    for (const f of this.feet) if (f.morphTargetInfluences) f.morphTargetInfluences[0] = amount;
+  }
+
   setGlow(amount: number): void {
     this.glowMaterial.color.set(FIXED.carvedDark).lerp(glowColor, Math.min(1, Math.max(0, amount)));
   }
@@ -876,10 +885,17 @@ function plaidCell(w: Wear, column: number, row: number): Color {
   return across && down ? w.dark : across || down ? w.accent : w.base;
 }
 
-/** Gives `meshes` (which share one geometry) a new geometry, freeing the old one. */
+/** Gives `meshes` (which share one geometry) a new geometry, freeing the old one (and its morph targets: a cambered ski's feet have one). */
 function swap(meshes: readonly Mesh[], geometry: BufferGeometry): void {
   meshes[0]?.geometry.dispose();
-  for (const m of meshes) m.geometry = geometry;
+  for (const m of meshes) {
+    m.geometry = geometry;
+    if (geometry.morphAttributes.position) m.updateMorphTargets();
+    else {
+      delete m.morphTargetInfluences;
+      delete m.morphTargetDictionary;
+    }
+  }
 }
 
 function place(mesh: Mesh, position: Vector3, quaternion: Quaternion): void {
@@ -2920,7 +2936,22 @@ function buildFoot(boot: Color, ski: BufferGeometry, bindings: string): BufferGe
     parts.push(paint(new BoxGeometry(0.007, 0.008, 0.13).translate(s * 0.0365, base + 0.008, 0.235), dark));
     parts.push(paint(new BoxGeometry(0.012, 0.018, 0.03).translate(s * 0.04, base + 0.009, 0.3), dark));
   }
-  return merge(parts);
+  // A cambered ski's arch (milestone 42) is a morph target on the ski alone: merged, every other part's vertices stay put.
+  const arch = ski.morphAttributes.position?.[0];
+  if (!arch) return merge(parts);
+  ski.morphAttributes = {};
+  ski.morphTargetsRelative = false;
+  let from = 0;
+  for (const part of parts) {
+    if (part === ski) break;
+    from += part.getAttribute('position').count;
+  }
+  const foot = merge(parts);
+  const lift = new Float32Array(foot.getAttribute('position').count * 3);
+  lift.set(arch.array as Float32Array, from * 3);
+  foot.morphAttributes.position = [new BufferAttribute(lift, 3)];
+  foot.morphTargetsRelative = true;
+  return foot;
 }
 
 /**

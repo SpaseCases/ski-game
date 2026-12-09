@@ -1189,6 +1189,8 @@ function drawLocker(screen: StageWindow, realFrameTime: number): void {
   if (!ctx || stageRect.width <= 0 || stageRect.height <= 0 || at.y >= window.innerHeight || at.y + at.height <= 0) return;
   // The Locker always shows the whole skier, first person or not (the game camera hides the head again next frame).
   skierView?.rig.setHidden(false, false);
+  // A cambered ski arches in the ski editor (the game's own rig sets it from the air again next frame).
+  skierView?.rig.setCamber(lockerStage.skisShown ? 1 : 0);
   if (level && skierView) lockerStage.renderWorld(view, stageRect, pose.center, level.built.hf, level.built.course.obstacles);
   else lockerStage.renderStage(renderer, stageRect);
   present(renderer, stageRect, ctx);

@@ -1204,6 +1204,20 @@ export const CONFIG = {
     rockerMax: 2,
     /** A rocker starts at least this far (m) from the end of the plank. */
     rockerEndGap: 0.05,
+    /**
+     * Camber (milestone 42): how high (m) the ski may arch under the binding,
+     * or dip there (reverse camber), between where the rockers start. Real
+     * skis arch 3 to 8 mm; the game shows up to 2 cm. Looks only, and pressed
+     * flat on the snow: it shows in the air and in the ski editor.
+     */
+    camberMax: 0.02,
+    /**
+     * The most triangles (m42) one carved ski may cost: a shape busier than
+     * this is drawn following its outline more loosely (a realistic carve,
+     * round corners and notches included, stays under it; Big's swallowtail
+     * is about 2,160, an uncarved Big ski 1,352).
+     */
+    triangleCap: 2600,
   },
 
   /**

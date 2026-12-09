@@ -851,6 +851,8 @@ Check:
 
 Update GAME_DESIGN.md (milestone 42's entry and the ski editor's description), ARCHITECTURE.md (the Shape tab, the format, what's fragile) and `worker/README.md` if the Worker changed, and commit on main. Mark its Status row in this file in the same commit. Then deploy and push as Case answered, in the order under "Round 4" above. Write anything milestone 43 should measure (for example the new carver's per-frame cost) into its section below.
 
+**Progress (2026-12-08).** Case's answers: Both (knife kept, plus Pixels and a Round-corner tool, zoom on tip and tail); a smooth outline (the pixel grid is only the editing view); camber up to 2 cm both ways (reverse too), pressed flat on the snow, arched in the air and in the editor; deploy and push yes. Item 1: both the data and the tool limited fine work (65 stations 2.75 cm apart, 9 points across, 5 mm end cuts; the 3D builder put corners only at the paint grid). Commit 1 (data, 3D, camber, Worker): the shape is 4× finer (257 stations, 33 points across, end cuts in millimeters, a camber letter), saved as `skiShapes.v2` with `+` text old games refuse (they draw it uncarved); v1 shapes convert exactly. `skiModel.ts` builds the outline by refining it to 0.8 mm (0.5 mm at the ends), clipping cells along the cut ends, capped at `CONFIG.carve.triangleCap` (2,600) by loosening; camber is a morph target, influence 0 on the snow, `airWeight` in the air, 1 in the ski editor. Commit 2: the carver UI.
+
 ## Milestone 43: Optimization pass
 
 Model: Opus 5.5, high (performance across the render, the UI and the online code). Start milestone 43 (Optimization pass) in docs/polish-milestones.md, only after 42 is on main.
