@@ -279,7 +279,7 @@ Decided on 2026-12-08 (milestones 42 and 43, round 4; Case: "This is the last ma
 | 39 | Carved skis, part 1: the shape | a carved outline and rocker per custom ski slot: saved, drawn in 3D and flat, carried in looks, lobbies and the market | yes (the market and looks take the shape) | done 2026-12-08 (e865679 and the docs commit); Worker deployed (version 068b7169), pushed. The frame-time check was skipped at Case's word |
 | 40 | Carved skis, part 2: the Shape tab | the carving tool in the ski editor: plank start, symmetric or not, ends and swallowtails, tip and tail rocker, the limits | no (unless 39 left it) | done 2026-12-08 (this commit); no Worker change. Frame-time checks skipped at Case's word |
 | 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | no (the Worker doesn't list the outfit's keys) | committed 2026-12-07 (bindings remodelled at Case's request) |
-| 42 | Carving, part 3: a finer carver and camber | a pixel carver (or a better tool) for fine details and round corners, a finer saved shape if the data is the limit, and a camber option | yes (the shape's format and size limit) | done 2026-12-08 (c82b4f9 and the carver commit); Worker deploy and push to follow |
+| 42 | Carving, part 3: a finer carver and camber | a pixel carver (or a better tool) for fine details and round corners, a finer saved shape if the data is the limit, and a camber option | yes (the shape's format and size limit) | done 2026-12-08 (c82b4f9, dce02da and the docs commit); Worker deployed (version 63ea1cec), pushed |
 | 43 | Optimization pass | measure every map on a production build at Low and Auto, then cut frame time, hitches, load and menu time without changing the look | probably no | |
 
 ---
