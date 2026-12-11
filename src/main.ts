@@ -644,6 +644,9 @@ function loadMultiplayer(): Promise<Multiplayer> {
       },
     });
     for (const screen of mp.screens) menus.add(screen);
+    // The ?perf readout's network line (ping and traffic in a lobby).
+    const live = mp;
+    fps.setNet(() => live.netText());
     return mp;
   });
   // A failed load can be tried again.
