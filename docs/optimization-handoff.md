@@ -2,6 +2,8 @@
 
 Two rounds: round 1 (the table below) speeds up code without changing the look; round 2 (at the end) makes Low much leaner and adds a frame-time readout after Case said Low still stutters.
 
+**Merged to main on 2026-12-11 (PR 16) at Case's ask, before any play-test.** So the play-tests below happen on the live build, not on a branch: compare against `6b9c95a` (Milestone 42) when you need a before. If one change regresses, revert its own commit on main (each is listed below and none depends on another); round 2's Low values are tuning knobs in `config.ts`, so try adjusting before reverting.
+
 Branch `claude/project-thread-yownw4`, from main at `6b9c95a` (Milestone 42), with main merged back in at `f96bdec`. Done in a cloud session on 2026-12-11 at Case's request ("Do an aggressive optimization pass ... leave something for the code to find for testing and polish"). The cloud browser can't run WebGL, so **none of this has been played or measured in a browser.** It was checked with `npm run build`, the sim and model tools and Node benches only. This note is the PC session's starting point; it works alongside milestone 43 in `docs/polish-milestones.md`, which stays the spec (its measuring table, hard lines and questions for Case still apply).
 
 ## What changed, and why
@@ -54,7 +56,7 @@ These need a real GPU, a Chromebook or Case's say, so the cloud session didn't t
 
 ## Merging
 
-The three other Dec 11 branches (crossover binding color, PR 13; first-person tip, PR 14; avalanche crack, PR 15) were merged to main while this one was in progress. Main (`f96bdec`) is now merged into this branch (`2d002e4`). The only conflict was `ARCHITECTURE.md`, resolved by keeping both sides: this branch's Low and Slalom lines, main's avalanche line, and on the HUD line this branch's obfuscation note with main's first-person tip note. PR 16 should merge cleanly now.
+The three other Dec 11 branches (crossover binding color, PR 13; first-person tip, PR 14; avalanche crack, PR 15) were merged to main while this one was in progress. Main (`f96bdec`) is now merged into this branch (`2d002e4`). The only conflict was `ARCHITECTURE.md`, resolved by keeping both sides: this branch's Low and Slalom lines, main's avalanche line, and on the HUD line this branch's obfuscation note with main's first-person tip note. PR 16 then merged cleanly.
 
 The avalanche crack and front now use `litByPools`, so also check night step 2 above with an avalanche running: the crack should light up from the headlamp at night, and the `poolCount` guard should leave the day look unchanged.
 
