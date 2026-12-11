@@ -31,6 +31,14 @@ import type { Lobbies } from './lobbies.ts';
 // socket is one request, incoming messages count 20 to one, outgoing ones
 // and the "ping" auto-response are free; 100,000 requests and 13,000 GB-s a
 // day, then calls fail until midnight UTC.
+//
+// CPU (2026-12-11): a full lobby takes about 80 states a second and sends
+// each to 15 others, so the relay path is kept lean: a socket's seat is read
+// from its attachment once and kept (seatOf; it used to be deserialized for
+// every socket on every message), and the list of riders is kept until
+// someone joins or leaves. A rider whose tab is hidden asks for no movement
+// (`{t:'feed', on:false}`) and is skipped for states and keep-alives until it
+// asks again; chat, joins and leaves still reach it.
 
 /** The largest message the echo takes, in characters. */
 export const MESSAGE_MAX = 1024;
@@ -101,6 +109,10 @@ interface Live {
 export class Room extends DurableObject<RoomEnv> {
   private meta: LobbyMeta | null = null;
   private readonly live = new Map<WebSocket, Live>();
+  /** The riders who said hello and haven't left, kept until someone joins or leaves (null: work it out again). */
+  private seatedCache: WebSocket[] | null = null;
+  /** Riders whose tab is hidden: no states or keep-alives go to them until they ask again (memory only: after hibernation everyone gets them). */
+  private readonly paused = new Set<WebSocket>();
   private lastSweep = 0;
   private lastReport = 0;
 
@@ -188,16 +200,16 @@ export class Room extends DurableObject<RoomEnv> {
 
     if (typeof message !== 'string') {
       if (!seat.hi) return;
-      const bytes = new Uint8Array(message);
-      if (bytes.length < STATE_MIN || bytes.length > STATE_MAX || bytes[0] !== KIND_STATE) return this.drop(ws, seat, CLOSE.bad, 'bad state');
-      const mask = new DataView(message).getUint32(HEADER_BYTES + SAMPLE_BYTES, true);
-      if (stateLength(mask) !== bytes.length) return this.drop(ws, seat, CLOSE.bad, 'bad state');
-      bytes[1] = seat.id!;
-      this.toOthers(ws, message);
+      const dv = new DataView(message);
+      const length = dv.byteLength;
+      if (length < STATE_MIN || length > STATE_MAX || dv.getUint8(0) !== KIND_STATE) return this.drop(ws, seat, CLOSE.bad, 'bad state');
+      if (stateLength(dv.getUint32(HEADER_BYTES + SAMPLE_BYTES, true)) !== length) return this.drop(ws, seat, CLOSE.bad, 'bad state');
+      dv.setUint8(1, seat.id!);
+      this.toOthers(ws, message, true);
       return;
     }
     if (message === 'k') {
-      if (seat.hi) this.toOthers(ws, `k${seat.id}`);
+      if (seat.hi) this.toOthers(ws, `k${seat.id}`, true);
       return;
     }
     if (message.length > TEXT_MAX) return this.drop(ws, seat, CLOSE.bad, 'too big');
@@ -251,6 +263,12 @@ export class Room extends DurableObject<RoomEnv> {
           if (live.balls.length > 3) live.balls.shift();
         }
         this.toOthers(ws, JSON.stringify({ t: 'b', id: seat.id, to, x: clampUnit(m.x), z: clampUnit(m.z) }));
+        return;
+      }
+      case 'feed': {
+        // The rider's tab was hidden (on: false) or shown again: movement stops going to it, or starts again.
+        if (m.on === false) this.paused.add(ws);
+        else this.paused.delete(ws);
         return;
       }
       case 'bh': {
@@ -312,6 +330,7 @@ export class Room extends DurableObject<RoomEnv> {
     if (id > 255) return this.drop(ws, seat, CLOSE.full, 'lobby full');
     Object.assign(seat, { hi: true, id, name, tok, dev, best: 0, trick: '', last: now } satisfies Partial<Seat>);
     ws.serializeAttachment(seat);
+    this.seatedCache = null;
     await this.ctx.storage.put(`o${id}`, outfit);
     const others = this.riders().filter((r) => r !== ws);
     const outfits = await this.ctx.storage.get<string>(others.map((r) => `o${seatOf(r).id}`));
@@ -343,10 +362,16 @@ export class Room extends DurableObject<RoomEnv> {
 
   /** The riders who said hello and are still connected. */
   private riders(): WebSocket[] {
-    return this.ctx.getWebSockets().filter((ws) => {
+    return this.seated().filter((ws) => ws.readyState === WebSocket.OPEN);
+  }
+
+  /** The riders who said hello and haven't left (some may be closing: check readyState before sending). Kept between messages. */
+  private seated(): WebSocket[] {
+    this.seatedCache ??= this.ctx.getWebSockets().filter((ws) => {
       const s = seatOf(ws);
-      return s.m === 'r' && s.hi === true && !s.gone && ws.readyState === WebSocket.OPEN;
+      return s.m === 'r' && s.hi === true && !s.gone;
     });
+    return this.seatedCache;
   }
 
   private liveOf(ws: WebSocket, seat: Seat): Live {
@@ -358,13 +383,17 @@ export class Room extends DurableObject<RoomEnv> {
     return live;
   }
 
-  private toOthers(from: WebSocket, data: string | ArrayBuffer): void {
-    for (const ws of this.riders()) if (ws !== from) trySend(ws, data);
+  /** Sends to every rider but `from`; `movement` (a state or keep-alive) skips riders whose tab is hidden. */
+  private toOthers(from: WebSocket, data: string | ArrayBuffer, movement = false): void {
+    for (const ws of this.seated()) {
+      if (ws === from || ws.readyState !== WebSocket.OPEN || (movement && this.paused.has(ws))) continue;
+      trySend(ws, data);
+    }
   }
 
   private toAll(body: unknown): void {
     const text = JSON.stringify(body);
-    for (const ws of this.riders()) trySend(ws, text);
+    for (const ws of this.seated()) if (ws.readyState === WebSocket.OPEN) trySend(ws, text);
   }
 
   /** Closes riders silent past SILENT_CLOSE_S, and connections that never said hello. */
@@ -391,9 +420,11 @@ export class Room extends DurableObject<RoomEnv> {
 
   private leave(ws: WebSocket, seat: Seat): void {
     this.live.delete(ws);
+    this.paused.delete(ws);
     if (seat.m !== 'r' || seat.gone) return;
     const was = seat.hi === true;
     seat.gone = true;
+    this.seatedCache = null;
     try {
       ws.serializeAttachment(seat);
     } catch {
@@ -420,8 +451,22 @@ export class Room extends DurableObject<RoomEnv> {
   }
 }
 
+/**
+ * Each socket's seat, read from its attachment once and kept: deserializing
+ * it is a copy, and was done for every socket on every message. The kept
+ * object is the one changed in place and written back with
+ * serializeAttachment, so it stays the same as the attachment; after
+ * hibernation the sockets are new objects and are read afresh.
+ */
+const seats = new WeakMap<WebSocket, Seat>();
+
 function seatOf(ws: WebSocket): Seat {
-  return (ws.deserializeAttachment() as Seat | null) ?? { m: 'r', gone: true };
+  let seat = seats.get(ws);
+  if (!seat) {
+    seat = (ws.deserializeAttachment() as Seat | null) ?? { m: 'r', gone: true };
+    seats.set(ws, seat);
+  }
+  return seat;
 }
 
 function send(ws: WebSocket, body: unknown): void {

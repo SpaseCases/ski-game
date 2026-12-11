@@ -9,8 +9,10 @@ import { readStored, writeStored } from '../core/storage.ts';
  * worst), long frames over 33 and 50 ms in the last 10 seconds, the work
  * the game's own code did each frame (all of it, and the sim's part), the
  * world pass's draw calls, triangles and shader programs, the JS heap and
- * how often it dropped (a garbage collection), and a graph of the last 240
- * frames with lines at 60 and 30 fps. It remembers being open.
+ * how often it dropped (a garbage collection), in a lobby the network (the
+ * ping, messages and kB a second each way, and the other riders' delay,
+ * jitter and frames drawn late), and a graph of the last 240 frames with
+ * lines at 60 and 30 fps. It remembers being open.
  *
  * Per frame it only stores a number in a fixed ring; the text and graph
  * are redrawn every CONFIG.debug.fpsInterval s, so it allocates nothing
@@ -21,6 +23,8 @@ export interface FpsMeter {
   frame(frameTime: number): void;
   /** Where the detailed readout reads draw calls, triangles and programs (the renderer's `info`). */
   setInfo(info: RenderInfo): void;
+  /** Where the detailed readout reads its network line (multiplayer's ping and traffic, or null outside a lobby); asked only when the text redraws. */
+  setNet(net: () => string | null): void;
 }
 
 /** The parts of WebGLRenderer's `info` the readout shows. */
@@ -72,6 +76,7 @@ export function mountFpsMeter(hud: HTMLElement): FpsMeter {
   });
 
   let info: RenderInfo | null = null;
+  let net: (() => string | null) | null = null;
   let frames = 0;
   let elapsed = 0;
   let worst = 0;
@@ -112,6 +117,9 @@ export function mountFpsMeter(hud: HTMLElement): FpsMeter {
   return {
     setInfo(i: RenderInfo): void {
       info = i;
+    },
+    setNet(n: () => string | null): void {
+      net = n;
     },
     frame(frameTime: number): void {
       frames++;
@@ -161,6 +169,8 @@ export function mountFpsMeter(hud: HTMLElement): FpsMeter {
           heapLast = used;
           text += ` · heap ${(used / 1048576).toFixed(0)} MB, ${heapDrops} drops`;
         }
+        const netLine = net?.();
+        if (netLine) text += `\n${netLine}`;
         more.textContent = text;
         drawGraph();
       }

@@ -22,14 +22,32 @@ const I = {
 } as const;
 export const FIELD = I;
 
-/** The longest a time field is sent as (s): past it, nothing on screen changes. */
-const TIME_CAP = 300;
+/**
+ * The longest the landing and crash clocks are sent as (s). Past it nothing
+ * on another screen changes (the landing squash is over by
+ * CONFIG.landing.squashTime, the crash's slam by 0.8 s), so a rider standing
+ * still rounds to the same message twice and sends only a keep-alive. It was
+ * 300 s, which kept a rider who had stopped sending 5 states a second for
+ * five minutes after their last landing. Older games read the capped value
+ * the same way (a landing is still the clock going down).
+ */
+const TIME_CAP = 2;
+/** The most a sample's position is moved back to the moment it was due (s): see sampleFromPose. */
+const LATE_CAP = 0.15;
 
-/** Reads the pose into a sample. */
-export function sampleFromPose(out: Sample, p: SkierPose): void {
-  out[I.px] = p.position.x;
-  out[I.py] = p.position.y;
-  out[I.pz] = p.position.z;
+/**
+ * Reads the pose into a sample. Samples are taken on drawn frames, so one
+ * due at a tenth of a second is taken up to a frame later (more on a slow
+ * frame); `late` is how long after it was due (s), and the position is
+ * moved back along the velocity by that much, so the other games, which
+ * space samples exactly 1/sampleRate apart, don't see the rider wobble with
+ * this computer's frame times.
+ */
+export function sampleFromPose(out: Sample, p: SkierPose, late: number): void {
+  const back = late > 0 ? Math.min(late, LATE_CAP) : 0;
+  out[I.px] = p.position.x - p.velocity.x * back;
+  out[I.py] = p.position.y - p.velocity.y * back;
+  out[I.pz] = p.position.z - p.velocity.z * back;
   out[I.vx] = p.velocity.x;
   out[I.vy] = p.velocity.y;
   out[I.vz] = p.velocity.z;
@@ -46,6 +64,7 @@ export function sampleFromPose(out: Sample, p: SkierPose): void {
   out[I.brake] = p.brake;
   out[I.brakeSide] = p.brakeSide;
   out[I.polePhase] = Number.isFinite(p.polePhase) ? Math.min(p.polePhase, 30) : 30;
+  // The center as an offset from the (unmoved) position: the receiver adds it to the moved one.
   out[I.cx] = p.center.x - p.position.x;
   out[I.cy] = p.center.y - p.position.y;
   out[I.cz] = p.center.z - p.position.z;

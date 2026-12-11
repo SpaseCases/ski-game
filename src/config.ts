@@ -1679,6 +1679,16 @@ export const CONFIG = {
     arrivalDrift: 0.02,
     /** A message this much later than expected (s) starts that rider's timeline over (they were away, or the network stalled). */
     resync: 1,
+    /**
+     * A late message: past the newest sample, another rider carries on along
+     * their last velocity for at most this long (s), then holds still, so a
+     * late message doesn't freeze them. When it comes, the gap between that
+     * guess and where they really were fades out with this time constant (s),
+     * unless it's over `smoothMax` m (summed over x, y, z: then it shows at once).
+     */
+    extrapolate: 0.12,
+    smoothBack: 0.12,
+    smoothMax: 4,
     /** Silence (s) before a rider shows as away (faded, "away" on the tag), and before they're removed. */
     away: 5,
     remove: 60,
