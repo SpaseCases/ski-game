@@ -92,10 +92,16 @@ import { Toast } from './ui/toast.ts';
 import { isTouchScreen } from './ui/phone.ts';
 import { CORNER_RIDERS, CornerMap, SPOT_STRIDE } from './ui/cornerMap.ts';
 import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
+// Christmas 2026, off by itself from January 5 (src/seasonal/, docs/seasonal.md).
+import { christmasGreeting, isChristmasActive, startChristmas } from './seasonal/christmas.ts';
+import { decorateTitle } from './seasonal/christmasTitle.ts';
+import { christmasLights } from './seasonal/christmasWorld.ts';
+import { playJingle, prepareJingle } from './seasonal/jingle.ts';
 
 const app = byId('app');
 const hud = byId('hud');
 const settings = loadSettings();
+startChristmas();
 // The custom slots first, so the outfit can wear a custom ski or board graphic, or a painted jacket or pants.
 loadCustomSkis();
 loadCustomWear();
@@ -164,6 +170,7 @@ const scoreHud = new ScoreHud(
     // Ridden with cheats on: it can only be the map's cheats best, never its clean one.
     const note = !level ? 'banked' : tainted ? (submitCombo(level.id, total, true) ? 'cheatsBest' : 'cheats') : submitCombo(level.id, total) ? 'best' : 'banked';
     sound.combo(note === 'best' || note === 'cheatsBest' ? 'best' : 'bank');
+    if (note === 'best' && isChristmasActive()) playJingle(sound.engine);
     // A new personal best goes on the map's online board too.
     if (level && (note === 'best' || note === 'cheatsBest')) postScore(level.id, -1, note === 'cheatsBest', total);
     // Multiplayer (milestone 27): the lobby hears the best combo this visit and the last trick.
@@ -290,6 +297,7 @@ const titleScreen = new TitleScreen({
       });
   },
 });
+decorateTitle(menus.scenery, titleScreen.el);
 const pauseScreen = new PauseScreen({
   resume: closeMenus,
   respawn: () => {
@@ -1058,6 +1066,11 @@ async function loadMap(entry: MapEntry): Promise<void> {
     const built = buildMap(map);
     const world = new WorldView(built, decorDensity(drawn.detail), viewRange(drawn.view).far, snowBudget(drawn.detail));
     world.lights.setLimit(CONFIG.lights.maxBy[drawn.detail]);
+    if (isChristmasActive()) {
+      const lights = christmasLights(built, drawn.detail);
+      if (lights) world.group.add(lights);
+      prepareJingle();
+    }
     scene.add(world.group);
     applyMap(view, built);
     level = { id: entry.id, built, world, run: createRun(map), race: built.race ? createRace(built.race) : null };
@@ -1095,6 +1108,11 @@ async function loadMap(entry: MapEntry): Promise<void> {
     await nextPaint();
     mapSelect.setLoading(null);
     closeMenus();
+    const greeting = christmasGreeting();
+    if (greeting) {
+      toast.show(greeting);
+      playJingle(sound.engine, 0.35);
+    }
   } catch (err) {
     console.error(err);
     mapSelect.setError(`Couldn't load ${entry.name}. Try again, or pick another map.`);
