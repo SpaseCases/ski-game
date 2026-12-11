@@ -557,6 +557,14 @@ export const CONFIG = {
     finishBanner: 1.2,
   },
 
+  /** One-time tips on the HUD (ui/hints.ts). */
+  tips: {
+    /** Seconds of riding in the chase camera (real time, not counting menus or crashes) before the first-person tip shows. */
+    firstPersonAfter: 12,
+    /** Seconds the first-person tip stays up (it shows once, ever, per browser). */
+    firstPersonTime: 7,
+  },
+
   slalom: {
     /** Pole height (m) above the snow. */
     poleHeight: 1.8,

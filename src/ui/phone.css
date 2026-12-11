@@ -412,6 +412,11 @@ body {
     font-size: 14px;
   }
 
+  .tip {
+    padding: 5px 12px 5px 6px;
+    font-size: 13px;
+  }
+
   .focus-hint {
     font-size: 16px;
   }
