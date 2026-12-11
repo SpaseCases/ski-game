@@ -1244,15 +1244,6 @@ body {
     0 0 0 4px var(--snow);
 }
 
-/* Milestone 41: the bindings' strip has one more chip, the stock one, struck through. */
-.paint-chips.has-stock {
-  grid-template-columns: repeat(21, minmax(0, 1fr));
-}
-
-.chip-stock {
-  background: linear-gradient(45deg, var(--chip) 44%, var(--snow) 44% 56%, var(--chip) 56%);
-}
-
 .paint-row.is-covered .chip {
   opacity: 0.45;
 }
@@ -1529,8 +1520,7 @@ body {
 }
 
 @media (max-width: 560px) {
-  .paint-chips,
-  .paint-chips.has-stock {
+  .paint-chips {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
