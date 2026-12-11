@@ -278,13 +278,26 @@ export function fillCrack(zone: AvalancheZone, zi: number, hf: Heightfield, pos:
     for (let j = 0; j < COLS; j++) {
       // Columns past the piece's own steps repeat its far end (folded to nothing).
       const t = Math.min(j, n) / n;
+      // The crown's line (all its rows share it): its top stands over the
+      // highest snow halfway to the columns either side and its foot under
+      // the lowest, so a fold in the snow between columns can't rise over
+      // the top or open under the foot.
+      const cx = ends[CROWN_SNOW * 4]!;
+      const cz = ends[CROWN_SNOW * 4 + 1]!;
+      const ex = ends[CROWN_SNOW * 4 + 2]! - cx;
+      const ez = ends[CROWN_SNOW * 4 + 3]! - cz;
+      const tLo = Math.max(0, Math.min(j, n) - 0.5) / n;
+      const tHi = Math.min(n, Math.min(j, n) + 0.5) / n;
+      const midLo = drawnHeightAt(hf, cx + ex * tLo, cz + ez * tLo);
+      const midHi = drawnHeightAt(hf, cx + ex * tHi, cz + ez * tHi);
       for (let r = 0; r < CRACK_ROWS; r++) {
         const x = ends[r * 4]! + (ends[r * 4 + 2]! - ends[r * 4]!) * t;
         const z = ends[r * 4 + 1]! + (ends[r * 4 + 3]! - ends[r * 4 + 1]!) * t;
         const snow = drawnHeightAt(hf, x, z);
         const v = (base + j * CRACK_ROWS + r) * 3;
         pos[v] = x;
-        pos[v + 1] = r === CROWN_TOP ? snow + height : r === CROWN_SNOW ? snow : r === CROWN_FOOT ? snow - C.bury : snow + C.lift;
+        pos[v + 1] =
+          r === CROWN_TOP ? Math.max(snow, midLo, midHi) + height : r === CROWN_SNOW ? snow : r === CROWN_FOOT ? Math.min(snow, midLo, midHi) - C.bury : snow + C.lift;
         pos[v + 2] = z;
       }
     }
