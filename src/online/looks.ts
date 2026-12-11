@@ -5,7 +5,8 @@ import { OUTFIT_MAX, SKIS_MAX } from './limits.ts';
 // custom ski, board and (milestone 23 part 2) garment slot, as the same JSON
 // text this computer keeps them in (outfit.v1, customSkis.v1 with the boards
 // and the garments appended as `boards` and `wear`). One per name (in any case); nobody owns a name,
-// so anyone can load or replace it. The leaderboard API (api.ts) checks the
+// so anyone can load or replace it, except the developer's (2026-12-11:
+// that name saves only with the developer's code). The leaderboard API (api.ts) checks the
 // name, the shape and the sizes. ?boards=test uses the test looks.
 
 export interface SavedLook {
@@ -23,8 +24,9 @@ export async function fetchLook(name: string): Promise<SavedLook | null> {
 }
 
 /** Saves a look under `name`, replacing any there. False when it's too big for the API (nothing is sent). */
-export async function saveLook(look: SavedLook): Promise<boolean> {
+export async function saveLook(look: SavedLook, code = ''): Promise<boolean> {
   if (look.outfit.length > OUTFIT_MAX || look.skis.length > SKIS_MAX) return false;
-  await apiSend('PUT', '/v1/look', look);
+  // The developer's name saves only with the developer's code (2026-12-11; a 403 otherwise).
+  await apiSend('PUT', '/v1/look', code ? { ...look, code } : look);
   return true;
 }

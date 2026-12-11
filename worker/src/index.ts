@@ -2,7 +2,7 @@ import { nameKey, nameProblem, tidyName } from '../../src/core/playerName.ts';
 import { boardKind, LIST_MAX, LOOK_FORMAT, OUTFIT_MAX, RANK_LIMIT, SKIS_MAX, valueInRange } from '../../src/online/limits.ts';
 import { FirestoreStore } from './firestore.ts';
 import { jsonBody, Refused, type RateLimit } from './http.ts';
-import { changeCode, DevKey, needCode } from './devkey.ts';
+import { changeCode, DevKey, nameOk, needCode } from './devkey.ts';
 import { marketRoute, restoreHidden, type MarketEnv } from './market.ts';
 import { CLOSE, CODE_LENGTH, CODE_FORMAT, CODE_LETTERS, LIST_ALL, lobbyTitleProblem, MP_MAPS, tidyTitle } from '../../src/online/mpRules.ts';
 import { Lobbies } from './lobbies.ts';
@@ -22,9 +22,10 @@ import { beats, MemoryStore, type Row, type Store } from './store.ts';
 //   GET  /v1/top?board=&n=           the best n entries, ranked
 //   GET  /v1/entry?board=&name=      one name's entry, ranked, or null
 //   GET  /v1/search?board=&q=&n=     names starting with q, ranked
-//   POST /v1/post   {board, name, value, look}
+//   POST /v1/post   {board, name, value, look, code?}
 //   GET  /v1/look?name=              the look saved under a name, or null
-//   PUT  /v1/look   {name, outfit, skis}
+//   PUT  /v1/look   {name, outfit, skis, code?}
+//   (The developer's name, and names that read the same, need the developer's code: devkey.ts nameOk.)
 //   /v1/market...                    the marketplace (milestone 24: market.ts)
 //   POST /v1/dev/remove {board, name, code}   delete a name's entry from a board (the developer, 2026-12-08)
 //   POST /v1/dev/code   {code, next}          change the developer's code (devkey.ts)
@@ -237,7 +238,7 @@ async function route(request: Request, env: Env, ctx: ExecutionContext | undefin
       return { entries: await Promise.all(rows.map((r) => ranked(store, board, r))) };
     }
     case 'POST /v1/post':
-      return post(store, await jsonBody(request));
+      return post(store, await jsonBody(request), env, who);
     case 'POST /v1/dev/remove': {
       // The developer takes a name's entry off one board (the clean or the cheats list).
       const b = await jsonBody(request);
@@ -265,6 +266,8 @@ async function route(request: Request, env: Env, ctx: ExecutionContext | undefin
     case 'PUT /v1/look': {
       const b = await jsonBody(request);
       const name = nameParam(b.name, true);
+      // The developer's name saves a look only with the code (2026-12-11).
+      await nameOk(env, name, b.code, who);
       const outfit = jsonText(b.outfit, OUTFIT_MAX, 'outfit');
       const skis = jsonText(b.skis, SKIS_MAX, 'skis');
       await store.putLook(nameKey(name), { name, outfit, skis });
@@ -276,9 +279,11 @@ async function route(request: Request, env: Env, ctx: ExecutionContext | undefin
 }
 
 /** Posts a score if it beats the name's entry; answers with the entry that stands, ranked. */
-async function post(store: Store, b: Record<string, unknown>): Promise<unknown> {
+async function post(store: Store, b: Record<string, unknown>, env: Env, who: string): Promise<unknown> {
   const board = boardParam(b.board);
   const name = nameParam(b.name, true);
+  // The developer's name posts only with the code (2026-12-11).
+  await nameOk(env, name, b.code, who);
   const value = b.value;
   if (typeof value !== 'number' || !valueInRange(boardKind(board)!, value)) throw new Refused(400, 'value');
   const look = b.look;

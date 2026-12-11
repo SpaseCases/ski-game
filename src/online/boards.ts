@@ -106,20 +106,22 @@ export async function searchNames(ref: BoardRef, prefix: string, n: number): Pro
 }
 
 /** What posting did: a new best on the board, or the board's entry for that name was already as good. */
-export type PostResult = { posted: true; entry: Entry } | { posted: false; entry: Entry | null };
+/** `reserved`: the name is the developer's and this game had no right code for it (2026-12-11), so nothing posted. */
+export type PostResult = { posted: true; entry: Entry } | { posted: false; entry: Entry | null; reserved?: true };
 
 /**
  * Posts a score under `name`. The API writes it only if it beats the name's
  * entry, and answers with the entry that stands. A score it would refuse (a
  * cheated time under 20 s) isn't sent; a refused one (400) reports nothing posted.
  */
-export async function post(ref: BoardRef, name: string, value: number, look: string): Promise<PostResult> {
+export async function post(ref: BoardRef, name: string, value: number, look: string, code = ''): Promise<PostResult> {
   if (!valueInRange(ref.board.kind, value)) return { posted: false, entry: null };
   let result: { posted: boolean; entry: WireEntry | null };
   try {
-    result = await apiSend('POST', '/v1/post', { board: boardId(ref), name, value: Math.round(value), look });
+    result = await apiSend('POST', '/v1/post', { board: boardId(ref), name, value: Math.round(value), look, ...(code ? { code } : {}) });
   } catch (err) {
     if (err instanceof ApiError && err.status === 400) return { posted: false, entry: null };
+    if (err instanceof ApiError && err.status === 403) return { posted: false, entry: null, reserved: true };
     throw err;
   }
   if (result.posted) for (const key of cache.keys()) if (key.startsWith(`${boardId(ref)}#`)) cache.delete(key);

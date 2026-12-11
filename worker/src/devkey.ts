@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { nameProblem, nameSkeleton, tidyName } from '../../src/core/playerName.ts';
 import { DEV_CODE_MAX } from '../../src/online/limits.ts';
 import { Refused, type RateLimit } from './http.ts';
 
@@ -10,6 +11,15 @@ import { Refused, type RateLimit } from './http.ts';
 // rather than Firestore: every check (the marketplace's removals, the
 // leaderboards' removals, a lobby's hello) reads it, and a change is seen by
 // all of them at once.
+//
+// The developer's name (2026-12-11): board names are nobody's, so anyone
+// could type the developer's and post, save a look, share or ride under it.
+// Now the code claims it: each time the game checks the code it sends the
+// board name, and the right code stores that name's skeleton (playerName.ts
+// nameSkeleton, so look-alikes count) here. From then on the Worker refuses
+// that name, or any name that reads the same, unless the code comes with it
+// (`nameOk`, and a lobby's hello). Until the developer's game has checked the
+// code once after the deploy, no name is reserved.
 //
 // Lost the new code? Delete the stored one and the DEV_CODE secret is the code
 // again: `npx wrangler secret put DEV_RESET` with any value, redeploy, open
@@ -39,6 +49,8 @@ interface Saved {
 export class DevKey extends DurableObject<DevKeyEnv> {
   /** The stored code as read (null: none set, the secret is the code), undefined until read. */
   private saved: Saved | null | undefined;
+  /** The reserved name's skeleton as read (null: none yet), undefined until read. */
+  private reserved: string | null | undefined;
 
   private async load(): Promise<Saved | null> {
     if (this.saved === undefined) this.saved = (await this.ctx.storage.get<Saved>('key')) ?? null;
@@ -65,6 +77,23 @@ export class DevKey extends DurableObject<DevKeyEnv> {
     return true;
   }
 
+  /** Reserves `name` (its skeleton) for the developer if `code` is theirs; answers whether it was. */
+  async claim(code: string, name: string): Promise<boolean> {
+    if (!(await this.check(code))) return false;
+    const skel = nameSkeleton(name);
+    if (skel && skel !== (await this.reservedName())) {
+      await this.ctx.storage.put('name', skel);
+      this.reserved = skel;
+    }
+    return true;
+  }
+
+  /** The reserved name's skeleton, or null while none is. */
+  async reservedName(): Promise<string | null> {
+    if (this.reserved === undefined) this.reserved = (await this.ctx.storage.get<string>('name')) ?? null;
+    return this.reserved;
+  }
+
   /** Forgets the stored code: the DEV_CODE secret is the code again. */
   async reset(): Promise<void> {
     await this.ctx.storage.delete('key');
@@ -72,7 +101,41 @@ export class DevKey extends DurableObject<DevKeyEnv> {
   }
 }
 
-/** Whether `code` is the developer's (no rate limit: a lobby's hello). */
+/** How long a Worker copy trusts the reserved name it read (ms): a claim is seen everywhere within this. */
+const RESERVED_MS = 60_000;
+let reservedRead: { skel: string | null; at: number; of: unknown } | null = null;
+
+/** Whether `name` reads the same as the developer's reserved name. */
+export async function isReserved(env: Pick<DevKeyEnv, 'DEVKEY'>, name: string): Promise<boolean> {
+  const now = Date.now();
+  if (!reservedRead || reservedRead.of !== env.DEVKEY || now - reservedRead.at > RESERVED_MS) {
+    reservedRead = { skel: await env.DEVKEY.getByName('dev').reservedName(), at: now, of: env.DEVKEY };
+  }
+  return reservedRead.skel !== null && reservedRead.skel === nameSkeleton(name);
+}
+
+/** Refuses (403 "reserved") when `name` is the developer's and `code` isn't theirs; the code's tries count against the DEV limit. */
+export async function nameOk(env: DevKeyEnv, name: string, code: unknown, who: string): Promise<void> {
+  if (!(await isReserved(env, name))) return;
+  if (typeof code !== 'string' || code.length === 0) throw new Refused(403, 'reserved');
+  if (env.DEV && !(await env.DEV.limit({ key: who })).success) throw new Refused(429, 'slow down');
+  if (!(await devCodeOk(env, code))) throw new Refused(403, 'reserved');
+}
+
+/** Checks the code (rate limited) and, with a board name, reserves it for the developer. */
+export async function checkAndClaim(env: DevKeyEnv, code: unknown, name: unknown, who: string): Promise<void> {
+  if (env.DEV && !(await env.DEV.limit({ key: who })).success) throw new Refused(429, 'slow down');
+  if (typeof code !== 'string' || code.length === 0 || code.length > DEV_CODE_MAX) throw new Refused(403, 'code');
+  const key = env.DEVKEY.getByName('dev');
+  if (typeof name === 'string' && tidyName(name) === name && nameProblem(name) === null) {
+    if (!(await key.claim(code, name))) throw new Refused(403, 'code');
+    reservedRead = null;
+    return;
+  }
+  if (!(await key.check(code))) throw new Refused(403, 'code');
+}
+
+/** Whether `code` is the developer's (no rate limit here: callers limit). */
 export async function devCodeOk(env: Pick<DevKeyEnv, 'DEVKEY'>, code: unknown): Promise<boolean> {
   if (typeof code !== 'string' || code.length === 0 || code.length > DEV_CODE_MAX) return false;
   return env.DEVKEY.getByName('dev').check(code);

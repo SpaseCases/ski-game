@@ -132,6 +132,13 @@ kind on the free plan), bound in `wrangler.jsonc` with migrations `v1` and
    `npx wrangler secret put DEV_RESET` (any 16+ characters), `npm run deploy`,
    open `https://parklaps-api.parklaps-api.workers.dev/v1/dev/reset?set=live&key=<that value>`
    once, then `npx wrangler secret delete DEV_RESET` and `npm run deploy` again.
+
+**The developer's reserved name (2026-12-11).** After this deploy, open the game once
+with the developer's board name and code saved (or type the code in the title's code box):
+that check reserves the name. From then on nobody can post, save a look, share or join a
+lobby under that name, or one that reads the same ("D3V", "d_e_v"), without the code.
+Changing the board name and checking the code again moves the reservation to the new name.
+`DEV_CODE=<the .dev.vars code> node test/devname.test.mjs` checks it against the local Worker.
 4. **Check locally:** `npm run dev`, then
    `DEV_CODE=<the code in .dev.vars> node test/dev.test.mjs` (about 2 minutes: it
    waits out the code's rate limit).

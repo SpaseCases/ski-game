@@ -118,9 +118,9 @@ export async function hiddenItems(code: string): Promise<HiddenItem[]> {
   return items;
 }
 
-/** The developer: whether the Worker takes this code (rejects with a 403 when not). */
-export async function checkCode(code: string): Promise<void> {
-  await apiSend('POST', '/v1/market/dev', { code });
+/** The developer: whether the Worker takes this code (rejects with a 403 when not); with the board name, a right code also reserves that name (2026-12-11). */
+export async function checkCode(code: string, name = ''): Promise<void> {
+  await apiSend('POST', '/v1/market/dev', name ? { code, name } : { code });
 }
 
 /** The developer (2026-12-08): changes the code from `code` to `next` (rejects with a 403 when `code` isn't the current one, a 400 when `next` won't do). */

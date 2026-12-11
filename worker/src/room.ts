@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
-import { devCodeOk, type DevKey } from './devkey.ts';
+import { devCodeOk, isReserved, type DevKey } from './devkey.ts';
+import type { RateLimit } from './http.ts';
 import { nameProblem, tidyName } from '../../src/core/playerName.ts';
 import { OUTFIT_MAX } from '../../src/online/limits.ts';
 import {
@@ -56,6 +57,8 @@ export interface RoomEnv {
   /** The developer's code's keeper (devkey.ts): a hello with the right code gets the developer's powers. */
   DEVKEY: DurableObjectNamespace<DevKey>;
   LOBBIES: DurableObjectNamespace<Lobbies>;
+  /** Tries of the developer's code per address a minute (shared with the HTTP routes). */
+  DEV?: RateLimit;
 }
 
 /** A lobby's details. */
@@ -80,6 +83,8 @@ interface Seat {
   name?: string;
   tok?: string;
   dev?: boolean;
+  /** The address it connected from: the developer's code's tries are limited per address. */
+  ip?: string;
   best?: number;
   trick?: string;
   joined?: number;
@@ -148,7 +153,7 @@ export class Room extends DurableObject<RoomEnv> {
       const [client, server] = [pair[0], pair[1]];
       this.ctx.acceptWebSocket(server);
       const now = Date.now();
-      server.serializeAttachment({ m: 'r', hi: false, joined: now, last: now } satisfies Seat);
+      server.serializeAttachment({ m: 'r', hi: false, joined: now, last: now, ip: (request.headers.get('CF-Connecting-IP') ?? 'local').slice(0, 64) } satisfies Seat);
       return new Response(null, { status: 101, webSocket: client });
     }
     if (socket) {
@@ -306,7 +311,14 @@ export class Room extends DurableObject<RoomEnv> {
     if (typeof name !== 'string' || tidyName(name) !== name || (nameProblem(name) !== null && !STAND_IN_NAME.test(name))) return this.drop(ws, seat, CLOSE.bad, 'name');
     if (typeof outfit !== 'string' || outfit.length > OUTFIT_MAX || !jsonObject(outfit)) return this.drop(ws, seat, CLOSE.bad, 'outfit');
     if (typeof tok !== 'string' || !TOKEN_FORMAT.test(tok)) return this.drop(ws, seat, CLOSE.bad, 'token');
-    const dev = typeof m.dev === 'string' && (await devCodeOk(this.env, m.dev));
+    // The developer's code: a few tries a minute per address (it used to be unlimited here), and the
+    // developer's name (or one that reads the same) rides only with it (2026-12-11, devkey.ts).
+    let dev = false;
+    if (typeof m.dev === 'string' && m.dev.length > 0) {
+      const limited = this.env.DEV && !(await this.env.DEV.limit({ key: seat.ip ?? 'local' })).success;
+      dev = !limited && (await devCodeOk(this.env, m.dev));
+    }
+    if (!dev && (await isReserved(this.env, name))) return this.drop(ws, seat, CLOSE.reserved, 'name reserved');
     // The same game rejoining (a tab back from sleep): its old connection goes.
     for (const other of this.riders()) {
       const s = seatOf(other);

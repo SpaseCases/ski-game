@@ -79,6 +79,16 @@ export function nameKey(name: string): string {
   return name.toLowerCase();
 }
 
+/**
+ * A name reduced to how it reads (2026-12-11, the reserved developer's name):
+ * lower case, separators dropped, look-alike digits read as letters, l read
+ * as i, repeated letters squeezed. "Dev", "d_e_v", "D3V" and "devv" all read
+ * the same, so a reserved name can't be dodged with a look-alike.
+ */
+export function nameSkeleton(name: string): string {
+  return letters(name.toLowerCase()).replace(/l/g, 'i').replace(/(.)\1+/g, '$1');
+}
+
 // The word filter. Words are stored ROT13 so the source doesn't spell them
 // out. Look-alike digits are read as letters and separators dropped
 // ("f_u_c_k", "sh1t"), then real words that contain a blocked one are
