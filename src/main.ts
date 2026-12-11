@@ -65,7 +65,7 @@ import type { TuningPanel } from './ui/tuningPanel.ts';
 import { mountWindowButtons } from './ui/embed.ts';
 import { Fader } from './ui/fade.ts';
 import { mountFpsMeter } from './ui/fps.ts';
-import { mountCrashHint, mountFocusHint } from './ui/hints.ts';
+import { mountCrashHint, mountFirstPersonTip, mountFocusHint } from './ui/hints.ts';
 import { ControlsScreen } from './ui/controlsMenu.ts';
 import { KeyTesterScreen } from './ui/keyTester.ts';
 import { INPUT_LOOK, mainInput, mainKey, mainPad } from './ui/keyNames.ts';
@@ -145,6 +145,8 @@ const windowBar = mountWindowButtons(hud);
 mountFocusHint(hud);
 const fps = mountFpsMeter(hud);
 const crashHint = mountCrashHint(hud);
+/** Once, after a little riding in the chase camera: the camera key switches to first person. */
+const firstPersonTip = mountFirstPersonTip(hud);
 const fader = new Fader(hud);
 const toast = new Toast(hud);
 const cheatsTag = mountCheatsTag(hud);
@@ -1304,6 +1306,7 @@ function syncKeyLabels(): void {
   const name = (a: Parameters<typeof mainKey>[1]): string => mainInput(settings.bindings, settings.padBindings, a);
   setButtonKey(pauseButton, name('pause'));
   crashHint.setKey(name('respawn'), settings.crashWait);
+  firstPersonTip.setKey(name('camera'), INPUT_LOOK.pad);
   runHud.setKeys(name('confirm'), name('respawn'));
   raceAgainHint = `${name('respawn')}: race it again`;
   online?.finish.setKey(name('board'));
@@ -1337,6 +1340,8 @@ function setInputLook(pad: boolean, kind: PadKind): void {
 
 /** The chase camera or first person: eased into, saved, and (from the camera key) said in a toast. */
 function setCameraView(v: CameraView, announce: boolean): void {
+  // Switched (the key or Settings): they know about first person, so its tip never needs to show.
+  firstPersonTip.used();
   settings.camera = v;
   gameCamera.view = v;
   saveSettings(settings);
@@ -1739,6 +1744,7 @@ startLoop(
     fader.update(hudTime);
     crashHint.show(pose.bailed);
     toast.update(hudTime);
+    firstPersonTip.update(hudTime, level !== null && !waits && !pose.bailed && !level.run.finished && settings.camera === 'chase');
     const race = level?.race;
     const course = timedCourse();
     raceHud.update(course !== undefined, course?.name ?? '', race?.time ?? 0, race?.missed ?? 0);
