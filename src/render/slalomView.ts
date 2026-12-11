@@ -33,6 +33,9 @@ export class SlalomView {
   private readonly turn = new Quaternion();
   private readonly axis = new Vector3();
   private readonly one = new Vector3(1, 1, 1);
+  /** Each side's bend as last drawn (NaN until drawn), so a pole standing still isn't recomposed and nothing is uploaded while every pole is still. */
+  private drawnX = new Float32Array(0);
+  private drawnZ = new Float32Array(0);
 
   constructor(def: RaceDef, hf: Heightfield) {
     const material = litByPools(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
@@ -67,16 +70,26 @@ export class SlalomView {
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       this.meshes.push(mesh);
     }
+    this.drawnX = new Float32Array(this.sides.length).fill(Number.NaN);
+    this.drawnZ = new Float32Array(this.sides.length).fill(Number.NaN);
     this.update(null);
   }
 
   /** Leans every pole and panel by its bend (none without a race state). */
   update(race: RaceState | null): void {
+    let moved = false;
     for (let i = 0; i < this.sides.length; i++) {
       const side = this.sides[i]!;
-      const bx = race?.bendX[i] ?? 0;
-      const bz = race?.bendZ[i] ?? 0;
+      let bx = race?.bendX[i] ?? 0;
+      let bz = race?.bendZ[i] ?? 0;
       const bend = Math.hypot(bx, bz);
+      // A bend this small is drawn upright anyway (a pole springing back creeps toward 0 for seconds).
+      if (bend <= 1e-5) bx = bz = 0;
+      // The race's bends are Float32Array values, so comparing with the stored copies is exact.
+      if (bx === this.drawnX[i] && bz === this.drawnZ[i]) continue;
+      this.drawnX[i] = bx;
+      this.drawnZ[i] = bz;
+      moved = true;
       if (bend > 1e-5) {
         // Tip the pole's +Y toward (bx, bz): about up × that direction.
         this.turn.setFromAxisAngle(this.axis.set(bz / bend, 0, -bx / bend), bend);
@@ -87,7 +100,7 @@ export class SlalomView {
       this.matrix.compose(side.base, this.turn, this.one);
       side.mesh.setMatrixAt(side.instance, this.matrix);
     }
-    for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+    if (moved) for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }
 }
 
