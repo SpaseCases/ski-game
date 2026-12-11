@@ -1,15 +1,23 @@
-import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertMaterial } from 'three';
+import { BufferAttribute, BufferGeometry, Color, DoubleSide, Group, Mesh, MeshLambertMaterial } from 'three';
 import { CONFIG } from '../config.ts';
 import type { Heightfield } from '../maps/types.ts';
-import { LANE_ACROSS, lanePoint, LOADED, RUNNING, type Avalanches } from '../sim/avalanche.ts';
+import { LANE_ACROSS, lanePoint, LOADED, RUNNING, type AvalancheZone, type Avalanches } from '../sim/avalanche.ts';
+import { litByPools } from './lightPools.ts';
 import { drawnHeightAt } from './terrainMesh.ts';
 
 // Avalanches drawn (milestone 21), beside the snow effects' chunks and
 // powder cloud (render/snowFx.ts emitSlides):
-// - The crack line across a slope that has slid: a dark, broken band where
-//   the slab broke away (the crown), with a pale strip of the bed under it,
-//   from the moment it cracks until CONFIG.avalanche.crackShow s later. One
-//   mesh for every zone, rebuilt only when a zone cracks or its line runs out.
+// - The crack line across a slope that has slid: the slab's broken edge
+//   (the crown) standing up out of the snow as a lit wall with a cap
+//   sloping back uphill, and a strip of the bed under it a little greyer
+//   than the snow, from the moment it cracks until CONFIG.avalanche.crackShow
+//   s later. One mesh for every zone, rebuilt only when a zone cracks or its
+//   line runs out. Until 2026-12-11 the crown was a flat dark stripe painted
+//   on the snow, unlit: it read as a black break in the terrain, and where
+//   the snow between drape points (or far snow drawn coarser) rose over it,
+//   as black dashes. The wall's foot is buried CONFIG.avalanche.crown.bury m
+//   under the snow, so nothing can open under it, and it is lit (and lit by
+//   the night's pools) like the snow, so it shades like snow, never black.
 // - The slab's front while it runs: a churning lip of snow standing over
 //   the slope along the front, tapering at its sides. Its few vertices are
 //   rewritten each frame only while a slide runs (no allocation); nothing is
@@ -31,12 +39,25 @@ const SUB = Math.ceil(CONFIG.avalanche.laneSpread / CONFIG.avalanche.drape);
 const COLS = SUB + 1;
 /** Columns per zone. */
 const ZONE_COLS = PIECES * COLS;
-/** The crown's width (m) down the slope, the bed strip's under it, and how far (m) above the drawn snow both sit. */
-const CROWN = 1;
-const BED = 3;
-const LIFT = 0.06;
-/** How far (m) up or down the slope each lane's piece of the crack wanders, so it reads broken. */
-const JAG = 0.6;
+/**
+ * The crack's rows of vertices down the slope, per column across: the cap's
+ * back edge (on the snow uphill), the crown's top, where the crown meets
+ * the snow, its buried foot, then the bed's top (at the crown) and foot.
+ */
+const CAP_BACK = 0;
+const CROWN_TOP = 1;
+const CROWN_SNOW = 2;
+const CROWN_FOOT = 3;
+const BED_TOP = 4;
+const BED_FOOT = 5;
+const CRACK_ROWS = 6;
+/** Rows joined by triangles: cap, crown above the snow, crown below it, bed (the crown's foot and the bed's top aren't joined). */
+const CRACK_JOINS: readonly [number, number][] = [
+  [CAP_BACK, CROWN_TOP],
+  [CROWN_TOP, CROWN_SNOW],
+  [CROWN_SNOW, CROWN_FOOT],
+  [BED_TOP, BED_FOOT],
+];
 /**
  * The front's rows down the slope: distance (m) from the front and height
  * over the snow as a share of the slab's depth (the tail sinks back into
@@ -50,8 +71,15 @@ const FRONT_ROWS: readonly [number, number][] = [
   [3, 0.05],
 ];
 
-const CROWN_COLOR = new Color('#3d4c5f');
-const BED_COLOR = new Color('#b9c8d8');
+/** The crack's colors per row (lit like the snow, so the crown's face shades by the sun, never black). */
+const CRACK_COLORS: readonly Color[] = [
+  new Color('#f0f4f9'), // the cap's back edge, nearly the snow's own white
+  new Color('#e2e9f2'), // the crown's top
+  new Color('#c9d5e3'), // the crown's face where it meets the snow
+  new Color('#c9d5e3'), // its buried foot (the same, should a sliver show at a grazing angle)
+  new Color('#d3dde9'), // the bed under the crown
+  new Color('#f5f8fc'), // the bed's foot, the snow's white
+];
 const SLAB_TOP = new Color('#f2f6fb');
 const SLAB_FACE = new Color('#d3dde9');
 
@@ -61,7 +89,6 @@ export class AvalancheView {
   private readonly hf: Heightfield;
   private readonly crackMesh: Mesh;
   private readonly crackPos: Float32Array;
-  private readonly crackCol: Float32Array;
   private readonly frontMesh: Mesh;
   private readonly frontPos: Float32Array;
   /** Per zone: the release whose crack is drawn (0: none). */
@@ -79,15 +106,19 @@ export class AvalancheView {
     const zones = av.zones.length;
     this.drawn = new Int32Array(zones);
 
-    // The cracks: per column across, three vertices down the slope (crown top, crown foot, bed foot).
-    const crackVerts = zones * ZONE_COLS * 3;
+    // The cracks: per column across, CRACK_ROWS vertices down the slope; lit and flat shaded like the snow.
+    const crackVerts = zones * ZONE_COLS * CRACK_ROWS;
     this.crackPos = new Float32Array(crackVerts * 3);
-    this.crackCol = new Float32Array(crackVerts * 3);
+    const crackCol = new Float32Array(crackVerts * 3);
+    for (let v = 0; v < crackVerts; v++) CRACK_COLORS[v % CRACK_ROWS]!.toArray(crackCol, v * 3);
     const crackGeo = new BufferGeometry();
     crackGeo.setAttribute('position', new BufferAttribute(this.crackPos, 3));
-    crackGeo.setAttribute('color', new BufferAttribute(this.crackCol, 3));
-    crackGeo.setIndex(strips(zones, 3));
-    this.crackMesh = new Mesh(crackGeo, new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    crackGeo.setAttribute('color', new BufferAttribute(crackCol, 3));
+    crackGeo.setIndex(strips(zones, CRACK_ROWS, CRACK_JOINS));
+    this.crackMesh = new Mesh(
+      crackGeo,
+      litByPools(new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 })),
+    );
     this.crackMesh.frustumCulled = false;
     this.crackMesh.matrixAutoUpdate = false;
     this.crackMesh.visible = false;
@@ -106,8 +137,8 @@ export class AvalancheView {
     const frontGeo = new BufferGeometry();
     frontGeo.setAttribute('position', new BufferAttribute(this.frontPos, 3));
     frontGeo.setAttribute('color', new BufferAttribute(frontCol, 3));
-    frontGeo.setIndex(strips(zones, rows));
-    this.frontMesh = new Mesh(frontGeo, new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide }));
+    frontGeo.setIndex(strips(zones, rows, consecutive(rows)));
+    this.frontMesh = new Mesh(frontGeo, litByPools(new MeshLambertMaterial({ vertexColors: true, flatShading: true, side: DoubleSide })));
     this.frontMesh.frustumCulled = false;
     this.frontMesh.matrixAutoUpdate = false;
     this.frontMesh.visible = false;
@@ -135,58 +166,14 @@ export class AvalancheView {
 
   private drawCracks(): void {
     this.crackPos.fill(0);
-    const pos = this.crackPos;
-    const col = this.crackCol;
-    const ends = this.ends;
     let any = false;
     for (let zi = 0; zi < this.av.zones.length; zi++) {
-      const zone = this.av.zones[zi]!;
       if (this.drawn[zi] === 0) continue;
       any = true;
-      const count = Math.min(MAX_POINTS, zone.hi - zone.lo + 1);
-      for (let k = 0; k + 1 < count; k++) {
-        const l = zone.lo + k;
-        const jagA = (hash(zi * 97 + l + zone.releases * 13) - 0.5) * 2 * JAG;
-        const jagB = (hash(zi * 97 + l + 1 + zone.releases * 13) - 0.5) * 2 * JAG;
-        // The piece's ends on each row, and how many steps it takes across.
-        let width = 0;
-        for (let r = 0; r < 3; r++) {
-          const down = r === 0 ? 0 : r === 1 ? CROWN : CROWN + BED;
-          lanePoint(zone, l, zone.crack + jagA + down, this.p);
-          lanePoint(zone, l + 1, zone.crack + jagB + down, this.q);
-          ends[r * 4] = this.p.x;
-          ends[r * 4 + 1] = this.p.z;
-          ends[r * 4 + 2] = this.q.x;
-          ends[r * 4 + 3] = this.q.z;
-          width = Math.max(width, Math.hypot(this.q.x - this.p.x, this.q.z - this.p.z));
-        }
-        // Lanes split round a rib: no crack across the gap (left folded).
-        if (width > CONFIG.avalanche.laneSpread) continue;
-        const n = Math.max(1, Math.min(SUB, Math.ceil(width / CONFIG.avalanche.drape)));
-        const base = (zi * ZONE_COLS + k * COLS) * 3;
-        for (let j = 0; j < COLS; j++) {
-          // Columns past the piece's own steps repeat its far end (folded to nothing).
-          const t = Math.min(j, n) / n;
-          for (let r = 0; r < 3; r++) {
-            const x = ends[r * 4]! + (ends[r * 4 + 2]! - ends[r * 4]!) * t;
-            const z = ends[r * 4 + 1]! + (ends[r * 4 + 3]! - ends[r * 4 + 1]!) * t;
-            const v = (base + j * 3 + r) * 3;
-            pos[v] = x;
-            pos[v + 1] = drawnHeightAt(this.hf, x, z) + LIFT;
-            pos[v + 2] = z;
-            // The bed's foot fades toward the snow's own white.
-            const c = r === 2 ? BED_COLOR : CROWN_COLOR;
-            const fade = r === 2 ? 0.35 : 0;
-            col[v] = c.r + (1 - c.r) * fade;
-            col[v + 1] = c.g + (1 - c.g) * fade;
-            col[v + 2] = c.b + (1 - c.b) * fade;
-          }
-        }
-      }
+      fillCrack(this.av.zones[zi]!, zi, this.hf, this.crackPos, zi * ZONE_COLS * CRACK_ROWS);
     }
     const geo = this.crackMesh.geometry;
     (geo.getAttribute('position') as BufferAttribute).needsUpdate = true;
-    (geo.getAttribute('color') as BufferAttribute).needsUpdate = true;
     this.crackMesh.visible = any;
   }
 
@@ -235,7 +222,7 @@ export class AvalancheView {
             const z = ends[r * 4 + 1]! + (ends[r * 4 + 3]! - ends[r * 4 + 1]!) * f;
             const v = (base + j * rows + r) * 3;
             pos[v] = x;
-            pos[v + 1] = drawnHeightAt(this.hf, x, z) + LIFT + FRONT_ROWS[r]![1] * grow * side * (r === 1 || r === 2 ? churn : 1);
+            pos[v + 1] = drawnHeightAt(this.hf, x, z) + CONFIG.avalanche.crown.lift + FRONT_ROWS[r]![1] * grow * side * (r === 1 || r === 2 ? churn : 1);
             pos[v + 2] = z;
           }
         }
@@ -246,19 +233,86 @@ export class AvalancheView {
   }
 }
 
-/** Triangles joining each piece's COLS columns of `rows` vertices, row to row (pieces don't share vertices, so one can fold alone). */
-function strips(zones: number, rows: number): number[] {
+/** Vertices per zone in the crack mesh's position array (3 floats each), and the rows per column. */
+export const CRACK_ZONE_VERTS = ZONE_COLS * CRACK_ROWS;
+export { CRACK_ROWS, CROWN_TOP, CROWN_SNOW, CROWN_FOOT, COLS as CRACK_COLS, PIECES as CRACK_PIECES };
+
+const fillP = { x: 0, z: 0 };
+const fillQ = { x: 0, z: 0 };
+/** Scratch: a piece's two lane ends (x, z) per crack row. */
+const fillEnds = new Float32Array(CRACK_ROWS * 4);
+
+/**
+ * Writes zone `zone`'s crack (zone index `zi`, for its jag) into `pos` from
+ * vertex `at`: per piece between neighbouring lanes, COLS columns of
+ * CRACK_ROWS vertices, each draped on the drawn snow (see the rows above).
+ * Pieces past the slab's edge or wider than laneSpread are left as they are
+ * (the caller zeroes them: folded to nothing). Exported for the geometry
+ * check (tools/sim/crackDrape.ts).
+ */
+export function fillCrack(zone: AvalancheZone, zi: number, hf: Heightfield, pos: Float32Array, at: number): void {
+  const C = CONFIG.avalanche.crown;
+  const height = Math.min(C.maxHeight, C.height * zone.depth);
+  const ends = fillEnds;
+  const count = Math.min(MAX_POINTS, zone.hi - zone.lo + 1);
+  for (let k = 0; k + 1 < count; k++) {
+    const l = zone.lo + k;
+    const jagA = (hash(zi * 97 + l + zone.releases * 13) - 0.5) * 2 * C.jag;
+    const jagB = (hash(zi * 97 + l + 1 + zone.releases * 13) - 0.5) * 2 * C.jag;
+    // The piece's ends on each row, and how many steps it takes across.
+    let width = 0;
+    for (let r = 0; r < CRACK_ROWS; r++) {
+      const down = r === CAP_BACK ? -C.back : r === BED_FOOT ? C.bed : 0;
+      lanePoint(zone, l, zone.crack + jagA + down, fillP);
+      lanePoint(zone, l + 1, zone.crack + jagB + down, fillQ);
+      ends[r * 4] = fillP.x;
+      ends[r * 4 + 1] = fillP.z;
+      ends[r * 4 + 2] = fillQ.x;
+      ends[r * 4 + 3] = fillQ.z;
+      width = Math.max(width, Math.hypot(fillQ.x - fillP.x, fillQ.z - fillP.z));
+    }
+    // Lanes split round a rib: no crack across the gap (left folded).
+    if (width > CONFIG.avalanche.laneSpread) continue;
+    const n = Math.max(1, Math.min(SUB, Math.ceil(width / CONFIG.avalanche.drape)));
+    const base = at + k * COLS * CRACK_ROWS;
+    for (let j = 0; j < COLS; j++) {
+      // Columns past the piece's own steps repeat its far end (folded to nothing).
+      const t = Math.min(j, n) / n;
+      for (let r = 0; r < CRACK_ROWS; r++) {
+        const x = ends[r * 4]! + (ends[r * 4 + 2]! - ends[r * 4]!) * t;
+        const z = ends[r * 4 + 1]! + (ends[r * 4 + 3]! - ends[r * 4 + 1]!) * t;
+        const snow = drawnHeightAt(hf, x, z);
+        const v = (base + j * CRACK_ROWS + r) * 3;
+        pos[v] = x;
+        pos[v + 1] = r === CROWN_TOP ? snow + height : r === CROWN_SNOW ? snow : r === CROWN_FOOT ? snow - C.bury : snow + C.lift;
+        pos[v + 2] = z;
+      }
+    }
+  }
+}
+
+/**
+ * Triangles joining each piece's COLS columns of `rows` vertices, between
+ * the row pairs in `joins` (pieces don't share vertices, so one can fold
+ * alone).
+ */
+function strips(zones: number, rows: number, joins: readonly (readonly [number, number])[]): number[] {
   const index: number[] = [];
   for (let z = 0; z < zones; z++) {
     for (let k = 0; k < PIECES; k++) {
       for (let i = 0; i + 1 < COLS; i++) {
         const a = ((z * PIECES + k) * COLS + i) * rows;
         const b = a + rows;
-        for (let r = 0; r + 1 < rows; r++) index.push(a + r, a + r + 1, b + r, b + r, a + r + 1, b + r + 1);
+        for (const [r, s] of joins) index.push(a + r, a + s, b + r, b + r, a + s, b + s);
       }
     }
   }
   return index;
+}
+
+/** Every row joined to the next. */
+function consecutive(rows: number): [number, number][] {
+  return Array.from({ length: rows - 1 }, (_, r) => [r, r + 1] as [number, number]);
 }
 
 /** A steady pseudo-random number in [0, 1) for an integer. */
