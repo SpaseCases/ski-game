@@ -1628,6 +1628,7 @@ class JacketLower {
     for (let i = 0; i < 2; i++) {
       lowerHips[i]!.copy(hips[i]!).sub(pelvisPos).applyQuaternion(lowerInv);
       lowerKnees[i]!.copy(knees[i]!).sub(pelvisPos).applyQuaternion(lowerInv);
+      thighBox(i, lowerHips[i]!, lowerKnees[i]!);
     }
     const pts = this.points;
     for (let ring = 0; ring < LOWER_RINGS.length; ring++) {
@@ -1664,7 +1665,7 @@ class JacketLower {
     if (!def.push) return;
     // Twice, so a point pushed out of one thigh into the other ends up clear of both.
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < 2; i++) pushOutOfThigh(lowerP, lowerHips[i]!, lowerKnees[i]!);
+      for (let i = 0; i < 2; i++) if (nearThigh(lowerP, i)) pushOutOfThigh(lowerP, lowerHips[i]!, lowerKnees[i]!);
     }
   }
 }
@@ -1699,6 +1700,38 @@ const hemNear = new Vector3();
 const hemOff = new Vector3();
 const hemUp = new Vector3();
 const hemRadial = new Vector3();
+
+/**
+ * Each thigh's box for the pose being fitted (min x, y, z, then max x, y,
+ * z), grown by THIGH_ROOM and a hair more. A point outside it is farther
+ * than THIGH_ROOM from the thigh, which pushOutOfThigh would leave alone, so
+ * most of the jacket's points skip it (only about 1 in 16 calls moved one).
+ */
+const thighBoxes = new Float64Array(12);
+const THIGH_REACH = THIGH_ROOM + 1e-6;
+
+function thighBox(i: number, hip: Vector3, knee: Vector3): void {
+  const b = i * 6;
+  thighBoxes[b] = Math.min(hip.x, knee.x) - THIGH_REACH;
+  thighBoxes[b + 1] = Math.min(hip.y, knee.y) - THIGH_REACH;
+  thighBoxes[b + 2] = Math.min(hip.z, knee.z) - THIGH_REACH;
+  thighBoxes[b + 3] = Math.max(hip.x, knee.x) + THIGH_REACH;
+  thighBoxes[b + 4] = Math.max(hip.y, knee.y) + THIGH_REACH;
+  thighBoxes[b + 5] = Math.max(hip.z, knee.z) + THIGH_REACH;
+}
+
+/** Whether `p` is inside thigh `i`'s box (thighBox), so pushOutOfThigh might move it. */
+function nearThigh(p: Vector3, i: number): boolean {
+  const b = i * 6;
+  return (
+    p.x >= thighBoxes[b]! &&
+    p.y >= thighBoxes[b + 1]! &&
+    p.z >= thighBoxes[b + 2]! &&
+    p.x <= thighBoxes[b + 3]! &&
+    p.y <= thighBoxes[b + 4]! &&
+    p.z <= thighBoxes[b + 5]!
+  );
+}
 
 /**
  * Moves `p` out of the thigh running from `hip` to `knee` (pelvis space).

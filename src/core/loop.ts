@@ -1,6 +1,13 @@
 import { CONFIG } from '../config.ts';
 import { TUNING } from '../sim/tuning.ts';
 
+/**
+ * The last frame's own work in ms (`sim`: its steps; `work`: steps, render
+ * and the poll), measured only while `on` (the detailed frame-time readout,
+ * ui/fps.ts). Time the GPU spends, or the browser between frames, isn't in it.
+ */
+export const loopTiming = { on: false, sim: 0, work: 0 };
+
 /** Advances the simulation by exactly `dt` seconds. */
 export type StepFn = (dt: number) => void;
 
@@ -36,12 +43,19 @@ export function startLoop(step: StepFn, render: RenderFn, paused: () => boolean,
     poll?.(frameTime);
 
     if (!paused()) accumulator += frameTime * TUNING.sim.timeScale;
+    const timed = loopTiming.on;
+    const t1 = timed ? performance.now() : 0;
     while (accumulator >= dt) {
       step(dt);
       accumulator -= dt;
     }
+    const t2 = timed ? performance.now() : 0;
 
     render(accumulator / dt, frameTime);
+    if (timed) {
+      loopTiming.sim = t2 - t1;
+      loopTiming.work = performance.now() - now;
+    }
   };
 
   requestAnimationFrame(frame);

@@ -15,6 +15,21 @@ import { aspectOf, carvedArch, carvedEnd, carvedOutline, carvedRise, carvedWidth
 const pc = new Vector3();
 const n = new Vector3();
 const color = new Color();
+/** Each hex color's linear r, g, b, worked out once (Color.set parses and converts; a ski paints thousands of triangles from a few colors). */
+const rgbCache = new Map<string, [number, number, number]>();
+
+/** Pushes triangle a, b, c and its color (three times) onto pos and rgb. */
+function pushTri(pos: number[], rgb: number[], a: Vector3, b: Vector3, c: Vector3, hex: string): void {
+  pos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  let v = rgbCache.get(hex);
+  if (!v) {
+    if (rgbCache.size > 4096) rgbCache.clear();
+    color.set(hex);
+    v = [color.r, color.g, color.b];
+    rgbCache.set(hex, v);
+  }
+  rgb.push(v[0], v[1], v[2], v[0], v[1], v[2], v[0], v[1], v[2]);
+}
 
 export function buildSkiGeometry(model: SkiModel, graphic: SkiGraphic, side: Side): BufferGeometry {
   if (graphic.shape) return buildCarvedSki(model, graphic, graphic.shape, side);
@@ -43,9 +58,7 @@ export function buildSkiGeometry(model: SkiModel, graphic: SkiGraphic, side: Sid
   const tri = (a: Vector3, b: Vector3, c: Vector3, hex: string, wx: number, wy: number, wz: number): void => {
     n.subVectors(b, a).cross(pc.subVectors(c, a));
     const flip = n.x * wx + n.y * wy + n.z * wz < 0;
-    for (const p of flip ? [a, c, b] : [a, b, c]) pos.push(p.x, p.y, p.z);
-    color.set(hex);
-    for (let k = 0; k < 3; k++) rgb.push(color.r, color.g, color.b);
+    pushTri(pos, rgb, a, flip ? c : b, flip ? b : c, hex);
   };
   const quad = (p: number[], hex: string, wx: number, wy: number, wz: number): void => {
     const v0 = new Vector3(p[0], p[1], p[2]);
@@ -263,6 +276,9 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
     }
     return lo;
   };
+  // The last place along whose rise was worked out, and that rise (corners come in runs at one place along).
+  let riseAt0 = NaN;
+  let rise0 = 0;
   /** The point at `a` along (in slice s) and `v` across, inside the outline: on the top sheet or the base. */
   const corner = (out: Vector3, a: number, v: number, top: boolean, s = sliceOf(a)): Vector3 => {
     const a0 = along[s]!;
@@ -280,7 +296,11 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
       l = leftW[s]! + (leftW[s + 1]! - leftW[s]!) * t;
       r = rightW[s]! + (rightW[s + 1]! - rightW[s]!) * t;
     }
-    return out.set(-l + ((v + 1) / 2) * (l + r), carvedRise(o, a) + (top ? model.thickness : 0), -model.mount - a);
+    if (a !== riseAt0) {
+      riseAt0 = a;
+      rise0 = carvedRise(o, a);
+    }
+    return out.set(-l + ((v + 1) / 2) * (l + r), rise0 + (top ? model.thickness : 0), -model.mount - a);
   };
 
   /** Adds a triangle facing roughly `wx, wy, wz` (its winding flipped if needed), unless it has no area. */
@@ -288,9 +308,7 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
     n.subVectors(b, a).cross(pc.subVectors(c, a));
     if (n.lengthSq() < 1e-24) return;
     const flip = n.x * wx + n.y * wy + n.z * wz < 0;
-    for (const p of flip ? [a, c, b] : [a, b, c]) pos.push(p.x, p.y, p.z);
-    color.set(hex);
-    for (let k = 0; k < 3; k++) rgb.push(color.r, color.g, color.b);
+    pushTri(pos, rgb, a, flip ? c : b, flip ? b : c, hex);
   };
   /** Corners a, b, d, e in order round a convex quad (two may be the same point). */
   const quad = (a: Vector3, b: Vector3, d: Vector3, e: Vector3, hex: string, wx: number, wy: number, wz: number): void => {
@@ -325,14 +343,10 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
     clipA.length = clipV.length = 0;
     clipA.push(a0, a0, a1, a1);
     clipV.push(v0, v1, v1, v0);
-    for (const tip of [false, true]) {
+    for (let ti = 0; ti < 2; ti++) {
+      const tip = ti === 1;
       const e0 = carvedEnd(o, v0, tip);
       const e1 = carvedEnd(o, v1, tip);
-      // Inside: past the tail's end (a >= e) or short of the tip's (a <= e), e straight from e0 at v0 to e1 at v1.
-      const f = (a: number, v: number): number => {
-        const e = v === v0 ? e0 : v === v1 ? e1 : e0 + ((e1 - e0) * (v - v0)) / (v1 - v0);
-        return tip ? e - a : a - e;
-      };
       nextA.length = nextV.length = 0;
       const n0 = clipA.length;
       for (let i = 0; i < n0; i++) {
@@ -340,8 +354,8 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
         const pv0 = clipV[i]!;
         const pa1 = clipA[(i + 1) % n0]!;
         const pv1 = clipV[(i + 1) % n0]!;
-        const f0 = f(pa0, pv0);
-        const f1 = f(pa1, pv1);
+        const f0 = insideEnd(pa0, pv0, v0, v1, e0, e1, tip);
+        const f1 = insideEnd(pa1, pv1, v0, v1, e0, e1, tip);
         if (f0 >= 0) {
           nextA.push(pa0);
           nextV.push(pv0);
@@ -361,8 +375,11 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
           }
         }
       }
-      clipA.splice(0, clipA.length, ...nextA);
-      clipV.splice(0, clipV.length, ...nextV);
+      clipA.length = clipV.length = 0;
+      for (let i = 0; i < nextA.length; i++) {
+        clipA.push(nextA[i]!);
+        clipV.push(nextV[i]!);
+      }
     }
     return clipA.length;
   };
@@ -485,4 +502,10 @@ function buildCarvedOnce(model: SkiModel, graphic: SkiGraphic, shape: SkiShape, 
     g.morphTargetsRelative = true;
   }
   return g;
+}
+
+/** Inside an end where positive: past the tail's end (a >= e) or short of the tip's (a <= e), e straight from e0 at v0 to e1 at v1. */
+function insideEnd(a: number, v: number, v0: number, v1: number, e0: number, e1: number, tip: boolean): number {
+  const e = v === v0 ? e0 : v === v1 ? e1 : e0 + ((e1 - e0) * (v - v0)) / (v1 - v0);
+  return tip ? e - a : a - e;
 }

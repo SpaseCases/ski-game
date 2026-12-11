@@ -35,8 +35,12 @@ const INCLUDE = /\/src\/(boot\.ts$|main\.ts$|poses\.ts$|ui\/.+\.ts$|online\/.+\.
  * timelines and drawing (remote.ts, riders.ts), the wire format (wire.ts,
  * and the shared online/mpRules.ts it reads) run every frame or every
  * message (up to 75 a second), and the socket (connection.ts) every message.
+ * The HUD that updates every frame while riding (the optimization pass, Dec
+ * 2026): the frame-time readout (ui/fps.ts), the score and its words
+ * (scoreHud.ts, scoreText.ts), the race and finish lines (raceHud.ts,
+ * runHud.ts), toasts and the crash fade (toast.ts, fade.ts).
  */
-const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|shapeTab|wearGrid|devScope|padNav|padTesterDraw)|multiplayer\/(index|remote|riders|wire|connection|snowballs)|online\/mpRules)\.ts$/;
+const EXCLUDE = /\/src\/(core\/(loop|input|skis|devKeys|gamepad)|ui\/(cornerMap|skiThumb|paintGrid|shapeTab|wearGrid|devScope|padNav|padTesterDraw|fps|scoreHud|scoreText|raceHud|runHud|toast|fade)|multiplayer\/(index|remote|riders|wire|connection|snowballs)|online\/mpRules)\.ts$/;
 
 /** @type {import('javascript-obfuscator').ObfuscatorOptions} */
 const OPTIONS = {

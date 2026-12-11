@@ -229,9 +229,15 @@ export function qualityLevel(q: Quality, autoRung: number): QualityLevel {
   return { view: q, detail: q, pixelRatio: CONFIG.quality.pixelRatio[q] };
 }
 
-/** The renderer's pixel ratio for a level on this screen: the screen's own, capped by the level (Low draws exactly 1) and on a phone by CONFIG.quality.phone. */
+/**
+ * The renderer's pixel ratio for a level on this screen: the screen's own,
+ * capped by the level and on a phone by CONFIG.quality.phone. A level's
+ * ratio under 1 is a render scale (Low's 0.75) and is used as it is, on any
+ * screen; exactly 1 draws 1.
+ */
 export function pixelRatioFor(level: QualityLevel): number {
-  return level.pixelRatio <= 1 ? 1 : Math.min(level.pixelRatio, phoneCap(), Math.max(1, window.devicePixelRatio || 1));
+  if (level.pixelRatio < 1) return level.pixelRatio;
+  return level.pixelRatio === 1 ? 1 : Math.min(level.pixelRatio, phoneCap(), Math.max(1, window.devicePixelRatio || 1));
 }
 
 /** The phone cap (milestone 36), worked out once: a touch screen with a short side under CONFIG.quality.phone.shortSide; Infinity elsewhere. */

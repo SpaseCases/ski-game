@@ -100,7 +100,9 @@ export class WorldView {
     if (this.look) this.snow.setWeather(this.look.def.fx);
     this.culler.attachAll();
     this.group.remove(this.decor);
-    disposeTree(this.decor);
+    // The decoration's materials are module-level and the new decoration draws with them again:
+    // disposing them would free their shader programs and recompile them mid-ride (an Auto step's hitch).
+    disposeTree(this.decor, false);
     this.culler = new DistanceCuller();
     this.decor = still(createDecor(thinDecor(this.built.decor, density), this.built.map.features, this.built.hf, this.culler, range > CONFIG.quality.treeDetail));
     this.group.add(this.decor);
@@ -163,14 +165,15 @@ function still(group: Group): Group {
   return group;
 }
 
-function disposeTree(root: Object3D): void {
-  const materials = new Set<Material>();
+/** Frees every mesh's geometry under `root` (and instance buffers), and its materials unless `materials` is false. */
+function disposeTree(root: Object3D, materials = true): void {
+  const used = new Set<Material>();
   root.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     o.geometry.dispose();
     // Instance matrices and colors live on the mesh, not the geometry.
     if (o instanceof InstancedMesh) o.dispose();
-    for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m as Material);
+    if (materials) for (const m of Array.isArray(o.material) ? o.material : [o.material]) used.add(m as Material);
   });
-  for (const m of materials) m.dispose();
+  for (const m of used) m.dispose();
 }

@@ -58,6 +58,36 @@ body {
   font: 12px/1 ui-monospace, Consolas, monospace;
 }
 
+/* Clicking the readout opens the detailed frame-time readout (ui/fps.ts). */
+.fps {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.fps-open {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgb(20 32 48 / 0.72);
+  color: #fff;
+  line-height: 1.35;
+}
+
+.fps-more {
+  white-space: pre;
+}
+
+.fps-more[hidden],
+.fps-graph[hidden] {
+  display: none;
+}
+
+.fps-graph {
+  display: block;
+  margin-top: 4px;
+  width: 240px;
+  height: 50px;
+}
+
 .focus-hint {
   position: absolute;
   top: 50%;
