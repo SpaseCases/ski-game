@@ -1,0 +1,105 @@
+/*
+ * Christmas 2026 (seasonal, src/seasonal/christmas.ts). Every rule hangs off
+ * html.xmas, which christmas.ts sets only while the season is on, so after
+ * January 5 none of this applies. Nothing here animates while riding: the
+ * flakes live in the title's painting, which is hidden once a map is loaded.
+ */
+
+/* The title's decorations, laid over its painting (ui/titleArt.ts). */
+html.xmas .menu-scenery .xmas-art {
+  position: absolute;
+  inset: 0;
+}
+
+/* Falling snow over the title's painting: the browser moves each flake (transform only). */
+html.xmas .xmas-flakes {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+html.xmas .xmas-flakes i {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: #ffffff;
+  opacity: 0.85;
+  will-change: transform;
+  animation-name: xmas-fall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes xmas-fall {
+  from {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(var(--drift, 0), 52vh);
+  }
+  to {
+    transform: translate(0, 104vh);
+  }
+}
+
+/* A string of lights along the top of every menu sign: a wire, then bulbs in four colors. */
+html.xmas .board::before,
+html.xmas .board::after {
+  content: '';
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  top: -5px;
+  height: 16px;
+  pointer-events: none;
+}
+
+html.xmas .board::before {
+  background:
+    radial-gradient(ellipse 4px 5px at 50% 10px, #ff3b30 0 92%, transparent 100%) 0 0 / 64px 16px repeat-x,
+    radial-gradient(ellipse 4px 5px at 50% 10px, #48a6ff 0 92%, transparent 100%) 32px 0 / 64px 16px repeat-x,
+    linear-gradient(#20352a, #20352a) 0 4px / 100% 2px no-repeat;
+}
+
+/* The other half of the bulbs twinkles against the first. */
+html.xmas .board::after {
+  background:
+    radial-gradient(ellipse 4px 5px at 50% 10px, #ffc93a 0 92%, transparent 100%) 16px 0 / 64px 16px repeat-x,
+    radial-gradient(ellipse 4px 5px at 50% 10px, #3fd36b 0 92%, transparent 100%) 48px 0 / 64px 16px repeat-x;
+  animation: xmas-twinkle 1.6s ease-in-out infinite alternate;
+}
+
+/* Every other bulb on the title's big tree, and the glow round its star. */
+html.xmas .xmas-art .xmas-twinkle {
+  animation: xmas-twinkle 1.3s ease-in-out infinite alternate;
+}
+
+@keyframes xmas-twinkle {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.35;
+  }
+}
+
+/* The greeting under the title's description. */
+html.xmas .xmas-greeting {
+  margin: 8px 0 0;
+  color: #ffd76a;
+  font-weight: 700;
+  font-size: 14px;
+  line-height: 1.35;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.xmas .xmas-flakes {
+    display: none;
+  }
+
+  html.xmas .board::after,
+  html.xmas .xmas-art .xmas-twinkle {
+    animation: none;
+  }
+}
