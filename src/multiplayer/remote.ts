@@ -8,11 +8,14 @@ import { FIELD as I, type Sample } from './wire.ts';
 // their own sequence number and timed by when they arrive here: another
 // device's clock is never read (Chromebook clocks drift). Each message
 // carries two samples a tenth of a second apart; the rider is drawn
-// `delay` behind the newest sample, between two samples, never past the
-// newest (so nobody is guessed ahead through a wall: past the newest they
-// hold still). The delay follows the jitter measured on their messages,
-// held between CONFIG.mp.delayMin and delayMax. Nothing here allocates
-// once made.
+// `delay` behind the newest sample, between two samples. When a message is
+// late and the drawn time passes the newest sample, the rider carries on
+// along their last velocity for at most CONFIG.mp.extrapolate s (a short
+// guess, so a late message on school Wi-Fi doesn't freeze them), then holds
+// still; when the late message comes, the gap between the guess and where
+// they really were fades out over about CONFIG.mp.smoothBack s instead of
+// jumping. The delay follows the jitter measured on their messages, held
+// between CONFIG.mp.delayMin and delayMax. Nothing here allocates once made.
 
 /** Samples kept per rider (16 is 1.6 s at 10 a second, past delayMax). */
 const KEEP = 16;
@@ -46,8 +49,20 @@ export class RemoteTimeline {
   delay = CONFIG.mp.delayMin;
   /** The time being drawn (s, local): it runs with the clock and eases toward now − delay, never past the newest sample. */
   private play = 0;
-  /** Frames drawn holding at the newest sample (nothing newer had come): a play-test's measure of a delay too short. */
+  /** Frames drawn past the newest sample while the rider moved (guessed ahead or held still: nothing newer had come): a play-test's measure of a delay too short. */
   held = 0;
+  /** The drawn position's correction (m): where the guess ahead had them minus where they really were, fading to nothing. */
+  private ox = 0;
+  private oy = 0;
+  private oz = 0;
+  /** The last guess ahead's base: the newest sample's time (s, local; -1 when the last frame didn't guess), position and velocity. */
+  private baseT = -1;
+  private bx = 0;
+  private by = 0;
+  private bz = 0;
+  private bvx = 0;
+  private bvy = 0;
+  private bvz = 0;
   /** Set when the drawn rider jumped (a respawn, or back from away): the view snaps instead of blending. */
   jumped = true;
 
@@ -111,13 +126,13 @@ export class RemoteTimeline {
     const warp = Math.max(-0.1, Math.min(0.1, (target - this.play) * 0.5));
     this.play += dt * (1 + warp);
     if (Math.abs(target - this.play) > 1) this.play = target;
-    const newest = this.times[(this.head + this.count - 1) % KEEP]!;
+    const newestSlot = (this.head + this.count - 1) % KEEP;
+    const newest = this.times[newestSlot]!;
     const oldest = this.times[this.head]!;
-    if (this.play > newest) {
-      this.play = newest;
-      this.held++;
-    }
-    const t = Math.max(this.play, oldest);
+    // Past the newest sample: guess ahead along its velocity for a moment, then hold still.
+    if (this.play > newest + M.extrapolate) this.play = newest + M.extrapolate;
+    const ahead = this.play > newest ? this.play - newest : 0;
+    const t = Math.max(Math.min(this.play, newest), oldest);
     // The two samples either side of t (or the newest twice).
     let k = this.count - 1;
     while (k > 0 && this.times[(this.head + k - 1) % KEEP]! > t) k--;
@@ -136,6 +151,50 @@ export class RemoteTimeline {
     }
     for (let f = 0; f < FIELD_COUNT; f++) mix[f] = s[a + f]! + (s[b + f]! - s[a + f]!) * alpha;
     mixT = alpha;
+    const n = newestSlot * FIELD_COUNT;
+    const nvx = s[n + I.vx]!;
+    const nvy = s[n + I.vy]!;
+    const nvz = s[n + I.vz]!;
+    if (ahead > 0) {
+      mix[I.px] = s[n + I.px]! + nvx * ahead;
+      mix[I.py] = s[n + I.py]! + nvy * ahead;
+      mix[I.pz] = s[n + I.pz]! + nvz * ahead;
+      if (nvx * nvx + nvy * nvy + nvz * nvz > 0.09) this.held++;
+    }
+    if (this.jumped) {
+      this.ox = this.oy = this.oz = 0;
+      this.baseT = -1;
+    } else if (this.baseT >= 0 && this.baseT !== newest) {
+      // Newer samples came while the last frame guessed ahead: where that guess would have them now, less where they are, fades out.
+      const since = this.play - this.baseT;
+      const ex = this.bx + this.bvx * since - mix[I.px]!;
+      const ey = this.by + this.bvy * since - mix[I.py]!;
+      const ez = this.bz + this.bvz * since - mix[I.pz]!;
+      if (Math.abs(ex) + Math.abs(ey) + Math.abs(ez) < M.smoothMax) {
+        this.ox += ex;
+        this.oy += ey;
+        this.oz += ez;
+      }
+    }
+    if (ahead > 0) {
+      this.baseT = newest;
+      this.bx = s[n + I.px]!;
+      this.by = s[n + I.py]!;
+      this.bz = s[n + I.pz]!;
+      this.bvx = nvx;
+      this.bvy = nvy;
+      this.bvz = nvz;
+    } else this.baseT = -1;
+    if (this.ox !== 0 || this.oy !== 0 || this.oz !== 0) {
+      const keep = Math.exp(-dt / M.smoothBack);
+      this.ox *= keep;
+      this.oy *= keep;
+      this.oz *= keep;
+      if (Math.abs(this.ox) + Math.abs(this.oy) + Math.abs(this.oz) < 0.002) this.ox = this.oy = this.oz = 0;
+      mix[I.px] = mix[I.px]! + this.ox;
+      mix[I.py] = mix[I.py]! + this.oy;
+      mix[I.pz] = mix[I.pz]! + this.oz;
+    }
     this.blend(out, a, b, alpha < 0.5);
     return true;
   }

@@ -4,7 +4,8 @@
 // Lobbies, joins and leaves, the relay, chat, scores, the developer's hits,
 // a full lobby, bad messages, 40 connections from one address (a class),
 // flooding, rejoining from the same game, and a rider going silent and
-// coming back. Prints each check and a count of failures.
+// coming back, and a hidden tab pausing the others' movement. Prints each
+// check and a count of failures.
 import { readFileSync } from 'node:fs';
 
 const API = process.env.API ?? 'http://localhost:8787';
@@ -174,6 +175,23 @@ async function main() {
   b.json({ t: 'bh', by: a.welcome.you });
   await sleep(300);
   ok(a.got.filter((m) => m.t === 'bh').length === 1, 'a ball at nobody can\'t be claimed as a hit');
+
+  // A hidden tab (2026-12-11): it asks for no movement, and gets chat still; asking again brings states back.
+  b.json({ t: 'feed', on: false });
+  await sleep(200);
+  const binsBefore = b.bins.length;
+  const keepsBefore = b.got.filter((m) => m.t === 'raw').length;
+  a.ws.send(state(10));
+  a.ws.send('k');
+  await sleep(2100);
+  a.json({ t: 'c', text: 'still there?' });
+  ok(await b.until(() => b.has('c', (m) => m.text === 'still there?')), 'a hidden rider still gets chat');
+  ok(b.bins.length === binsBefore && b.got.filter((m) => m.t === 'raw').length === keepsBefore, 'but no states or keep-alives while hidden');
+  ok(b.closed === null, 'and stays connected');
+  b.json({ t: 'feed', on: true });
+  await sleep(200);
+  a.ws.send(state(11));
+  ok(await b.until(() => b.bins.length > binsBefore), 'states come back once it asks again');
 
   // Leaving, and a rider going silent and coming back.
   b.ws.close();

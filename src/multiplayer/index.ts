@@ -105,6 +105,8 @@ export interface Multiplayer {
   join(code: string): void;
   /** What this game sees, for play-tests (dev builds' hook). */
   debug(): unknown;
+  /** The ?perf readout's network line (ping, messages and bytes a second, the others' delay), or null outside a lobby. Called every few seconds; may allocate. */
+  netText(): string | null;
 }
 
 interface Lobby {
@@ -206,6 +208,13 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       if (r) heard(r, performance.now() / 1000);
     },
     message: (m) => onMessage(m),
+    feed: (on) => {
+      feedOn = on;
+      if (!on) return;
+      // The others' movement is back after the tab was hidden: whoever the lobby still lists is here (anyone who left was said to).
+      const now = performance.now() / 1000;
+      for (const r of riders) if (!r.gone) r.heard = now;
+    },
     status: (state, text) => {
       if (state === 'joined') {
         hud.status(lobbyChip(), false);
@@ -312,9 +321,16 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
       : `Tip: press ${key} to throw a snowball at the nearest rider ahead. A hit banks their combo.`;
   }
 
+  /** Whether the lobby sends the others' movement (off while this tab is hidden: connection.ts). */
+  let feedOn = true;
+  /** The ?perf line's last reading (netText): when, and the counts then (messages and bytes in, out, frames drawn late). */
+  let netAt = performance.now() / 1000;
+  const netLast = [0, 0, 0, 0, 0];
   // Riders silent past `remove` are taken off the slope and the list (checked once a second, not per frame).
   // They're kept, though: a tab back from the background speaks again on the same connection, and shows at once.
+  // Not while the others' movement is paused: their silence is ours.
   const sweep = window.setInterval(() => {
+    if (!feedOn) return;
     const now = performance.now() / 1000;
     for (const r of riders) {
       if (!r.gone && now - r.heard > M.remove) {
@@ -643,7 +659,8 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
         if (sampleClock > 0.5) sampleClock = 1 / M.sampleRate;
         while (sampleClock >= 1 / M.sampleRate) {
           sampleClock -= 1 / M.sampleRate;
-          sampleFromPose(taken % 2 === 0 ? a : b, pose);
+          // What's left on the clock is how long ago this sample was due: wire.ts moves the position back by it.
+          sampleFromPose(taken % 2 === 0 ? a : b, pose, sampleClock);
           taken++;
           if (taken % M.samplesPerMessage !== 0) continue;
           if (nobody || unchanged()) {
@@ -792,7 +809,39 @@ export function createMultiplayer(h: MultiplayerHooks): Multiplayer {
           best: r.best,
           trick: r.trick,
         })),
+        net: { ...link.stats, feedOn },
       };
+    },
+    netText() {
+      if (!lobby) return null;
+      const st = link.stats;
+      const now = performance.now() / 1000;
+      const span = Math.max(0.001, now - netAt);
+      const rate = (n: number): string => (n / span).toFixed(n / span < 10 ? 1 : 0);
+      const kb = (n: number): string => (n / span / 1024).toFixed(1);
+      let shown = 0;
+      let delay = 0;
+      let jitter = 0;
+      let held = 0;
+      for (const r of riders) {
+        if (r.gone) continue;
+        shown++;
+        delay += r.timeline.delay;
+        jitter += r.timeline.jitter;
+        held += r.timeline.held;
+      }
+      let text = `net ${st.rtt > 0 ? Math.round(st.rtt) : '–'} ms ping · in ${rate(st.inMsgs - netLast[0]!)}/s ${kb(st.inBytes - netLast[1]!)} kB/s · out ${rate(st.outMsgs - netLast[2]!)}/s ${kb(st.outBytes - netLast[3]!)} kB/s`;
+      if (shown > 0) {
+        text += ` · ${shown} riders, delay ${Math.round((delay / shown) * 1000)} ms, jitter ${Math.round((jitter / shown) * 1000)} ms, late ${rate(Math.max(0, held - netLast[4]!))} frames/s`;
+      }
+      if (link.state !== 'joined') text += ` · ${link.state}`;
+      netAt = now;
+      netLast[0] = st.inMsgs;
+      netLast[1] = st.inBytes;
+      netLast[2] = st.outMsgs;
+      netLast[3] = st.outBytes;
+      netLast[4] = held;
+      return text;
     },
     mapChanged(id) {
       // A quick join for another map (picked, then another map loaded): give it up quietly.
