@@ -4,7 +4,7 @@ import { isChristmasActive } from './christmas.ts';
 // laid exactly over ui/titleArt.ts's painting (same view box, same
 // cropping) with a string of lights swagged across the sky, lights along the
 // chairlift's rope, stars and baubles on the pines, a Santa hat on the rider
-// in the air, a snowman with presents; snow falling
+// in the air, a big Christmas tree, a snowman with presents; snow falling
 // over it all (CSS, christmas.css: the browser moves the flakes, nothing
 // runs per frame in the game); and a greeting under the title's description.
 // The painting's own numbers are repeated here, so ui/titleArt.ts stays
@@ -128,6 +128,63 @@ function snowman(x: number, y: number): string {
   );
 }
 
+/**
+ * The big Christmas tree on the left of the title: four tiers with a lit
+ * side and a shaded side, a gold garland swagged across each tier, baubles,
+ * bulbs (every other one twinkles, christmas.css), a glowing star and
+ * presents under it. It stands on the run's snow at (x, y), height about 300.
+ */
+function bigTree(x: number, y: number): string {
+  const DARK = '#1f6b3c';
+  const LIT = '#2e8a4e';
+  // Tiers from the bottom: [base y offset, top y offset, half width].
+  const tiers: [number, number, number][] = [
+    [-26, -128, 92],
+    [-96, -188, 74],
+    [-158, -240, 56],
+    [-212, -288, 38],
+  ];
+  let out = `<ellipse cx="${x + 6}" cy="${y + 2}" rx="104" ry="12" fill="#d3e0ee"/>`;
+  out += `<rect x="${x - 11}" y="${y - 34}" width="22" height="36" fill="#7a5233"/>`;
+  for (const [b, t, w] of tiers) {
+    out += `<path d="M${x} ${y + t} L${x + w} ${y + b} L${x - w} ${y + b}Z" fill="${LIT}"/>`;
+    out += `<path d="M${x} ${y + t} L${x + w} ${y + b} L${x} ${y + b}Z" fill="${DARK}"/>`;
+    // Snow on the tier's lower edge.
+    out += `<path d="M${x - w} ${y + b} Q${x} ${y + b + 7} ${x + w} ${y + b} L${x + w - 6} ${y + b - 4} Q${x} ${y + b + 2} ${x - w + 6} ${y + b - 4}Z" fill="#f4f8fc"/>`;
+  }
+  // A garland across each tier, then bulbs along it.
+  let n = 0;
+  tiers.forEach(([b, t, w], i) => {
+    const gy = y + b - (b - t) * 0.42;
+    const half = w * 0.62;
+    out += `<path d="M${x - half} ${gy - 6} Q${x} ${gy + 14} ${x + half} ${gy + 4}" fill="none" stroke="${GOLD}" stroke-width="3" stroke-linecap="round"/>`;
+    const count = 4 + (3 - i);
+    for (let k = 0; k <= count; k++) {
+      const u = k / count;
+      const bx = (1 - u) ** 2 * (x - half) + 2 * u * (1 - u) * x + u * u * (x + half);
+      const by = (1 - u) ** 2 * (gy - 6) + 2 * u * (1 - u) * (gy + 14) + u * u * (gy + 4);
+      const cls = n % 2 === 0 ? '' : ' class="xmas-twinkle"';
+      out += `<circle cx="${bx.toFixed(1)}" cy="${(by + 3).toFixed(1)}" r="3.4" fill="${BULBS[n++ % BULBS.length]}"${cls}/>`;
+    }
+    // Baubles near the tier's bottom corners and middle.
+    const by = y + b - 10;
+    out += `<circle cx="${x - w * 0.62}" cy="${by}" r="6" fill="${RED}"/><circle cx="${x - w * 0.62 - 2}" cy="${by - 2}" r="1.6" fill="#ffffff" opacity="0.7"/>`;
+    out += `<circle cx="${x + w * 0.18}" cy="${by + 2}" r="6" fill="${BLUE}"/><circle cx="${x + w * 0.18 - 2}" cy="${by}" r="1.6" fill="#ffffff" opacity="0.7"/>`;
+    out += `<circle cx="${x + w * 0.66}" cy="${by - 3}" r="5" fill="${GOLD}"/>`;
+  });
+  // The star with a soft glow.
+  out += `<circle cx="${x}" cy="${y - 294}" r="22" fill="${GOLD}" opacity="0.25" class="xmas-twinkle"/>`;
+  out += star(x, y - 294, 17);
+  // Presents under it.
+  out +=
+    present(x - 80, y + 6, 30, 22, RED, GOLD) +
+    present(x - 48, y + 8, 24, 30, '#2f62d0', WARM) +
+    present(x - 16, y + 10, 32, 22, GREEN, RED) +
+    present(x + 20, y + 8, 22, 28, GOLD, RED) +
+    present(x + 46, y + 10, 20, 14, RED, WARM);
+  return out;
+}
+
 function overlay(): string {
   return (
     `<svg class="xmas-art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">` +
@@ -138,6 +195,8 @@ function overlay(): string {
     liftLights() +
     pineDecor() +
     santaHat() +
+    // The big Christmas tree on the left of the run, clear of the sign.
+    bigTree(275, 812) +
     // A snowman and presents on the snow right of the kicker, clear of the sign and in front of the trees.
     snowman(928, 800) +
     present(950, 806, 14, 12, RED, GOLD) +

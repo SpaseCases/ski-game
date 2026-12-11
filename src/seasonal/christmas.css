@@ -70,6 +70,11 @@ html.xmas .board::after {
   animation: xmas-twinkle 1.6s ease-in-out infinite alternate;
 }
 
+/* Every other bulb on the title's big tree, and the glow round its star. */
+html.xmas .xmas-art .xmas-twinkle {
+  animation: xmas-twinkle 1.3s ease-in-out infinite alternate;
+}
+
 @keyframes xmas-twinkle {
   from {
     opacity: 1;
@@ -93,7 +98,8 @@ html.xmas .xmas-greeting {
     display: none;
   }
 
-  html.xmas .board::after {
+  html.xmas .board::after,
+  html.xmas .xmas-art .xmas-twinkle {
     animation: none;
   }
 }

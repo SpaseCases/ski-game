@@ -11,14 +11,14 @@ code checks the date when the game loads.
   are lit, so a bulb never hangs in the air where Low thinned a tree out.
   The bulbs are unlit, fogged instanced meshes (no real lights, no shadows):
   one draw call per 320 m tile on Low, two on Medium and High, where the two
-  halves twinkle out of step. Low lights about 10% of the eligible pines and
+  halves twinkle out of step. Low lights about 16% of the eligible pines (Medium 28%, High 36%) and
   never twinkles.
 - **Light flurries** in clear weather (`CHRISTMAS.flurries`, a share of the
   preset's flake budget: about 43 flakes on Low). Weathers that already snow
   are unchanged.
 - **The title screen** gets swags of lights across the sky, bulbs on the
   chairlift rope, stars and baubles on the pines, a Santa hat on the rider, a
-  snowman with presents, CSS snow falling, a string of lights along the sign
+  big decorated Christmas tree with presents, a snowman, CSS snow falling, a string of lights along the sign
   and a one-line greeting. Reduced-motion players get no falling snow and no
   twinkle.
 - **Sleigh bells**: a short jingle on the first map load of the visit (with a

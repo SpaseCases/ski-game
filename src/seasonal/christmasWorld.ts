@@ -23,9 +23,9 @@ import { drawnHeightAt } from '../render/terrainMesh.ts';
 const TILE = 320;
 /** Per preset: the share of eligible pines that get lights, and the most in one tile (the dense forests of Freeride). */
 const SHARE: Record<Preset, { share: number; cap: number }> = {
-  low: { share: 0.1, cap: 60 },
-  medium: { share: 0.16, cap: 140 },
-  high: { share: 0.22, cap: 240 },
+  low: { share: 0.16, cap: 80 },
+  medium: { share: 0.28, cap: 220 },
+  high: { share: 0.36, cap: 360 },
 };
 /** As far as render/decor.ts sinks a tree into the snow (its SINK). */
 const SINK = 0.15;
