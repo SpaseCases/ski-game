@@ -612,28 +612,32 @@ export const CONFIG = {
      * Share of scenery decoration (trees and rocks off the course) drawn by
      * each preset. Solid decoration is always drawn.
      */
-    decorDensity: { low: 0.35, medium: 0.7, high: 1 },
+    decorDensity: { low: 0.25, medium: 0.7, high: 1 },
     /**
      * How far (m) each preset sees (the fog's end and the camera's far
      * plane), and where its fog starts. Ground past about 330 m is drawn
      * coarser (see render/terrainMesh.ts).
      */
-    viewDistance: { low: 240, medium: 450, high: 800 },
-    fogStart: { low: 70, medium: 160, high: 320 },
+    viewDistance: { low: 200, medium: 450, high: 800 },
+    fogStart: { low: 55, medium: 160, high: 320 },
     /**
      * Where the haze is complete (m). Past the far plane the mountain carries
      * on as a coarse lit stand-in, fading by the same haze (see
      * render/backdrop.ts); Low's haze ends at its far plane, a wall of fog.
      */
-    hazeEnd: { low: 240, medium: 3200, high: 6000 },
+    hazeEnd: { low: 200, medium: 3200, high: 6000 },
     /** Trees farther than this (m) are drawn as simple stand-ins, when the view reaches that far. */
     treeDetail: 220,
     /**
-     * Most pixels drawn per CSS pixel: the screen's own ratio, capped here
-     * (Low always draws exactly 1). On a 1366×768 Chromebook the screen's
-     * ratio is 1, so this changes nothing there.
+     * Most pixels drawn per CSS pixel: the screen's own ratio, capped here.
+     * Under 1 is a render scale: Low draws 0.75 of the canvas's CSS pixels
+     * each way (about 56% of the pixels) and the browser stretches it to
+     * fit, so the GPU fills far fewer pixels; the HUD and menus are page
+     * elements, so they stay sharp (the optimization pass, Dec 2026, at
+     * Case's ask for a much leaner Low on the school Chromebooks). Medium
+     * and High draw at least 1.
      */
-    pixelRatio: { low: 1, medium: 1.5, high: 2 },
+    pixelRatio: { low: 0.75, medium: 1.5, high: 2 },
     /**
      * Phones (milestone 36): a touch screen whose short side is under
      * `shortSide` CSS px draws at most `pixelRatio` pixels per CSS pixel on
@@ -658,6 +662,7 @@ export const CONFIG = {
      */
     auto: {
       rungs: [
+        { view: 'low', detail: 'low', pixelRatio: 0.75 },
         { view: 'low', detail: 'low', pixelRatio: 1 },
         { view: 'low', detail: 'medium', pixelRatio: 1 },
         { view: 'medium', detail: 'medium', pixelRatio: 1 },
@@ -860,14 +865,14 @@ export const CONFIG = {
    */
   snowFx: {
     /** Most particles alive at once, per preset; the oldest give way to new ones. */
-    particles: { low: 320, medium: 700, high: 1200 },
+    particles: { low: 220, medium: 700, high: 1200 },
     /** Share of every emission rate each preset spawns, so a small pool isn't simply overrun. */
-    rate: { low: 0.5, medium: 0.8, high: 1 },
+    rate: { low: 0.4, medium: 0.8, high: 1 },
     /** Points kept per ski track, and seconds a track takes to fade, per preset. */
-    trackPoints: { low: 64, medium: 150, high: 280 },
-    trackLife: { low: 6, medium: 14, high: 28 },
+    trackPoints: { low: 48, medium: 150, high: 280 },
+    trackLife: { low: 5, medium: 14, high: 28 },
     /** Ridge snow is blown only from emitters this close (m) to the camera. */
-    ridgeRange: { low: 90, medium: 150, high: 210 },
+    ridgeRange: { low: 60, medium: 150, high: 210 },
     /** Meters between track points. */
     trackSpacing: 0.6,
     /** Width (m) and opacity of a ski's track, the same in powder and on groomed snow. */
@@ -922,7 +927,7 @@ export const CONFIG = {
      * camera moves. Flakes at full snowfall per preset; a flake's radius
      * (m), how fast it falls (m/s), and how far a gust sways it.
      */
-    flakes: { low: 520, medium: 900, high: 1400 },
+    flakes: { low: 360, medium: 900, high: 1400 },
     flakeBox: 30,
     flakeHeight: 16,
     flakeAhead: 9,
@@ -1090,8 +1095,9 @@ export const CONFIG = {
     floodlight: { ahead: 22, radius: 38, height: 14, color: '#fff0d8', strength: 2.2 },
     lightPole: { ahead: 4, radius: 16, height: 8, color: '#ffe9c8', strength: 1.6 },
     streetLamp: { ahead: 0, radius: 9, height: 4.6, color: '#ffc883', strength: 1.5 },
-    /** Pools drawn at once, the headlamp's included (each costs the GPU a little per vertex). */
+    /** Pools drawn at once, the headlamp's included (each costs the GPU a little per vertex). The shaders are built for `max`; `maxBy` caps each detail preset below it (Low draws the headlamp and the 4 nearest lamps). */
     max: 10,
+    maxBy: { low: 5, medium: 10, high: 10 },
     /** Pools fade out between these distances (m) from the camera, so the nearest ones swap in unseen. */
     fadeStart: 260,
     fadeEnd: 340,
@@ -1669,7 +1675,7 @@ export const CONFIG = {
     listPings: 10,
     /** Riders drawn in full by detail level (the nearest first); the rest are simple stand-ins, as is anyone past `near` m. Name tags on the nearest `tags`. */
     draw: {
-      low: { full: 4, near: 60, tags: 8 },
+      low: { full: 3, near: 50, tags: 6 },
       medium: { full: 8, near: 100, tags: 12 },
       high: { full: 15, near: 100, tags: 15 },
     },

@@ -1051,6 +1051,7 @@ async function loadMap(entry: MapEntry): Promise<void> {
     resetScore(score);
     const built = buildMap(map);
     const world = new WorldView(built, decorDensity(drawn.detail), viewRange(drawn.view).far, snowBudget(drawn.detail));
+    world.lights.setLimit(CONFIG.lights.maxBy[drawn.detail]);
     scene.add(world.group);
     applyMap(view, built);
     level = { id: entry.id, built, world, run: createRun(map), race: built.race ? createRace(built.race) : null };
@@ -1366,6 +1367,7 @@ function applyQuality(): void {
   drawn = next;
   applyView();
   if (rebuild) level?.world.setQuality(decorDensity(next.detail), viewRange(next.view).far, snowBudget(next.detail));
+  level?.world.lights.setLimit(CONFIG.lights.maxBy[next.detail]);
   // A shorter or longer view can start the snow's chunks over: build the near ones at once.
   rebuildView = true;
   auto.hold();
