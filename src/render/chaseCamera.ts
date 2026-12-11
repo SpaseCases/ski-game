@@ -114,7 +114,8 @@ export class ChaseCamera {
     return Math.min(c.slopeLiftMax, Math.max(0, rise * c.slopeLift));
   }
 
-  /** Where the camera sits seen from above: behind the skier along the chase heading and orbit. */
+  /** Where the camera sits seen from above: behind the skier along the chase heading and orbit. Written into one reused object: it runs twice a frame. */
+  private readonly spotOut = { x: 0, z: 0, flat: 0, range: 0, elevation: 0 };
   private spot(pose: SkierPose): { x: number; z: number; flat: number; range: number; elevation: number } {
     const c = CONFIG.camera;
     const p = pose.center;
@@ -126,7 +127,13 @@ export class ChaseCamera {
     const elevation = Math.atan2(height, dist) + this.orbitPitch;
     const flat = range * Math.cos(elevation);
     const heading = this.yaw + this.orbitYaw;
-    return { x: p.x + Math.sin(heading) * flat, z: p.z + Math.cos(heading) * flat, flat, range, elevation };
+    const o = this.spotOut;
+    o.x = p.x + Math.sin(heading) * flat;
+    o.z = p.z + Math.cos(heading) * flat;
+    o.flat = flat;
+    o.range = range;
+    o.elevation = elevation;
+    return o;
   }
 
   private place(pose: SkierPose): void {
