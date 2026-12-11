@@ -331,6 +331,20 @@ export const CONFIG = {
     respawnDelay: 3,
     /** The crack line stays drawn this long (s) after its release. */
     crackShow: 90,
+    /**
+     * How the crack line is drawn (render/avalancheView.ts). The crown is
+     * the slab's broken edge standing up out of the snow: a lit wall
+     * `height` m tall (times the slab's depth, at most `maxHeight`), its
+     * foot `bury` m under the drawn snow so no gap ever opens under it
+     * (between drape points, or where far snow is drawn coarser), and a
+     * cap sloping back `back` m uphill into the snow. Under it the bed:
+     * a strip `bed` m down the slope, a little greyer than the snow. Both
+     * sit `lift` m over the snow and wander `jag` m up or down per lane so
+     * the line reads broken. Before 2026-12-11 the crown was a flat, unlit
+     * dark stripe painted on the snow, which read as a black break in the
+     * terrain.
+     */
+    crown: { height: 0.55, maxHeight: 0.8, bury: 2, back: 1.5, bed: 3, lift: 0.06, jag: 0.6 },
   },
 
   rails: {
@@ -555,6 +569,14 @@ export const CONFIG = {
     /** Height (m) of the finish banner's bottom edge, and its depth. */
     finishHeight: 4.2,
     finishBanner: 1.2,
+  },
+
+  /** One-time tips on the HUD (ui/hints.ts). */
+  tips: {
+    /** Seconds of riding in the chase camera (real time, not counting menus or crashes) before the first-person tip shows. */
+    firstPersonAfter: 12,
+    /** Seconds the first-person tip stays up (it shows once, ever, per browser). */
+    firstPersonTime: 7,
   },
 
   slalom: {

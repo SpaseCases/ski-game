@@ -314,9 +314,11 @@ export class LockerScreen implements Screen, StageWindow {
       this.rows.set(id, row);
       const garment = GARMENTS.find((g) => g.id === id);
       if (garment) this.buildPattern(panel, garment);
-      // Milestone 41: the bindings' color sits under the boots, with a Stock chip for the dark ones.
+      // Milestone 41: the bindings' color sits under the boots. The struck-through black Stock chip
+      // was taken off at Case's request (2026-12-11): the stock dark bindings stay the default for
+      // anyone who never picks a color, and the row names them Stock until a color is picked.
       if (id === 'boots') {
-        this.bindingRow = paintRow('Bindings', (hex) => this.pick({ bindings: hex }), true);
+        this.bindingRow = paintRow('Bindings', (hex) => this.pick({ bindings: hex }));
         panel.appendChild(this.bindingRow.row);
       }
     }
@@ -866,7 +868,7 @@ interface PaintRow {
 }
 
 /** A labelled strip of paint chips, one per palette color, calling `onPick` with the color picked. */
-function paintRow(name: string, onPick: (hex: string) => void, stock = false): PaintRow {
+function paintRow(name: string, onPick: (hex: string) => void): PaintRow {
   const row = document.createElement('div');
   row.className = 'paint-row';
   row.setAttribute('role', 'group');
@@ -880,13 +882,13 @@ function paintRow(name: string, onPick: (hex: string) => void, stock = false): P
   chosen.className = 'paint-name';
   label.append(part, chosen);
   const strip = document.createElement('div');
-  strip.className = stock ? 'paint-chips has-stock' : 'paint-chips';
+  strip.className = 'paint-chips';
   const chips = new Map<string, HTMLButtonElement>();
-  for (const color of stock ? [{ name: 'Stock', hex: '' }, ...PALETTE] : PALETTE) {
+  for (const color of PALETTE) {
     const chip = document.createElement('button');
     chip.type = 'button';
-    chip.className = color.hex ? 'chip' : 'chip chip-stock';
-    chip.style.setProperty('--chip', color.hex || '#1c1f25');
+    chip.className = 'chip';
+    chip.style.setProperty('--chip', color.hex);
     chip.setAttribute('aria-label', `${name}: ${color.name}`);
     chip.title = color.name;
     chip.addEventListener('click', () => onPick(color.hex));

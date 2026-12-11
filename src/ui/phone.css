@@ -301,8 +301,7 @@ body {
   }
 
   /* Paint chips big enough for a finger: ten to a row. */
-  .paint-chips,
-  .paint-chips.has-stock {
+  .paint-chips {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
@@ -410,6 +409,11 @@ body {
   .crash-hint {
     padding: 6px 12px;
     font-size: 14px;
+  }
+
+  .tip {
+    padding: 5px 12px 5px 6px;
+    font-size: 13px;
   }
 
   .focus-hint {

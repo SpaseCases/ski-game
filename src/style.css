@@ -177,6 +177,50 @@ body {
   white-space: nowrap;
 }
 
+/* One-time tips (ui/hints.ts): the toast's dark pill, lower down and a little wider, with a small Tip tag and the key. Only opacity and transform animate. */
+.tip {
+  position: absolute;
+  top: 22%;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(92vw, 560px);
+  padding: 8px 16px 8px 8px;
+  border-radius: 8px;
+  background: rgb(20 32 48 / 0.72);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.5;
+  transform: translateX(-50%);
+  animation: tip-in 0.35s ease-out;
+}
+
+.tip-tag {
+  flex: none;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: #4a90ea;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tip .key {
+  margin: 0 2px;
+  vertical-align: 1px;
+}
+
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+
+.tip[hidden],
 .toast[hidden],
 .finish-panel[hidden],
 .finish-detail[hidden],
@@ -1274,15 +1318,6 @@ body {
     0 0 0 4px var(--snow);
 }
 
-/* Milestone 41: the bindings' strip has one more chip, the stock one, struck through. */
-.paint-chips.has-stock {
-  grid-template-columns: repeat(21, minmax(0, 1fr));
-}
-
-.chip-stock {
-  background: linear-gradient(45deg, var(--chip) 44%, var(--snow) 44% 56%, var(--chip) 56%);
-}
-
 .paint-row.is-covered .chip {
   opacity: 0.45;
 }
@@ -1559,8 +1594,7 @@ body {
 }
 
 @media (max-width: 560px) {
-  .paint-chips,
-  .paint-chips.has-stock {
+  .paint-chips {
     grid-template-columns: repeat(10, minmax(0, 1fr));
   }
 
@@ -3246,7 +3280,8 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .score-trick.is-new,
-  .score-panel.is-low .score-fill {
+  .score-panel.is-low .score-fill,
+  .tip {
     animation: none;
   }
 }
