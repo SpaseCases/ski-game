@@ -74,11 +74,14 @@ const VERTEX = /* glsl */ `
 		vPoolDir += normalize( poolFrom[ i ] - vPoolPos ) * f;
 	}`;
 const FRAGMENT_PARS = /* glsl */ `
+uniform int poolCount;
 varying vec3 vPoolPos;
 varying vec3 vPoolLight;
 varying vec3 vPoolDir;`;
+// By day there are no pools (poolCount 0, the same for every pixel, so the
+// branch costs nothing): the facet's normal and the pool light are skipped.
 const FRAGMENT = /* glsl */ `
-	{
+	if ( poolCount > 0 ) {
 		vec3 poolNormal = normalize( cross( dFdx( vPoolPos ), dFdy( vPoolPos ) ) );
 		float facing = dot( poolNormal, vPoolDir ) / max( length( vPoolDir ), 1e-4 );
 		outgoingLight += diffuseColor.rgb * vPoolLight * ( 0.2 + 0.8 * max( facing, 0.0 ) );
