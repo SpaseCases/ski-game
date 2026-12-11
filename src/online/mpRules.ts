@@ -123,6 +123,8 @@ export const CLOSE = {
   silent: 4408,
   full: 4409,
   replaced: 4410,
+  /** The developer's name without the developer's code (2026-12-11). */
+  reserved: 4403,
   tooFast: 4413,
   fullToday: 4429,
   down: 4503,
@@ -134,6 +136,7 @@ export function closeText(code: number): string | null {
     case CLOSE.noLobby: return 'That lobby is gone.';
     case CLOSE.full: return 'That lobby is full.';
     case CLOSE.replaced: return 'You joined from another tab.';
+    case CLOSE.reserved: return "That name is reserved. Pick another name on the title screen to ride with others.";
     case CLOSE.tooFast: return 'Too many messages: disconnected.';
     case CLOSE.fullToday: return 'Multiplayer is full today. Riding alone still works.';
     case CLOSE.down: return 'Multiplayer is down right now.';

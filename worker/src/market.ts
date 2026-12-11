@@ -19,7 +19,7 @@ import {
   UPLOADS_PER_ADDRESS,
   UPLOADS_PER_NAME,
 } from '../../src/online/marketRules.ts';
-import { needCode, type DevKeyEnv } from './devkey.ts';
+import { checkAndClaim, nameOk, needCode, type DevKeyEnv } from './devkey.ts';
 import { jsonBody, Refused } from './http.ts';
 import type { MarketItem, MarketQuery, Store } from './store.ts';
 
@@ -144,7 +144,7 @@ export async function marketRoute(
       return { json: { ok: true } };
     }
     case '/v1/market/delete':
-      return { json: await deleteOwn(store, b) };
+      return { json: await deleteOwn(store, b, env, who) };
     case '/v1/market/hidden': {
       await needCode(env, b.code, who);
       const rows = await store.marketHidden(PAGE_SIZE * 4);
@@ -165,7 +165,8 @@ export async function marketRoute(
       throw new Refused(409, 'busy');
     }
     case '/v1/market/dev':
-      await needCode(env, b.code, who);
+      // The game's code check; with the board name, the right code also reserves that name (devkey.ts).
+      await checkAndClaim(env, b.code, b.name, who);
       return { json: { ok: true } };
     default:
       return null;
@@ -248,6 +249,8 @@ async function upload(store: Store, b: Record<string, unknown>, address: string,
   if (typeof title !== 'string' || tidyTitle(title) !== title || titleProblem(title) || blockedText(title)) throw new Refused(400, 'title');
   const name = b.name;
   if (typeof name !== 'string' || tidyName(name) !== name || nameProblem(name)) throw new Refused(400, 'name');
+  // Nobody shares under the developer's name without the code (2026-12-11; with a code, needCode below checks it).
+  if (b.code === undefined) await nameOk(env, name, undefined, who);
   const data = b.data;
   if (typeof data !== 'string' || !dataOk(kind, type, data)) throw new Refused(400, 'data');
   const look = b.look;
@@ -282,10 +285,12 @@ async function upload(store: Store, b: Record<string, unknown>, address: string,
  * the same UTC day gives its share back, to the name and to the address it
  * was shared from, in the same write as the delete (`refunded` says so).
  */
-async function deleteOwn(store: Store, b: Record<string, unknown>): Promise<unknown> {
-  const id = idParam(b.id);
+async function deleteOwn(store: Store, b: Record<string, unknown>, env: DevKeyEnv, who: string): Promise<unknown> {
   const name = b.name;
   if (typeof name !== 'string' || tidyName(name) !== name || nameProblem(name)) throw new Refused(400, 'name');
+  // The developer's name deletes only with the code (2026-12-11).
+  await nameOk(env, name, b.code, who);
+  const id = idParam(b.id);
   for (let tries = 0; tries < 3; tries++) {
     const read = await store.marketItem(id);
     if (!read) throw new Refused(404, 'gone');

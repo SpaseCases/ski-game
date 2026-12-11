@@ -270,7 +270,7 @@ const titleScreen = new TitleScreen({
   },
   checkDevCode: (code) =>
     loadOnline()
-      .then((o) => o.checkCode(code), () => 'offline' as const)
+      .then((o) => o.checkCode(code, devName ? settings.name : ''), () => 'offline' as const)
       .then((r) => {
         devAnswer(code, r);
         return r;
@@ -566,7 +566,7 @@ function checkDev(): void {
   if (!devName || !code || devChecked === code) return;
   devChecked = code;
   loadOnline()
-    .then((o) => o.checkCode(code))
+    .then((o) => o.checkCode(code, settings.name))
     .then(
       (r) => devAnswer(code, r),
       () => {},
@@ -609,7 +609,8 @@ function loadMultiplayer(): Promise<Multiplayer> {
       name: () => settings.name,
       outfitJson: () => JSON.stringify(outfit),
       // Dev builds' play-tests may give the local Worker's throwaway code (?mpdev=); production strips it, and the Worker checks the code either way.
-      devCode: () => (devLive() ? settings.devCode : import.meta.env.DEV ? new URLSearchParams(window.location.search).get('mpdev') : null),
+      // The developer's name always sends the saved code: the Worker refuses that name without it (2026-12-11).
+      devCode: () => (devName && settings.devCode ? settings.devCode : import.meta.env.DEV ? new URLSearchParams(window.location.search).get('mpdev') : null),
       mapName: (id) => mapEntry(id)?.name ?? id,
       currentMap: () => level?.id ?? null,
       loadMap: async (id) => {

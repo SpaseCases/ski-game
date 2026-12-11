@@ -75,7 +75,7 @@ export interface TitleActions {
 }
 
 const NAME_NOTE = 'A nickname, not your real name. 3 to 16 letters, digits, spaces, - and _.';
-const DEV_NOTE = 'Saved on this computer. Only the developer has one.';
+const DEV_NOTE = 'This name is reserved: without its code you can\'t post scores, save a look, share or ride with others under it. Saved on this computer.';
 /** How long after typing the name is checked against the developer's (a slow hash). */
 const DEV_DELAY_MS = 300;
 

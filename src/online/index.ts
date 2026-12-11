@@ -63,8 +63,8 @@ export interface Online {
   slotPicker: SlotPicker;
   /** Opens the Share sign on something to share. */
   openShare: (request: ShareRequest) => void;
-  /** Whether the Worker takes the developer's code. */
-  checkCode: (code: string) => Promise<'ok' | 'wrong' | 'offline'>;
+  /** Whether the Worker takes the developer's code; with the board name, a right code reserves it for the developer (2026-12-11). */
+  checkCode: (code: string, name?: string) => Promise<'ok' | 'wrong' | 'offline'>;
   /** Changes the developer's code from `code` to `next` (2026-12-08). */
   changeCode: (code: string, next: string) => Promise<DevCodeChange>;
 }
@@ -109,8 +109,8 @@ export function createOnline(hooks: OnlineHooks): Online {
       shareSign.ask(request, hooks.myName(), hooks.market.devCode());
       hooks.push(shareSign);
     },
-    checkCode: (code) =>
-      checkCode(code).then(
+    checkCode: (code, name) =>
+      checkCode(code, name).then(
         () => 'ok' as const,
         (err: unknown) => (err instanceof ApiError && err.status === 403 ? ('wrong' as const) : ('offline' as const)),
       ),
@@ -121,14 +121,15 @@ export function createOnline(hooks: OnlineHooks): Online {
       ),
     lookPrompt: new LookPrompt(),
     fetchLook,
-    saveLook,
+    // The developer's name sends the code with its look (the Worker refuses that name without it).
+    saveLook: (look) => saveLook(look, hooks.market.devCode()),
     lookCode: encodeLook,
     ref: (map, course, cheats) => ({ board: boardFor(map, course), cheats }),
     post: (ref, value) => {
       const name = hooks.myName();
       if (!name) return;
       const key = keyOf(ref);
-      const going = post(ref, name, value, encodeLook(hooks.outfit()));
+      const going = post(ref, name, value, encodeLook(hooks.outfit()), hooks.market.devCode());
       const record = { at: performance.now(), state: going as Promise<PostResult> | PostResult | 'error' };
       posts.set(key, record);
       going.then(

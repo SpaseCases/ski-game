@@ -134,6 +134,7 @@ export class FinishBoard {
     if (post === 'error') return "Couldn't post your score: the leaderboard is offline.";
     if (!post) return '';
     if (post.posted) return 'New best on the board!';
+    if (post.reserved) return 'That name is reserved, so your score wasn\'t posted. Pick another name on the title screen.';
     return post.entry ? `${post.entry.name}'s best on the board stays: ${scoreText(spec.ref.board.kind, post.entry.value)}.` : '';
   }
 }
