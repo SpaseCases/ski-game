@@ -144,6 +144,7 @@ renderer.domElement.addEventListener('webglcontextlost', (e) => {
 const windowBar = mountWindowButtons(hud);
 mountFocusHint(hud);
 const fps = mountFpsMeter(hud);
+fps.setInfo(renderer.info);
 const crashHint = mountCrashHint(hud);
 const fader = new Fader(hud);
 const toast = new Toast(hud);
