@@ -1,5 +1,6 @@
 import {
   type Camera,
+  type Light,
   type Object3D,
   Color,
   DirectionalLight,
@@ -91,6 +92,34 @@ export function compileShaders(renderer: WebGLRenderer, scene: Object3D, camera:
   if (renderer.extensions.has('KHR_parallel_shader_compile')) return renderer.compileAsync(scene, camera, target);
   renderer.compile(scene, camera, target);
   return Promise.resolve();
+}
+
+/** Scratch for compileEverything: the objects it shows for the moment. */
+const shownForCompile: Object3D[] = [];
+
+/**
+ * compileShaders, with every hidden object under `scene` shown for the
+ * moment (Three.js compiles only what's visible): the avalanche's crack and
+ * front before a slide, a spare name tag, the night sky by day, hidden
+ * spray, so none of them compiles mid-ride the first time it shows. Lights
+ * stay as they are: a light changes every program's key, and a hidden one
+ * would compile programs never used. The compile walks the scene at once,
+ * so everything is hidden again before this returns.
+ */
+export function compileEverything(renderer: WebGLRenderer, scene: Object3D, camera: Camera, target?: Scene): Promise<unknown> {
+  shownForCompile.length = 0;
+  scene.traverse((o) => {
+    if (!o.visible && !(o as Light).isLight) {
+      o.visible = true;
+      shownForCompile.push(o);
+    }
+  });
+  try {
+    return compileShaders(renderer, scene, camera, target);
+  } finally {
+    for (const o of shownForCompile) o.visible = false;
+    shownForCompile.length = 0;
+  }
 }
 
 /** Draws `ratio` pixels per CSS pixel from now on (the canvas is resized to match). */

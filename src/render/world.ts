@@ -15,7 +15,7 @@ import { SnowFx } from './snowFx.ts';
 import { CheckpointView } from './checkpointMeshes.ts';
 import { DistanceCuller } from './culling.ts';
 import { createDecor, setWindowGlow } from './decor.ts';
-import { compileShaders } from './scene.ts';
+import { compileEverything } from './scene.ts';
 import { createFeatureMeshes } from './features.ts';
 import { SlalomView } from './slalomView.ts';
 import { StartGateView } from './startGates.ts';
@@ -126,14 +126,16 @@ export class WorldView {
   /**
    * Compiles every shader program `scene` (with this map in it) can draw,
    * with every decoration tile attached for the moment (the next view()
-   * detaches the far ones again), hidden spray and night lights included,
-   * so none compiles mid-ride the first time something comes into view.
+   * detaches the far ones again) and every hidden object shown for the
+   * moment (scene.ts compileEverything: the avalanche, spray, night lights,
+   * a spare name tag), so none compiles mid-ride the first time something
+   * comes into view.
    * Resolves once they're ready (with KHR_parallel_shader_compile the
    * compiling runs alongside; without it, it's done before this returns).
    */
   warm(renderer: WebGLRenderer, camera: Camera, scene: Scene): Promise<unknown> {
     this.culler.attachAll();
-    return compileShaders(renderer, scene, camera);
+    return compileEverything(renderer, scene, camera);
   }
 
   /** `alpha`: how far through the sim's last step this frame is drawn (the lift's chairs move with the sim's clock). */
