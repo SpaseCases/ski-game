@@ -39,7 +39,7 @@ import { GameCamera } from './render/firstPerson.ts';
 import { clothTime } from './render/cloth.ts';
 import { LockerStage, present, type Rect, type StageWindow } from './render/lockerStage.ts';
 import { AutoQuality } from './render/autoQuality.ts';
-import { applyMap, applyWeather, compileShaders, createView, renderFrame, setPixelRatio, setViewRange, type View } from './render/scene.ts';
+import { applyMap, applyWeather, compileEverything, createView, renderFrame, setPixelRatio, setViewRange, type View } from './render/scene.ts';
 import { createSkierPose, interpolateSkier, SkierView } from './render/skierView.ts';
 import { SnowFx } from './render/snowFx.ts';
 import { weatherLook, weatherRange } from './render/weather.ts';
@@ -1095,7 +1095,7 @@ async function loadMap(entry: MapEntry): Promise<void> {
     world.view(skier.position.x, skier.position.z, camera.far, true);
     warming = true;
     try {
-      await Promise.all([world.warm(renderer, camera, scene), compileShaders(renderer, view.backdrop.scene, view.backdrop.camera)]);
+      await Promise.all([world.warm(renderer, camera, scene), compileEverything(renderer, view.backdrop.scene, view.backdrop.camera)]);
     } finally {
       warming = false;
     }
