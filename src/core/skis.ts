@@ -141,6 +141,29 @@ const C = {
   cherry: '#d33a3f',
 };
 
+/**
+ * Candy cane (the 2026 holiday gift, core/gifts.ts): chalk with diagonal
+ * cherry stripes each edged by a thin pine one. Locked until given, like
+ * the rest of the set; append only.
+ */
+function candyCane(id: string, from: number, tip: number, mirror: boolean): SkiGraphic {
+  const stripe = { stripes: [from, tip] as UV, period: 0.28, slant: 0.1 };
+  return {
+    id,
+    name: 'Candy cane',
+    base: C.cherry,
+    sidewall: C.chalk,
+    layers: [
+      { fill: C.chalk },
+      { ...stripe, duty: 0.57, colors: [C.pine] },
+      { ...stripe, duty: 0.45, colors: [C.cherry] },
+      { rect: [tip, 1], color: C.cherry, mirror },
+      ...(mirror ? [] : [{ rect: [-1, from] as UV, color: C.cherry }]),
+    ],
+    baseLayers: [{ fill: C.cherry }, { stripes: [-0.85, 0.85], period: 0.26, duty: 0.25, slant: 0.08, colors: [C.chalk] }],
+  };
+}
+
 const PARK: SkiType = {
   id: 'park',
   name: 'Park',
@@ -204,6 +227,7 @@ const PARK: SkiType = {
       ],
       baseLayers: [{ fill: C.lemon }, { stripes: [-0.6, 0.6], period: 0.2, duty: 0.4, slant: 0.07, chevron: true, colors: [C.navy] }],
     },
+    candyCane('park-candycane', -0.92, 0.92, true),
   ],
 };
 
@@ -397,6 +421,7 @@ const BIG: SkiType = {
       ],
       baseLayers: [{ fill: '#bcd6e6' }, ...footprints()],
     },
+    candyCane('big-candycane', -0.92, 0.9, true),
   ],
 };
 
@@ -478,6 +503,7 @@ const CARVING: SkiType = {
       ],
       baseLayers: [{ fill: C.cherry }, { rect: [0.75, 1], color: C.chalk }, { rect: [-1, -0.9], color: C.ink }],
     },
+    candyCane('carving-candycane', -0.95, 0.9, false),
   ],
 };
 

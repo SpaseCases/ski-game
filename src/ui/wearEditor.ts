@@ -1,3 +1,4 @@
+import { lockedPattern } from '../core/gifts.ts';
 import { colorName, EDIT_PALETTE } from '../core/customSkis.ts';
 import { fillStock, openWear, saveCustomWear, wearColor, wearPalette, wearTrims } from '../core/customWear.ts';
 import { HexColors } from './hexColors.ts';
@@ -177,7 +178,7 @@ export class WearEditorScreen implements Screen, StageWindow {
       swatch.className = pattern ? 'pattern-swatch' : 'editor-blank';
       const name = pattern ? PATTERNS.find((p) => p.id === pattern)!.name : 'Blank';
       tile.append(swatch, text(name));
-      tile.title = pattern === 'faded' ? `${name} in its own browns, cuffs and pockets too` : pattern ? `${name} in the garment’s two colors` : 'Every square in the picked color';
+      tile.title = pattern === 'faded' ? `${name} in its own browns, cuffs and pockets too` : pattern === 'sweater' ? `${name} in its own red, white and green, cuffs and pockets too` : pattern ? `${name} in the garment’s two colors` : 'Every square in the picked color';
       tile.addEventListener('click', () => this.startFrom(pattern));
       this.starts.appendChild(tile);
       this.startSwatches.push({ el: swatch, tile, pattern });
@@ -713,7 +714,7 @@ export class WearEditorScreen implements Screen, StageWindow {
     this.colorSwatch.style.background = hex;
     const dev = this.hooks.dev();
     for (const s of this.startSwatches) {
-      s.tile.hidden = s.pattern !== null && devPattern(s.pattern) && !dev;
+      s.tile.hidden = s.pattern !== null && (devPattern(s.pattern) || lockedPattern(s.pattern)) && !dev;
       if (s.pattern) s.el.innerHTML = patternSwatch(s.pattern, o[g.id], o[g.accent]);
       else s.el.style.background = hex;
     }

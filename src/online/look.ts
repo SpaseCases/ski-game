@@ -93,6 +93,8 @@ function decode(look: string): Look {
 const PUMPKIN = '#e8761e';
 /** So Faded's base brown, its dark and its tan streak (render/camo.ts FADED_COLORS 1, 0 and 4: not imported, see above). */
 const FADED = ['#4a3426', '#3a2a20', '#a3825f'] as const;
+/** The holiday sweater's red, white and green (render/camo.ts SWEATER_COLORS 0, 1 and 2). */
+const SWEATER = ['#b8282e', '#f3efe6', '#1f6b3c'] as const;
 const SKI = '#d5dbe2';
 
 /** The tiny skier for a look, as SVG markup (it holds only colors from the palette, never posted text). */
@@ -102,6 +104,8 @@ export function lookSvg(look: string): string {
   // So Faded wears its own browns.
   if (jacketPattern === 'faded') c.jacket = FADED[0];
   if (pantsPattern === 'faded') c.pants = FADED[0];
+  if (jacketPattern === 'sweater') c.jacket = SWEATER[0];
+  if (pantsPattern === 'sweater') c.pants = SWEATER[0];
   const rect = (x: number, y: number, w: number, h: number, fill: string): void => {
     p.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`);
   };
@@ -132,6 +136,8 @@ export function lookSvg(look: string): string {
   } else if (pantsPattern === 'faded') {
     rect(6.9, 17, 2.8, 0.8, FADED[2]);
     rect(10.3, 16.4, 2.8, 0.8, FADED[2]);
+  } else if (pantsPattern === 'sweater') {
+    rect(6.9, 17.2, 6.2, 1, SWEATER[1]);
   }
   rect(6.6, 20.4, 3.2, 1.8, c.boots!);
   rect(10.2, 20.4, 3.2, 1.8, c.boots!);
@@ -150,6 +156,10 @@ export function lookSvg(look: string): string {
     rect(8.4, 13.6, 1.8, 1.4, FADED[1]);
   } else if (jacketPattern === 'faded') {
     p.push(`<path d="M6.2 13.4 13.8 10.2V11.2L6.2 14.4z" fill="${FADED[2]}"/><path d="M6.2 10.6 11 8.4H12.6L6.2 11.3z" fill="${FADED[1]}"/>`);
+  } else if (jacketPattern === 'sweater') {
+    rect(6.2, 10.6, 7.6, 2.2, SWEATER[1]);
+    rect(8.6, 11, 0.9, 1.6, SWEATER[2]);
+    rect(10.6, 11, 0.9, 1.6, SWEATER[2]);
   }
   // The pack's padded shoulder straps down the chest, and the sternum strap across them.
   if (pack) {
@@ -178,6 +188,10 @@ export function lookSvg(look: string): string {
     case 'bucket':
       p.push(`<path d="M7.2 4.4C7.4 1.4 12.6 1.4 12.8 4.4z" fill="${h}"/>`);
       rect(5.4, 3.9, 9.2, 1, h);
+      break;
+    case 'holiday':
+      p.push(`<path d="M6.8 5C6.8 0.6 13.2 0.6 13.2 5z" fill="${SWEATER[0]}"/><circle cx="10" cy="0.9" r="0.9" fill="${SWEATER[1]}"/>`);
+      rect(6.6, 3.8, 6.8, 1.3, SWEATER[1]);
       break;
     case 'santa':
       p.push(`<path d="M6.8 4.4C7.6 1.2 11 0.4 15.4 2.2 12.4 2.2 13 3 13.2 4.4z" fill="${h}"/><circle cx="15.6" cy="2.4" r="1" fill="#ece8de"/>`);

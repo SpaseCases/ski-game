@@ -13,10 +13,11 @@ export class Toast {
     hud.appendChild(this.el);
   }
 
-  show(text: string): void {
+  /** Shows `text` for `seconds` (the usual toast time unless a longer note needs reading). */
+  show(text: string, seconds: number = CONFIG.checkpoints.toastTime): void {
     this.el.textContent = text;
     this.el.hidden = false;
-    this.left = CONFIG.checkpoints.toastTime;
+    this.left = seconds;
   }
 
   update(frameTime: number): void {

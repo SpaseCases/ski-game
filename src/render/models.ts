@@ -47,6 +47,20 @@ export const PALETTE = {
 /** Flag and banner colors, cycled through when a map doesn't pick one. */
 export const FLAG_COLORS = ['#2f7de1', '#ff7a1a', '#33c26a', '#e0c21f', '#d8342c', '#8a4fd6'].map(c);
 
+/**
+ * A touch added to every pine's model while it's built (the Christmas
+ * season's lights, src/seasonal/christmasTrees.ts): draws more parts into
+ * the pine's kit, in its own space (`s` stretches heights: 1.25 for the tall
+ * pine), or into the far stand-in's (`far`). Being part of the tree's own
+ * geometry, it costs no draw call of its own. Null: plain pines.
+ */
+export type PineDress = (k: MeshKit, s: number, far: boolean) => void;
+let pineDress: PineDress | null = null;
+/** Sets the pines' touch; call before the first map is built. */
+export function setPineDress(d: PineDress | null): void {
+  pineDress = d;
+}
+
 /** Scatter prototypes: two pines, two aspens, a snag, three rocks, two boulders, three crags, a fallen tree. Picked per item by its tint. */
 export function scatterModels(): Record<'pine' | 'aspen' | 'snag' | 'rock' | 'boulder' | 'crag' | 'deadfall', BufferGeometry[]> {
   return {
@@ -68,6 +82,7 @@ export function scatterModels(): Record<'pine' | 'aspen' | 'snag' | 'rock' | 'bo
 export function farScatterModels(): Record<'pine' | 'aspen' | 'snag', BufferGeometry> {
   const pineFar = new MeshKit();
   pineFar.prism(0, 0, 0.5, 5.8, 1.75, 0, 5, PALETTE.needlesDark);
+  pineDress?.(pineFar, 1, true);
   const aspenFar = new MeshKit();
   aspenFar.prism(0, 0, -0.3, 4.2, 0.14, 0.1, 3, PALETTE.aspenBark);
   aspenFar.prism(0, 0, 4, 8.6, 0.9, 0, 4, PALETTE.twigs, true);
@@ -91,6 +106,7 @@ function pine(tall: boolean): BufferGeometry {
     k.prism(0, 0, y * s, (y + h) * s, r, 0, n, color, true);
   }
   k.prism(0, 0, 4.9 * s, 5.6 * s, 0.32, 0, n, PALETTE.needlesSnow, true);
+  pineDress?.(k, s, false);
   return k.geometry();
 }
 
