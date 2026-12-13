@@ -15,9 +15,10 @@ import type { WornLook } from './looks.ts';
 // Drawing the other riders (milestone 27). Each frame every rider's pose is
 // read off their timeline; the nearest few (CONFIG.mp.draw by detail level)
 // within `near` m are full riders in their own looks (a SkierView each, made
-// the first time they're drawn and kept), the rest one batch of simple
-// stand-ins (one InstancedMesh, the jacket's color). Name tags float over
-// the nearest. Nothing here allocates per frame.
+// the first time they're drawn and kept, one built a frame at most), the
+// rest one batch of simple stand-ins (one InstancedMesh, the jacket's
+// color). Name tags float over the nearest. Nothing here allocates per
+// frame.
 
 export type Detail = 'low' | 'medium' | 'high';
 
@@ -147,9 +148,16 @@ function standInGeometry(): BufferGeometry {
 export class RiderScene {
   private readonly scene: Scene;
   private readonly standIns: InstancedMesh;
+  /**
+   * A name tag made up front (hidden) and handed to the first rider who needs
+   * one: it's in the scene when a map loads, so the tags' shader is compiled
+   * behind "Loading" instead of the first time someone is seen.
+   */
+  private spareTag: NameTag | null;
 
   constructor(scene: Scene) {
     this.scene = scene;
+    this.spareTag = new NameTag(scene);
     this.standIns = new InstancedMesh(standInGeometry(), new MeshLambertMaterial({ flatShading: true }), ROOM_MAX);
     this.standIns.frustumCulled = false;
     for (let i = 0; i < ROOM_MAX; i++) {
@@ -203,11 +211,23 @@ export class RiderScene {
       tagged--;
     }
 
+    // A full view takes a frame's worth of work or more to build on a Chromebook (a rig, its skis, a carved
+    // ski's outline): at most one a frame, the nearest first, so riders arriving together (the start, a
+    // lobby joined) don't stall one frame. One waiting is a stand-in until its turn; one whose look
+    // changed keeps its old look until then.
+    let build: Remote | null = null;
+    if (hf) {
+      for (const r of riders) {
+        if (!r.full || (r.view && r.viewLook === r.look)) continue;
+        if (!build || r.d2 < build.d2) build = r;
+      }
+      if (build) this.buildView(build, hf);
+    }
+
     let slot = 0;
     for (const r of riders) {
-      if (r.full && hf) {
-        if (!r.view || r.viewLook !== r.look) this.buildView(r, hf);
-        const view = r.view!;
+      if (r.full && hf && r.view) {
+        const view = r.view;
         view.hf = hf;
         view.setVisible(true);
         view.setFade(r.away ? M.awayFade : 1);
@@ -226,7 +246,10 @@ export class RiderScene {
         }
       }
       if (r.hasPose) {
-        if (!r.tag) r.tag = new NameTag(this.scene);
+        if (!r.tag) {
+          r.tag = this.spareTag ?? new NameTag(this.scene);
+          this.spareTag = null;
+        }
         r.tag.set(r.name, r.away);
         // Facing the camera, sized to a steady share of the view's height whatever the distance.
         const s = r.tag.sprite;
@@ -271,6 +294,8 @@ export class RiderScene {
 
   dispose(riders: readonly Remote[]): void {
     for (const r of riders) this.remove(r);
+    this.spareTag?.dispose();
+    this.spareTag = null;
     this.standIns.removeFromParent();
     this.standIns.geometry.dispose();
     (this.standIns.material as MeshLambertMaterial).dispose();
