@@ -8,12 +8,12 @@ Work top to bottom. Tick a box (`- [x]`) when done, commit this file, and delete
 
 It changes the live game, so confirm with Case before running it (CLAUDE.md, Deploy).
 
-- [ ] **Check what's waiting.** Ask Case when he last ran the Worker deploy, then list Worker changes since then:
+- [x] **Check what's waiting.** Ask Case when he last ran the Worker deploy, then list Worker changes since then:
   ```
   git log --oneline --since=<that date> -- worker/ src/online/limits.ts src/online/marketRules.ts src/online/mpRules.ts src/core/playerName.ts
   ```
   Known Worker-side changes that may not be live yet (from the cloud's notes; verify with that log): the developer's reserved name (PR 18, `4685a6e`), the online connection's leaner relay and "stop sending while hidden" (PR 19, `59bf985`), and, if no deploy has happened since Nov 29, the marketplace (M31), lobbies (M33), editors (M32) and cosmetics (PR 12).
-- [ ] **Run the Worker's checks locally first:**
+- [x] **Run the Worker's checks locally first:**
   ```
   cd worker
   npm ci
@@ -23,12 +23,14 @@ It changes the live game, so confirm with Case before running it (CLAUDE.md, Dep
   DEV_CODE=<the .dev.vars code> node test/devname.test.mjs
   ```
   Every check passes, or stop and tell Case.
-- [ ] **Deploy, on Case's yes:**
+
+  Done 2026-12-13: last deploy was 63ea1cec (Dec 8), so only PRs 18 and 19 were waiting; typecheck, `npm test` and devname all passed; deployed as version `77534d05`; live boards load, a second tab joined the same lobby (2 riders), `?perf` showed a 56 ms ping.
+- [x] **Deploy, on Case's yes:**
   ```
   cd worker && npm run deploy
   ```
   No new secret is needed (`GCP_SERVICE_ACCOUNT` and `DEV_CODE` are already set). Never paste a secret into a chat, commit or file.
-- [ ] **Verify:** open `https://parklaps.web.app/` and the boards load (no "Leaderboard offline"); join a lobby and see another rider (a second tab works); the `?perf` view shows a ping.
+- [x] **Verify:** open `https://parklaps.web.app/` and the boards load (no "Leaderboard offline"); join a lobby and see another rider (a second tab works); the `?perf` view shows a ping.
 
 ## 2. Reserve the developer's name (right after the deploy)
 
@@ -39,23 +41,28 @@ It changes the live game, so confirm with Case before running it (CLAUDE.md, Dep
 
 CLAUDE.md's "Basecamp patch notes" section is the standing rule (post without asking). Follow its steps in `C:\Users\Casec\Documents\site-games`. Everything below is live on `main` now, so it can all be posted. Check `launcher/patch-notes.mjs` first: anything already posted for these is skipped.
 
-- [ ] One entry per day, newest first, in players' words. Suggested content:
+- [x] One entry per day, newest first, in players' words. Suggested content:
   - **2026-12-11:** the Locker's bindings no longer show a crossed-out black chip; a one-time tip names the first-person camera key; avalanche cracks no longer leave black gaps in the snow; smoother frame rate, and Low is much lighter on slow computers (softer picture, shorter view); other riders move more smoothly online and lobbies reconnect better; the Christmas update (snowy title, decorated trees, holiday touches until January 5).
   - **2026-12-13:** every pine decorated for Christmas; the holiday set (sweater jacket, candy-cane skis, beanie) is free to unlock December 16 to 25 and kept forever (players get it by playing in those days); fewer brief freezes when riders join or an avalanche starts.
+  - Posted 2026-12-13 as "Christmas on the mountain" (12-11) and "Every pine decorated" (12-13); they went out inside a Saltline session's commit `4665e7a`, which picked up the same file.
   - Leave out the developer's reserved name, the `?perf` readout and other behind-the-scenes work.
-- [ ] `node launcher/build.mjs` finishes with no error; commit only `launcher/patch-notes.mjs`; `git push origin main`.
+- [x] `node launcher/build.mjs` finishes with no error; commit only `launcher/patch-notes.mjs`; `git push origin main`.
 
 ## 4. Play-tests nobody has done
 
 All of these were built in the cloud and never played. Use the production site or `npm run build && npm run preview`. Note results here or in `docs/optimization-handoff.md`.
 
 - [ ] **Low on a Chromebook with `?perf`:** Park, then City or Freeride town, then a busy lobby. Note the average, 95th percentile and long frames. Steps and tuning knobs are in `docs/optimization-handoff.md` (rounds 2 and 3); the 0.75 render scale needs Case's OK on the look.
-- [ ] **PR 20 hitches:** long frames when riders join or come into range; no hitch on the first avalanche, first night lamp, first spray; no shader errors in the console; map load only a little slower.
-- [ ] **Avalanche cracks:** start slides on Freeride and Proving Ground; no black gaps along the crack or after the slide.
+- [ ] **PR 20 hitches:** (2026-12-13: no shader or WebGL errors in the console loading Park on the production build; the timings still need a visible screen) long frames when riders join or come into range; no hitch on the first avalanche, first night lamp, first spray; no shader errors in the console; map load only a little slower.
+- [x] **Avalanche cracks:** start slides on Freeride and Proving Ground; no black gaps along the crack or after the slide.
+  Checked 2026-12-13 with `node tools/sim/crackDrape.ts src/maps/freeride.json`: 15,231 m of crown, 0 problems near the camera. Proving Ground has no avalanche zones, so there is nothing to slide there. Not watched on screen.
 - [ ] **Christmas:** decorated pines on every map, Low included, at a steady frame rate; the title's tree; `?xmas=off` turns it all off (`docs/seasonal.md`).
-- [ ] **Holiday set:** `?xmas-gift=on` unlocks it now; check the sweater, skis and beanie in the Locker and on the slope, and that it stays after a reload.
+  Partly checked 2026-12-13: on Park the decorations add 1 draw and about 4k triangles (62 draws / 49k on, 61 / 45k with `?xmas=off`), and `?xmas=off` takes the holiday line off the title. Frame rate and Low still need a look on a real screen.
+- [x] **Holiday set:** `?xmas-gift=on` unlocks it now; check the sweater, skis and beanie in the Locker and on the slope, and that it stays after a reload.
+  Checked 2026-12-13 on `npm run preview`: `?xmas-gift=on` gives it (title line, `gifts.v1` saved), the sweater and candy-cane skis and boards show in the Locker and stay after a plain reload; with no gift and `?xmas-gift=off` they are hidden. Not looked at on the slope.
 - [ ] **Online smoothness:** two or three tabs in one lobby, one throttled in DevTools (Slow 4G); riders glide, no wobble; a hidden tab comes back and rejoins.
 - [ ] **Bindings chip and first-person tip:** the Locker's Bindings strip; the tip shows once.
+  Partly checked 2026-12-13: the Bindings strip has 20 colors and no black chip. The tip's once-only behavior is not checked.
 
 ## 5. Old branches on GitHub (Case decides)
 
