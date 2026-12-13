@@ -2,6 +2,8 @@
 
 Browser-based 3D freeski game for Chromebooks. Read `GAME_DESIGN.md` before starting any feature. It is the source of truth for what to build.
 
+**PC session: open `docs/PC-TODO.md` first.** It lists the jobs cloud sessions can't do (the Worker deploy, Basecamp notes, play-tests, old branches). Remove this line when that file is done and deleted.
+
 ## Stack (don't add dependencies without asking)
 - Three.js (pin the exact version), `WebGLRenderer` only (no WebGPU)
 - TypeScript (strict), Vite
