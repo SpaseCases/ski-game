@@ -68,15 +68,15 @@ All of these were built in the cloud and never played. Use the production site o
 
 Cloud sessions get 403 on branch deletes. Delete from the PC (`git push origin --delete <branch>`) or on GitHub's Branches page.
 
-- [ ] **Fully merged, safe to delete** (no commits missing from main): `claude/dev-powers-polish`, `claude/m30-avalanches`, `claude/m31-marketplace`, `claude/m32-editors-pc`, `claude/m33-lobbies`, `claude/mp-polish`, `claude/project-thread-9z8t5a`, `claude/project-thread-dtzoea`, `claude/project-thread-l75oj2`, `claude/project-thread-nvyzku`, `claude/project-thread-pce6sv`, `claude/project-thread-pfdzxl`, `claude/project-thread-yownw4`.
-- [ ] **Same change already on main (squash-merged), safe to delete:** `claude/project-thread-3vklvl` (first-person tip), `claude/remove-black-binding`.
+- [x] **Fully merged, safe to delete** (no commits missing from main): `claude/dev-powers-polish`, `claude/m30-avalanches`, `claude/m31-marketplace`, `claude/m32-editors-pc`, `claude/m33-lobbies`, `claude/mp-polish`, `claude/project-thread-9z8t5a`, `claude/project-thread-dtzoea`, `claude/project-thread-l75oj2`, `claude/project-thread-nvyzku`, `claude/project-thread-pce6sv`, `claude/project-thread-pfdzxl`, `claude/project-thread-yownw4`.
+- [x] **Same change already on main (squash-merged), safe to delete:** `claude/project-thread-3vklvl` (first-person tip), `claude/remove-black-binding`.
 - [ ] **Has work that is NOT on main. Ask Case before deleting or merging any of these:**
   - `claude/phone-screens` (2 commits, 21 files: fit the screen, sideways sign, install and play offline; looks like milestone 36 work)
   - `claude/worker-deploy-workflow` (a manual "Deploy Worker" GitHub workflow, so the Worker could be deployed from a phone; it would need a Cloudflare token as a repo secret)
   - `claude/pause-lobby-fix` (the pause menu's Lobby plank only in a lobby; 1 line)
   - `claude/cosmetics-polish` (hex colors in the editors, ski bottoms; may be superseded by M32)
   - `claude/m32-editors` (replaced by PR 11; likely safe to delete)
-  - `claude/clever-wozniak-yep7cl`, `claude/gallant-euler-gkc7c0`, `claude/sweet-tesla-cjfk3p` (October, 68 to 89 commits off main; probably history from before the November revert)
+  - Deleted 2026-12-13, with Case's yes: the 15 above, `claude/pc-todo`, and the three October branches (`clever-wozniak`, `gallant-euler`, `sweet-tesla`), which turned out to be fully merged into main. The five above are still on GitHub.
 
 ## 6. Tuning
 
