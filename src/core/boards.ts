@@ -41,6 +41,30 @@ const C = {
   cherry: '#d33a3f',
 };
 
+
+/**
+ * Candy cane (the 2026 holiday gift, core/gifts.ts): chalk with diagonal
+ * cherry stripes each edged by a thin pine one. Locked until given; append
+ * only (a look's board graphic digit).
+ */
+function candyCane(id: string, mirror: boolean): SkiGraphic {
+  const stripe = { stripes: [-0.9, 0.9] as const, period: 0.4, slant: 0.2 };
+  return {
+    id,
+    name: 'Candy cane',
+    base: C.cherry,
+    sidewall: C.chalk,
+    layers: [
+      { fill: C.chalk },
+      { ...stripe, duty: 0.57, colors: [C.pine] },
+      { ...stripe, duty: 0.45, colors: [C.cherry] },
+      { rect: [0.9, 1], color: C.cherry, mirror },
+      ...(mirror ? [] : [{ rect: [-1, -0.9] as const, color: C.cherry }]),
+    ],
+    baseLayers: [{ fill: C.cherry }, { stripes: [-0.8, 0.8], period: 0.4, duty: 0.25, slant: 0.16, colors: [C.chalk] }],
+  };
+}
+
 /**
  * The park board (milestone 22 part 1's one board): a 1.54 m twin tip, 25
  * cm at the waist and a little wider at the contact points, both ends
@@ -105,6 +129,7 @@ const PARK: BoardType = {
       ],
       baseLayers: [{ fill: C.navy }, { stripes: [-0.8, 0.8], period: 0.3, duty: 0.5, slant: -0.16, colors: [C.lemon, C.tangerine] }],
     },
+    candyCane('board-park-candycane', true),
   ],
 };
 
@@ -194,6 +219,7 @@ const FREERIDE: BoardType = {
       ],
       baseLayers: [{ fill: C.navy }, { waves: [-0.5, 0.5], colors: [C.teal, C.glacier], amp: 0.15, freq: 3, across: true }],
     },
+    candyCane('board-free-candycane', true),
   ],
 };
 
@@ -257,6 +283,7 @@ const CARVING: BoardType = {
       ],
       baseLayers: [{ fill: C.ink }, { rect: [0.6, 1], color: C.cherry }],
     },
+    candyCane('board-carve-candycane', false),
   ],
 };
 

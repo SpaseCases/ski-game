@@ -7,7 +7,7 @@ import { CONFIG } from '../config.ts';
 import type { Outfit } from '../core/outfit.ts';
 import type { Heightfield } from '../maps/types.ts';
 import { ROOM_MAX } from '../online/mpRules.ts';
-import { FADED_COLORS } from '../render/camo.ts';
+import { FADED_COLORS, SWEATER_COLORS } from '../render/camo.ts';
 import { createSkierPose, SkierView, type SkierPose } from '../render/skierView.ts';
 import { RemoteTimeline, setClock } from './remote.ts';
 import type { WornLook } from './looks.ts';
@@ -65,7 +65,7 @@ export class Remote {
 
 /** The jacket's color for a far rider: So Faded wears its own base brown, whatever the Locker's jacket color. */
 export function farColor(look: Outfit): string {
-  return look.jacketPattern === 'faded' ? FADED_COLORS[1]! : look.jacket;
+  return look.jacketPattern === 'faded' ? FADED_COLORS[1]! : look.jacketPattern === 'sweater' ? SWEATER_COLORS[0]! : look.jacket;
 }
 
 /** One plane for every name tag (4 wide, 1 high), facing +z. */

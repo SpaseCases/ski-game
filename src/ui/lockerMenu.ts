@@ -23,7 +23,8 @@ import { BOARD_TYPES, boardGraphic, boardStats, boardType, type BoardId } from '
 import { boardGear, customGraphic, customId, gearBoard, gearType, type Gear } from '../core/customSkis.ts';
 import { wearCells, wearPalette, wearPattern } from '../core/customWear.ts';
 import { wearOffsets, wearPanels } from '../render/wearPanels.ts';
-import { FADED_COLORS } from '../render/camo.ts';
+import { FADED_COLORS, SWEATER_COLORS } from '../render/camo.ts';
+import { giftItem, lockedGraphic, lockedHeadwear, lockedPattern } from '../core/gifts.ts';
 import {
   CUSTOM_SLOTS,
   riseAt,
@@ -141,6 +142,8 @@ const ICONS: Record<Headwear, string> = {
     '<path d="M7 23 C7 12 13 7 20 7 C27 7 33 12 33 23 Z" fill="#d33a3f"/><path d="M20 7 V23" stroke="#a52a2f" stroke-width="1.2"/><path d="M31 20 C35 20 39 22 39 25 L30 25 Z" fill="#a52a2f"/><path d="M7 23 C9 18 12 17 14 18 L14 23 Z" fill="#3a3f47"/><circle cx="20" cy="7" r="1.6" fill="#a52a2f"/>',
   bucket:
     '<path d="M10 20 L12 9 C14 6 26 6 28 9 L30 20 Z" fill="#c8b07e"/><path d="M3 26 C6 21 10 20 20 20 C30 20 34 21 37 26 Z" fill="#a8925f"/>',
+  holiday:
+    '<circle cx="20" cy="5.5" r="4" fill="#f3efe6"/><path d="M7 22 C7 11 13 7 20 7 C27 7 33 11 33 22 Z" fill="#b8282e"/><rect x="7.5" y="13" width="25" height="3" fill="#f3efe6"/><path d="M10 13 V16 M14 13 V16 M18 13 V16 M22 13 V16 M26 13 V16 M30 13 V16" stroke="#1f6b3c" stroke-width="1.4"/><rect x="6" y="19" width="28" height="9" rx="2" fill="#f3efe6"/><path d="M10 19 V28 M18 19 V28 M26 19 V28" stroke="#1f6b3c" stroke-width="1.2"/>',
   hood:
     '<path d="M5 30 C4 13 11 3 20 3 C29 3 36 13 35 30 Z" fill="#23898a"/><path d="M11 30 C10 18 14 11 20 11 C26 11 30 18 29 30 Z" fill="#14555a"/><path d="M13 22 C13 15 16 13 20 13 C24 13 27 15 27 22 Z" fill="#2c3037"/><rect x="12" y="19" width="16" height="5" rx="2" fill="#5a6676"/>',
   pumpkin:
@@ -302,6 +305,7 @@ export class LockerScreen implements Screen, StageWindow {
       const label = document.createElement('span');
       label.textContent = name;
       tile.appendChild(label);
+      if (giftItem(id)) tile.title = 'A holiday gift, yours to keep';
       tile.addEventListener('click', () => this.pick({ headwear: id }));
       head.appendChild(tile);
       this.headwear.set(id, tile);
@@ -355,6 +359,7 @@ export class LockerScreen implements Screen, StageWindow {
       tile.type = 'button';
       tile.className = 'pattern-tile';
       tile.setAttribute('aria-label', `${garment.name}: ${name}`);
+      if (giftItem(id)) tile.title = 'A holiday gift, yours to keep';
       const swatch = document.createElement('span');
       swatch.className = 'pattern-swatch';
       const label = document.createElement('span');
@@ -507,6 +512,7 @@ export class LockerScreen implements Screen, StageWindow {
         button.type = 'button';
         button.className = 'ski-graphic';
         button.setAttribute('aria-label', `${type.name}: ${g.name}`);
+        if (giftItem(g.id)) button.title = 'A holiday gift, yours to keep';
         for (const base of [false, true]) {
           const canvas = skiThumb(type, g, base);
           button.appendChild(canvas);
@@ -526,6 +532,7 @@ export class LockerScreen implements Screen, StageWindow {
         button.type = 'button';
         button.className = 'ski-graphic';
         button.setAttribute('aria-label', `${type.name} board: ${g.name}`);
+        if (giftItem(g.id)) button.title = 'A holiday gift, yours to keep';
         for (const base of [false, true]) {
           const canvas = document.createElement('canvas');
           canvas.className = 'ski-thumb';
@@ -722,15 +729,28 @@ export class LockerScreen implements Screen, StageWindow {
   /** Marks the outfit's picks. */
   private sync(): void {
     const o = this.hooks.get();
-    for (const [id, tile] of this.headwear) tile.setAttribute('aria-pressed', String(o.headwear === id));
+    const dev = this.hooks.dev();
+    for (const [id, tile] of this.headwear) {
+      // A gift's items (core/gifts.ts) show once given, with the dev unlock, or while worn.
+      tile.hidden = lockedHeadwear(id) && !dev && o.headwear !== id;
+      tile.setAttribute('aria-pressed', String(o.headwear === id));
+    }
     for (const { id } of COLOR_PARTS) {
       const r = this.rows.get(id)!;
       for (const [hex, chip] of r.chips) chip.setAttribute('aria-pressed', String(o[id] === hex));
+      const knit = o.headwear === 'holiday' && id === 'helmet';
       const hidden = o.headwear === 'pumpkin' && (id === 'helmet' || id === 'goggleFrame' || id === 'goggleLens' || id === 'goggleStrap' || id === 'gaiter');
       // So Faded (milestone 37) wears its own browns, whatever the garment's color.
       const own = GARMENTS.some((g) => g.id === id && ownColors(o[g.pattern]));
-      r.row.classList.toggle('is-covered', hidden || own);
-      r.name.textContent = hidden ? `${colorName(o[id])}, under the pumpkin` : own ? `${colorName(o[id])}, under So Faded` : colorName(o[id]);
+      const ownName = own ? PATTERNS.find((p) => p.id === o[GARMENTS.find((g) => g.id === id)!.pattern])?.name : undefined;
+      r.row.classList.toggle('is-covered', hidden || own || knit);
+      r.name.textContent = hidden
+        ? `${colorName(o[id])}, under the pumpkin`
+        : knit
+          ? `${colorName(o[id])}, under the holiday beanie`
+          : own
+            ? `${colorName(o[id])}, under ${ownName ?? 'the print'}`
+            : colorName(o[id]);
     }
     for (const [hex, chip] of this.bindingRow!.chips) chip.setAttribute('aria-pressed', String(o.bindings === hex));
     this.bindingRow!.name.textContent = o.bindings ? colorName(o.bindings) : 'Stock';
@@ -744,10 +764,9 @@ export class LockerScreen implements Screen, StageWindow {
     for (const g of GARMENTS) {
       const p = this.patterns.get(g.id)!;
       const pattern = o[g.pattern];
-      const dev = this.hooks.dev();
       for (const [id, tile] of p.tiles) {
-        // The developer's prints: only with the unlock, or while worn (so the pick still shows).
-        tile.hidden = devPattern(id) && !dev && pattern !== id;
+        // The developer's prints and ungiven gifts: only with the unlock, or while worn (so the pick still shows).
+        tile.hidden = (devPattern(id) || lockedPattern(id)) && !dev && pattern !== id;
         tile.setAttribute('aria-pressed', String(pattern === id));
         tile.querySelector('.pattern-swatch')!.innerHTML = patternSwatch(id, o[g.id], o[g.accent]);
       }
@@ -777,11 +796,11 @@ export class LockerScreen implements Screen, StageWindow {
     for (const [id, tile] of this.skiTiles) tile.setAttribute('aria-pressed', String(o.ski === id));
     for (const [id, tile] of this.boardTiles) tile.setAttribute('aria-pressed', String(o.board === id));
     for (const [id, { button, ski }] of this.graphicButtons) {
-      button.hidden = onBoard || ski !== o.ski;
+      button.hidden = onBoard || ski !== o.ski || (lockedGraphic(id) && !dev && id !== graphic.id);
       button.setAttribute('aria-pressed', String(id === graphic.id));
     }
     for (const [id, { button, board }] of this.boardButtons) {
-      button.hidden = !onBoard || board !== o.board;
+      button.hidden = !onBoard || board !== o.board || (lockedGraphic(id) && !dev && id !== bGraphic.id);
       button.setAttribute('aria-pressed', String(id === bGraphic.id));
     }
     this.skiBlurb.textContent = onBoard ? bType.blurb : type.blurb;
@@ -945,6 +964,12 @@ export function patternSwatch(pattern: Pattern, base: string, accent: string): s
     const c = FADED_COLORS;
     const streak = (y: number, h: number, fill: string): string => `<path d="M-2 ${y + 8} L32 ${y - 8} L32 ${y - 8 + h} L-2 ${y + 8 + h}Z" fill="${fill}"/>`;
     return `<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="${c[1]}"/>${streak(2, 4, c[0]!)}${streak(8, 3, c[2]!)}${streak(12, 2, c[4]!)}${streak(16, 4, c[3]!)}${streak(22, 3, c[0]!)}</svg>`;
+  } else if (pattern === 'sweater') {
+    // The holiday sweater keeps its own colors: red with a white band of green trees and a zigzag.
+    const [red, white, green, gold] = SWEATER_COLORS;
+    const trees = [4, 12, 20, 28].map((x) => `<path d="M${x} 9 L${x + 3} 15 H${x - 3}Z" fill="${green}"/>`).join('');
+    const zig = `<path d="M0 6 L2.5 4 L5 6 L7.5 4 L10 6 L12.5 4 L15 6 L17.5 4 L20 6 L22.5 4 L25 6 L27.5 4 L30 6" stroke="${gold}" stroke-width="1.3" fill="none"/>`;
+    return `<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="${red}"/><rect y="8" width="30" height="8" fill="${white}"/>${trees}${zig}<rect y="17" width="30" height="1.5" fill="${green}"/></svg>`;
   }
   return `<svg viewBox="0 0 30 20" aria-hidden="true"><rect width="30" height="20" fill="${base}"/>${art}</svg>`;
 }

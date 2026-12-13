@@ -1,5 +1,5 @@
 import { BODY_PANEL, CUFFS, LEG_LEFT, LEG_RIGHT, POCKETS, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, setWearArt, WEAR_SPLIT, WEAR_TRIMS, wearOffsets, wearPanels, wearSize, type WearGarment } from '../render/wearPanels.ts';
-import { FADED_COLORS, FADED_CUFF, FADED_POCKET, printShades } from '../render/camo.ts';
+import { FADED_COLORS, FADED_CUFF, FADED_POCKET, printShades, SWEATER_COLORS, SWEATER_CUFF, SWEATER_POCKET } from '../render/camo.ts';
 import { EDIT_PALETTE, LETTERS, letterIndex, nearestIndex, newPalette, ownColorsText, paletteAdd, paletteFrom, runs, unruns } from './customSkis.ts';
 import { CUSTOM_PATTERNS, GARMENTS, isCustomPattern, WEAR_SLOTS, type CustomPattern, type Garment, type Outfit, type StockPattern } from './outfit.ts';
 import { readStored, writeStored } from './storage.ts';
@@ -127,7 +127,7 @@ export function fillStock(garment: WearGarment, slot: number, pattern: StockPatt
   const cells = slotCells(garment, slot, 0);
   const panels = wearPanels(garment);
   const at = wearOffsets(garment);
-  if (pattern === 'camo' || pattern === 'faded') {
+  if (pattern === 'camo' || pattern === 'faded' || pattern === 'sweater') {
     fillPrint(garment, slot, cells, pattern, baseHex, accentHex, held);
     return;
   }
@@ -158,10 +158,10 @@ export function fillStock(garment: WearGarment, slot: number, pattern: StockPatt
  * So Faded also gives the slot its cuff and pocket browns. `held`: own colors
  * the editor's undo steps still use (not to be replaced).
  */
-function fillPrint(garment: WearGarment, slot: number, cells: Uint8Array, pattern: 'camo' | 'faded', baseHex: string, accentHex: string, held: (index: number) => boolean): void {
+function fillPrint(garment: WearGarment, slot: number, cells: Uint8Array, pattern: 'camo' | 'faded' | 'sweater', baseHex: string, accentHex: string, held: (index: number) => boolean): void {
   const palette = palettes[garment][slot]!;
   const t = trims[garment][slot]!;
-  if (pattern === 'faded') t.fill(-1);
+  if (pattern !== 'camo') t.fill(-1);
   const added = new Set<number>();
   const color = (hex: string): number => {
     const i = paletteAdd(palette, hex.toLowerCase(), (k) => t.includes(k) || added.has(k) || held(k));
@@ -172,10 +172,15 @@ function fillPrint(garment: WearGarment, slot: number, cells: Uint8Array, patter
   const colors =
     pattern === 'faded'
       ? FADED_COLORS.map(color)
-      : [nearestIndex(baseHex), color(mixHex(baseHex, accentHex, 1)), nearestIndex(accentHex), color(darkHex(baseHex, accentHex))];
+      : pattern === 'sweater'
+        ? SWEATER_COLORS.map(color)
+        : [nearestIndex(baseHex), color(mixHex(baseHex, accentHex, 1)), nearestIndex(accentHex), color(darkHex(baseHex, accentHex))];
   if (pattern === 'faded') {
     t[CUFFS] = color(FADED_CUFF);
     t[POCKETS] = color(FADED_POCKET);
+  } else if (pattern === 'sweater') {
+    t[CUFFS] = color(SWEATER_CUFF);
+    t[POCKETS] = color(SWEATER_POCKET);
   }
   const shades = printShades(garment, pattern);
   for (let i = 0; i < cells.length; i++) cells[i] = colors[shades[i]!]!;

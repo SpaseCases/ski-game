@@ -1,4 +1,5 @@
 import { isChristmasActive } from './christmas.ts';
+import { giftLine } from './gift.ts';
 
 // The title screen at Christmas (seasonal, see christmas.ts): a second SVG
 // laid exactly over ui/titleArt.ts's painting (same view box, same
@@ -232,6 +233,13 @@ export function decorateTitle(scenery: HTMLElement, titleSign: HTMLElement): voi
     const p = document.createElement('p');
     p.className = 'xmas-greeting';
     p.textContent = 'Happy holidays! Lights are up on the mountain until January 5.';
+    const gift = giftLine();
+    if (gift) {
+      const g = document.createElement('span');
+      g.className = 'xmas-gift-line';
+      g.textContent = gift;
+      p.append(document.createElement('br'), g);
+    }
     sub.after(p);
   }
 }

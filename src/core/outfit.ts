@@ -36,7 +36,7 @@ export const PALETTE: readonly { readonly name: string; readonly hex: string }[]
   { name: 'Cherry', hex: '#d33a3f' },
 ];
 
-export type Headwear = 'helmet' | 'fullface' | 'beanie' | 'cap' | 'bucket' | 'hood' | 'santa' | 'pumpkin';
+export type Headwear = 'helmet' | 'fullface' | 'beanie' | 'cap' | 'bucket' | 'hood' | 'santa' | 'pumpkin' | 'holiday';
 export const HEADWEAR: readonly { readonly id: Headwear; readonly name: string }[] = [
   { id: 'helmet', name: 'Helmet' },
   { id: 'fullface', name: 'Full-face' },
@@ -46,10 +46,12 @@ export const HEADWEAR: readonly { readonly id: Headwear; readonly name: string }
   { id: 'hood', name: 'Hood up' },
   { id: 'santa', name: 'Santa hat' },
   { id: 'pumpkin', name: "Jack-o'-lantern" },
+  // The 2026 holiday gift (core/gifts.ts): a red, white and green knit beanie. Append only (a look's headwear digit).
+  { id: 'holiday', name: 'Holiday beanie' },
 ];
 
 /** A garment's stock pattern, painted in its second color. */
-export type StockPattern = 'plain' | 'stripes' | 'blocks' | 'plaid' | 'camo' | 'faded';
+export type StockPattern = 'plain' | 'stripes' | 'blocks' | 'plaid' | 'camo' | 'faded' | 'sweater';
 /** A garment painted square by square (milestone 23 part 2): its custom slot, core/customWear.ts. */
 export type CustomPattern = `custom-${number}`;
 export type Pattern = StockPattern | CustomPattern;
@@ -62,6 +64,8 @@ export const PATTERNS: readonly { readonly id: StockPattern; readonly name: stri
   // blurred brown camo with tan streaks, in its own fixed browns: Case's jacket).
   { id: 'camo', name: 'Camo' },
   { id: 'faded', name: 'So Faded' },
+  // The 2026 holiday gift (core/gifts.ts): an ugly Christmas sweater in its own red, white and green.
+  { id: 'sweater', name: 'Holiday sweater' },
 ];
 /**
  * The developer's prints (Case, 2026-11-29): Camo and So Faded show in the
@@ -74,7 +78,7 @@ export function devPattern(p: Pattern): boolean {
 }
 /** Patterns that keep their own colors: the garment's Locker colors don't show on them. */
 export function ownColors(p: Pattern): boolean {
-  return p === 'faded';
+  return p === 'faded' || p === 'sweater';
 }
 /** Custom slots per garment: the patterns custom-1 to custom-3, after the stock ones (an online look's digits 4 to 6). */
 export const WEAR_SLOTS = 3;
@@ -88,7 +92,7 @@ export function isCustomPattern(p: string): p is CustomPattern {
  * milestone 37 added (7 on). Append only: an older game reads a digit it
  * doesn't know as plain.
  */
-export const LOOK_PATTERNS: readonly Pattern[] = ['plain', 'stripes', 'blocks', 'plaid', ...CUSTOM_PATTERNS, 'camo', 'faded'];
+export const LOOK_PATTERNS: readonly Pattern[] = ['plain', 'stripes', 'blocks', 'plaid', ...CUSTOM_PATTERNS, 'camo', 'faded', 'sweater'];
 
 /** The garments that take a pattern, and the outfit keys of their pattern and second color. */
 export const GARMENTS = [

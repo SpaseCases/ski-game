@@ -30,7 +30,7 @@ import { clothMaterial } from './cloth.ts';
 import type { PoseBuffer } from './poseBlend.ts';
 import { buildSkiGeometry } from './skiModel.ts';
 import type { PoseDef, Vec3 } from './skierPoses.ts';
-import { FADED_COLORS, FADED_CUFF, FADED_LINING, FADED_POCKET, printShades } from './camo.ts';
+import { FADED_COLORS, FADED_CUFF, FADED_LINING, FADED_POCKET, printShades, SWEATER_COLORS, SWEATER_CUFF, SWEATER_LINING, SWEATER_POCKET } from './camo.ts';
 import { BODY_PANEL, CUFFS, LEG_LEFT, LEG_RIGHT, POCKETS, SEAT_PANEL, SLEEVE_LEFT, SLEEVE_RIGHT, WEAR_SPLIT, wearArt, wearOffsets, wearPanels } from './wearPanels.ts';
 
 // Low-poly freeskier: a roomy shell jacket down to the thighs, wide pants over
@@ -422,9 +422,9 @@ export class SkierRig {
   /** Builds what sways (the Santa hat, the beanie's pom) and the carved face for the current headwear (or neither). */
   private setHeadwear(): void {
     const hw = this.outfit.headwear;
-    swap([this.hat], hw === 'santa' ? buildSantaHat() : hw === 'beanie' ? buildPom(new Color(this.outfit.helmet)) : new BufferGeometry());
+    swap([this.hat], hw === 'santa' ? buildSantaHat() : hw === 'beanie' ? buildPom(new Color(this.outfit.helmet)) : hw === 'holiday' ? buildPom(HOLIDAY_RED, HOLIDAY_WHITE) : new BufferGeometry());
     swap([this.face], hw === 'pumpkin' ? buildCarvedFace(false) : new BufferGeometry());
-    this.hat.visible = hw === 'santa' || hw === 'beanie';
+    this.hat.visible = hw === 'santa' || hw === 'beanie' || hw === 'holiday';
     this.face.visible = hw === 'pumpkin';
   }
 
@@ -631,6 +631,12 @@ function colors(o: Outfit): Record<'boots' | 'mittens', Color> {
   return { boots: new Color(o.boots), mittens: new Color(o.mittens) };
 }
 
+/** The prints in their own colors: the colors, which stand for the garment's base and second color, the trims and the hood's lining. */
+const OWN_PRINTS = {
+  faded: { colors: FADED_COLORS, base: 1, accent: 4, cuff: FADED_CUFF, pocket: FADED_POCKET, lining: FADED_LINING },
+  sweater: { colors: SWEATER_COLORS, base: 0, accent: 1, cuff: SWEATER_CUFF, pocket: SWEATER_POCKET, lining: SWEATER_LINING },
+} as const;
+
 /** A garment's pattern and colors, for painting its parts. */
 interface Wear {
   pattern: Pattern;
@@ -650,22 +656,22 @@ type SquareColor = (panel: number, row: number, col: number) => Color;
 function wear(o: Outfit, garment: Garment): Wear {
   const g = GARMENTS.find((x) => x.id === garment)!;
   let pattern = o[g.pattern];
-  const faded = pattern === 'faded';
-  // So Faded (milestone 37) keeps its own browns, whatever the Locker's colors.
-  const base = new Color(faded ? FADED_COLORS[1]! : o[garment]);
-  const accent = new Color(faded ? FADED_COLORS[4]! : o[g.accent]);
+  // So Faded (milestone 37) and the holiday sweater (the 2026 gift) keep their own colors, whatever the Locker's.
+  const own = pattern === 'faded' ? OWN_PRINTS.faded : pattern === 'sweater' ? OWN_PRINTS.sweater : null;
+  const base = new Color(own ? own.colors[own.base]! : o[garment]);
+  const accent = new Color(own ? own.colors[own.accent]! : o[g.accent]);
   const dark = base.clone().lerp(accent, 0.5).multiplyScalar(0.55);
   let squares: SquareColor | null = null;
   let trims: (Color | null)[] = [];
-  const lining = faded ? new Color(FADED_LINING) : shade(base, 0.7);
-  if (pattern === 'camo' || faded) {
+  const lining = own ? new Color(own.lining) : shade(base, 0.7);
+  if (pattern === 'camo' || own) {
     // The generated prints: a shade per square, on a painted garment's faces.
-    const shades = printShades(garment, faded ? 'faded' : 'camo');
-    const colors = faded ? FADED_COLORS.map((hex) => new Color(hex)) : [base, base.clone().lerp(accent, 0.5), accent, dark];
+    const shades = printShades(garment, pattern === 'camo' ? 'camo' : (pattern as 'faded' | 'sweater'));
+    const colors = own ? own.colors.map((hex) => new Color(hex)) : [base, base.clone().lerp(accent, 0.5), accent, dark];
     const panels = wearPanels(garment);
     const at = wearOffsets(garment);
     squares = (panel, row, col) => colors[shades[at[panel]! + row * panels[panel]!.cols + col]!] ?? base;
-    if (faded) trims = [new Color(FADED_CUFF), new Color(FADED_POCKET)];
+    if (own) trims = [new Color(own.cuff), new Color(own.pocket)];
   } else if (isCustomPattern(pattern)) {
     // A custom slot with no squares (never painted, or not loaded: the pose gallery) is plain.
     const art = wearArt(garment, pattern);
@@ -1838,7 +1844,8 @@ function buildHead(o: Outfit): BufferGeometry {
       parts.push(...buildFullFace(hat), buildStrap(o.goggleStrap, fullFaceRadiusAt(GOGGLE_Y) + 0.001, FULLFACE.strapFrom));
       break;
     case 'beanie':
-      parts.push(...buildBeanie(hat), buildStrap(o.goggleStrap, BEANIE.r + BEANIE.rib + 0.002));
+    case 'holiday':
+      parts.push(...buildBeanie(o.headwear === 'holiday' ? HOLIDAY_RED : hat, o.headwear === 'holiday'), buildStrap(o.goggleStrap, BEANIE.r + BEANIE.rib + 0.002));
       break;
     case 'cap':
       parts.push(...buildCap(hat, gaiter), buildStrap(o.goggleStrap, CAP.r - 0.016));
@@ -1981,11 +1988,27 @@ const BEANIE = { r: 0.125, squash: 1.3, cuff: 0.05, rib: 0.006, slouch: 0.05 };
 /** The beanie's crown top (before fitHead), where the pom sits. */
 const BEANIE_TOP = GOGGLE_Y + BEANIE.r * BEANIE.squash;
 
-function buildBeanie(color: Color): BufferGeometry[] {
+/**
+ * The holiday beanie (the 2026 holiday gift, core/gifts.ts): the beanie knit
+ * in red with a white band of green stitches round the crown, a white cuff
+ * ribbed in green, and a white pom.
+ */
+const HOLIDAY_RED = new Color('#b8282e');
+const HOLIDAY_WHITE = new Color('#f3efe6');
+const HOLIDAY_GREEN = new Color('#1f6b3c');
+const HOLIDAY_BAND: readonly [number, number] = [0.285, 0.32];
+
+function buildBeanie(color: Color, holiday = false): BufferGeometry[] {
   const { r, squash, cuff, rib, slouch } = BEANIE;
   const COLUMNS = 24;
   const ribColor = shade(color, 0.78);
-  const ribs = (n: number): FaceColor => (c) => (Math.floor(((around(c) + Math.PI) / (Math.PI * 2)) * n) % 2 === 0 ? color : ribColor);
+  const column = (c: Vector3, n: number): number => Math.floor(((around(c) + Math.PI) / (Math.PI * 2)) * n);
+  const ribs = (n: number): FaceColor =>
+    holiday
+      ? n === COLUMNS
+        ? (c) => (c.y >= HOLIDAY_BAND[0] && c.y < HOLIDAY_BAND[1] ? (column(c, n) % 2 === 0 ? HOLIDAY_GREEN : HOLIDAY_WHITE) : column(c, n) % 2 === 0 ? HOLIDAY_RED : ribColor)
+        : (c) => (column(c, n) % 4 === 0 ? HOLIDAY_GREEN : HOLIDAY_WHITE)
+      : (c) => (column(c, n) % 2 === 0 ? color : ribColor);
   // The crown's ribs: every other column of the dome stands out (fading
   // toward the top, where they gather), then the top sags back.
   const dome = hatDome(r, squash, helmetEdge, COLUMNS, 12);
@@ -2050,9 +2073,9 @@ function buildCuff(r: number, squash: number, edge: AngleFn, height: number, out
  * The beanie's pom on top: a shaggy ball drawn with the cloth material, so
  * it sways a little. A lighter tone on a dark beanie, darker on a light one.
  */
-function buildPom(color: Color): BufferGeometry {
+function buildPom(color: Color, pom?: Color): BufferGeometry {
   const light = color.getHSL({ h: 0, s: 0, l: 0 }).l < 0.45;
-  const pomColor = light ? color.clone().lerp(new Color('#ece8de'), 0.6) : shade(color, 0.72);
+  const pomColor = pom ?? (light ? color.clone().lerp(new Color('#ece8de'), 0.6) : shade(color, 0.72));
   const top = BEANIE_TOP;
   const ball = new IcosahedronGeometry(0.044, 1);
   // Shaggy: each corner in or out by its position (so corners shared by faces move together).

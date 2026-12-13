@@ -9,7 +9,8 @@ import './christmas.css';
 // docs/seasonal.md.
 //
 // What it adds while on (none of it touches the sim, scoring or saves):
-// - lights and a star on a share of the pines (christmasWorld.ts),
+// - bulbs and a star on every pine, baked into the pine model (christmasTrees.ts),
+// - a holiday Locker set given free Dec 16-25 and kept after (gift.ts),
 // - light flurries in clear, overcast and night weather (applyChristmasWeather),
 // - the title's painting decorated, falling snow over it, a greeting, and a
 //   string of lights along the top of every menu sign (christmasTitle.ts,

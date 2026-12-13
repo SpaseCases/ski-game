@@ -95,13 +95,18 @@ import { drawMapArt, TrailMap, type MapArt } from './ui/trailMap.ts';
 // Christmas 2026, off by itself from January 5 (src/seasonal/, docs/seasonal.md).
 import { christmasGreeting, isChristmasActive, startChristmas } from './seasonal/christmas.ts';
 import { decorateTitle } from './seasonal/christmasTitle.ts';
-import { christmasLights } from './seasonal/christmasWorld.ts';
+import { decorateTrees } from './seasonal/christmasTrees.ts';
 import { playJingle, prepareJingle } from './seasonal/jingle.ts';
+import { claimHolidayGift, giftNote } from './seasonal/gift.ts';
 
 const app = byId('app');
 const hud = byId('hud');
 const settings = loadSettings();
 startChristmas();
+// Every pine lit for the season (in the trees' own models, no extra draw calls).
+if (isChristmasActive()) decorateTrees();
+// The holiday set, free from December 16 through Christmas and kept after (src/seasonal/gift.ts, core/gifts.ts).
+claimHolidayGift();
 // The custom slots first, so the outfit can wear a custom ski or board graphic, or a painted jacket or pants.
 loadCustomSkis();
 loadCustomWear();
@@ -1067,11 +1072,7 @@ async function loadMap(entry: MapEntry): Promise<void> {
     const built = buildMap(map);
     const world = new WorldView(built, decorDensity(drawn.detail), viewRange(drawn.view).far, snowBudget(drawn.detail));
     world.lights.setLimit(CONFIG.lights.maxBy[drawn.detail]);
-    if (isChristmasActive()) {
-      const lights = christmasLights(built, drawn.detail);
-      if (lights) world.group.add(lights);
-      prepareJingle();
-    }
+    if (isChristmasActive()) prepareJingle();
     scene.add(world.group);
     applyMap(view, built);
     level = { id: entry.id, built, world, run: createRun(map), race: built.race ? createRace(built.race) : null };
@@ -1109,9 +1110,10 @@ async function loadMap(entry: MapEntry): Promise<void> {
     await nextPaint();
     mapSelect.setLoading(null);
     closeMenus();
-    const greeting = christmasGreeting();
+    const gift = giftNote();
+    const greeting = gift ?? christmasGreeting();
     if (greeting) {
-      toast.show(greeting);
+      toast.show(greeting, gift ? 6 : undefined);
       playJingle(sound.engine, 0.35);
     }
   } catch (err) {
