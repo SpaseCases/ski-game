@@ -1,6 +1,6 @@
 # Optimization pass: handoff for the PC session
 
-Two rounds: round 1 (the table below) speeds up code without changing the look; round 2 (at the end) makes Low much leaner and adds a frame-time readout after Case said Low still stutters.
+Three rounds: round 1 (the table below) speeds up code without changing the look; round 2 makes Low much leaner and adds a frame-time readout after Case said Low still stutters; round 3 (at the end, a separate PR, **not merged**) goes after hitches: other riders' models and shaders compiled mid-run.
 
 **Merged to main on 2026-12-11 (PR 16) at Case's ask, before any play-test.** So the play-tests below happen on the live build, not on a branch: compare against `6b9c95a` (Milestone 42) when you need a before. If one change regresses, revert its own commit on main (each is listed below and none depends on another); round 2's Low values are tuning knobs in `config.ts`, so try adjusting before reverting.
 
@@ -111,3 +111,48 @@ Visible differences on Low, all on purpose: a softer, slightly blurrier picture 
 - **main.ts's obfuscation.** The per-frame callbacks live in main.ts, which `obfuscate.js` encodes (it's on Case's include list for core modules). To measure the cost: build once with `src/main.ts` in `EXCLUDE`, record the same 10 s ride in a DevTools trace on both builds, and compare the self time of the decoder function (a short function near the top of the main chunk that subtracts a constant and indexes a string array). If it matters, the choice is Case's: either exclude main.ts, or move the per-frame part of main.ts (`step`, `render`, the HUD feed) into a new excluded module so the menus and online code stay obfuscated. Don't change it without asking.
 - **The thigh push's allocations**: confirm in a Chrome allocation profile before touching `pushOutOfThigh`; the round 1 thigh box already skips it for most points.
 - Everything in "Left for the PC on purpose" above still stands.
+
+## Round 3: hitches (PR from `claude/project-thread-yownw4`, not merged)
+
+Case on 2026-12-11, after round 2 went live: "optimize more it's still lagging". Done in a cloud session on 2026-12-13 on top of main at `ca91203` (after the Christmas update, PR 17; the online fixes, PR 19; and the dev name lock, PR 18). **Unplayed and unmeasured in a browser**, like the rounds before: `tsc` is clean, `npm run build` passes, and no `tools/sim` or `tools/model` script imports the changed files, so their outputs can't change. **Nothing in this round changes the look on any quality level.**
+
+### What the hunt found
+
+Measured in Node (Freeride, Low preset settings), so treat the numbers as relative:
+
+- **Other riders' models.** A full `SkierView` takes about 10 ms to build (median), 50 ms the first time, and up to 27 ms for a heavy look (hood, plaid, big ski). `RiderScene` built every new full rider in the same frame, so a lobby filling up, or three riders coming into range together, could stall one frame for 100 ms or more on a Chromebook (likely 3 to 5 times slower than this machine).
+- **Shaders compiled at first sight.** The map-load warm (`compileAsync`) only visits visible objects (Three's `traverseVisible`). Hidden at that moment, and so compiled the first time they showed, mid-run: the avalanche crack and front (a Lambert DoubleSide material lit by the pools, never seen before a slide), the spray wisps and ski tracks, night lamp halos, the checkpoint marker, the dev model, the backdrop's night layer, and the riders' name tags (made only when the first rider shows). A first-time shader compile can take 50 to 300 ms on a Chromebook's GPU driver.
+- **The sim** is not the cause: a step costs about 3 to 4 µs (median; p99 8 to 16 µs) on Freeride, Park and City.
+- **Per-frame allocation** on the render side: about 40 KB a frame in Node, almost all boxed numbers (the thigh push in `skierRig.ts`, the snow spray's random numbers, Three's `lookAt`). No arrays or objects made per frame. Node has no pointer compression, so Chrome likely allocates less; left for a Chrome allocation profile (see Leads).
+- **Texture uploads mid-run:** only name tags (256×64), when a name or away state changes. Small.
+- **The Christmas decorations** (owned by the Christmas thread, not touched here): instanced, one draw per 320 m tile, about 92 triangles a decorated tree on Low, built at map load before the warm, no per-frame work on Low. The flurries add about 43 flakes on Low. Not a meaningful cost.
+- **Terrain chunks** still make about 83 KB of new arrays and a GL buffer each, about 3 a second at speed. A lead (pooling), not done: it's fiddly and the gain is unproven.
+
+### What changed
+
+| Commit | Change | Why |
+|---|---|---|
+| `2bf69ab` | `RiderScene.frame` builds **at most one full rider view a frame**, the nearest waiting rider first; the rest draw as stand-ins until their turn, and a rider whose look changed keeps the old view until rebuilt. A spare `NameTag` is made up front and taken by the first rider that needs one | Spreads the 10 to 50 ms builds over frames instead of stacking them in one; the spare tag lets the map-load warm compile the tags' shader |
+| `3dfde33` | `compileEverything` in `render/scene.ts`: the map-load warm (world and backdrop) shows every hidden non-light object, compiles, and hides them again. Lights are left alone, since turning one on changes every program's cache key | Moves those first-sight shader compiles behind "Loading" |
+
+The only visible difference: when several riders come into range together, the farther ones show as stand-ins for a frame or two longer before their full model appears. Low, Medium and High look the same as before. Map loads may take a little longer (more shaders compiled up front).
+
+### Play-test round 3 on the Chromebook
+
+1. Open the production build with `?perf`. Join a busy lobby (or a 15-bot lobby) on Low and watch "long frames" in the first 10 s and when riders join or come into range. Compare against main.
+2. Start a slide on Freeride (an avalanche zone) for the first time in a session: no hitch as the crack appears. Same for the first night lamp, the first spray, and the first checkpoint.
+3. Check the console for shader errors after a map load (the warm now compiles more).
+4. Time a map load on Freeride and City, before and after: it should be only a little slower.
+5. In a lobby, change your look and check that other riders see the new look within a moment (the old view stays until the new one is built).
+
+### Leads for the PC
+
+- **Chrome allocation profile** at 4× CPU slowdown during a 10 s ride: if the heap drops in `?perf` line up with spikes, the boxed numbers in `pushOutOfThigh` and the snow spray are the place to start.
+- **Terrain chunk pooling** (`terrainMesh.ts createChunk`): reuse a free chunk's arrays and buffer instead of making new ones. Only if the allocation profile points there.
+- **The first carved rider**: a carved ski uses a morph target variant of the ski material; if the first carving rider still hitches, warm that variant too.
+- **Auto quality steps** rebuild the decor and snow (one hitch per step). It doesn't oscillate, so it's a one-off; worth knowing when reading the `?perf` graph.
+- Round 2's main.ts obfuscation lead still stands.
+
+### Merging round 3
+
+It's an ordinary PR against main (two code commits and this docs commit). Play-test it first, then merge with Case's OK. Nothing here needs the Worker deploy.
