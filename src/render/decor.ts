@@ -53,6 +53,39 @@ const material = litByPools(new MeshLambertMaterial({ vertexColors: true, flatSh
  * order alternates between them, which costs a lot every frame.
  */
 const scatterMaterial = litByPools(new MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+
+/**
+ * Self-lit faces on the scatter models (the Christmas season's tree lights,
+ * src/seasonal/christmasTrees.ts): once on, a face whose vertex color is
+ * brighter than 1.2 in any channel (no ordinary color is) is drawn in a
+ * quarter of that color, the true one, plus that much again as its own
+ * glow, `SELF_LIT.value` strong. So lights glow at night with no extra mesh,
+ * material or draw call; off, the shader is the plain one.
+ */
+let selfLit = false;
+const SELF_LIT = { value: 0 };
+/** Glow strength by day, and at full night (windows 1). */
+const SELF_LIT_DAY = 0.35;
+const poolsPatch = scatterMaterial.onBeforeCompile;
+scatterMaterial.onBeforeCompile = (shader, renderer) => {
+  poolsPatch.call(scatterMaterial, shader, renderer);
+  if (!selfLit) return;
+  shader.uniforms.selfLitGlow = SELF_LIT;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float selfLitGlow;')
+    .replace(
+      '#include <color_fragment>',
+      '#include <color_fragment>\nfloat selfLit = step( 1.2, max( max( diffuseColor.r, diffuseColor.g ), diffuseColor.b ) );\ndiffuseColor.rgb *= 1.0 - 0.75 * selfLit;',
+    )
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * ( selfLit * selfLitGlow );');
+};
+scatterMaterial.customProgramCacheKey = () => (selfLit ? 'scatter-self-lit' : 'scatter');
+
+/** Turns on the scatter models' self-lit faces (above); call before the first map is built. */
+export function scatterSelfLit(): void {
+  selfLit = true;
+  scatterMaterial.needsUpdate = true;
+}
 /** Lamp faces ignore lighting, so they look lit. */
 const glowMaterial = new MeshBasicMaterial({ vertexColors: true });
 /** What the glow material multiplies its colors by when nothing is lit: turns a lit window's color into plain glass. */
@@ -66,6 +99,7 @@ const GLOW_OFF = new Color(GLASS.r / GLASS_LIT.r, GLASS.g / GLASS_LIT.g, GLASS.b
 export function setWindowGlow(amount: number): void {
   const t = Math.min(1, Math.max(0, amount));
   glowMaterial.color.copy(GLOW_OFF).lerp(WHITE, t);
+  SELF_LIT.value = SELF_LIT_DAY + (1 - SELF_LIT_DAY) * t;
 }
 /** Lines dyed into the snow sit right on it; draw them on top. */
 const decalMaterial = litByPools(

@@ -10,7 +10,7 @@
 
 import { wearPanels, type WearGarment } from './wearPanels.ts';
 
-export type PrintKind = 'camo' | 'faded';
+export type PrintKind = 'camo' | 'faded' | 'sweater';
 
 /**
  * So Faded's browns, darkest first: a deep chocolate, the base brown, two
@@ -22,6 +22,18 @@ export const FADED_COLORS: readonly string[] = ['#3a2a20', '#4a3426', '#5d4432',
 export const FADED_CUFF = '#30231a';
 export const FADED_POCKET = '#43301f';
 export const FADED_LINING = '#b5b0a6';
+
+/**
+ * The holiday sweater (the 2026 holiday gift, core/gifts.ts): an ugly
+ * Christmas sweater knit in its own colors, a garment in it ignores its
+ * Locker colors. Red, white, green, gold (the trees' stars), brown (their
+ * trunks).
+ */
+export const SWEATER_COLORS: readonly string[] = ['#b8282e', '#f3efe6', '#1f6b3c', '#f1c93b', '#6e3b1f'];
+/** The sweater's trims: green cuffs, darker red pockets, and a white hood lining. */
+export const SWEATER_CUFF = '#1f6b3c';
+export const SWEATER_POCKET = '#8e1e24';
+export const SWEATER_LINING = '#f3efe6';
 
 /**
  * Camo's four shades: the garment color (0), its blend with the second
@@ -47,7 +59,7 @@ export function printShades(garment: WearGarment, kind: PrintKind): Uint8Array {
   const key = `${garment}:${kind}`;
   let out = made.get(key);
   if (!out) {
-    out = kind === 'camo' ? camo(garment) : faded(garment);
+    out = kind === 'camo' ? camo(garment) : kind === 'faded' ? faded(garment) : sweater(garment);
     made.set(key, out);
   }
   return out;
@@ -95,6 +107,75 @@ function faded(garment: WearGarment): Uint8Array {
     let shade = 0;
     while (shade < cuts.length && values[i]! >= cuts[shade]!) shade++;
     out[i] = shade;
+  }
+  return out;
+}
+
+/**
+ * The sweater, knit row by row from the top of each panel: a zigzag band
+ * between green stripes, then a row of trees (a gold star, a brown trunk)
+ * with white snowflakes between, a checked band and a green hem. A
+ * 12-row panel (a sleeve) gets the zigzag band and a cuff; any other panel
+ * stretches the body's 16 rows over its own. A tree is centered on the
+ * front (the panel's middle column).
+ */
+function sweater(garment: WearGarment): Uint8Array {
+  const RED = 0;
+  const WHITE = 1;
+  const GREEN = 2;
+  const GOLD = 3;
+  const BROWN = 4;
+  const zig = (row: number, c: number): number => {
+    const m = ((c % 4) + 4) % 4;
+    return (row === 0 && m === 0) || (row === 1 && m % 2 === 1) || (row === 2 && m === 2) ? WHITE : RED;
+  };
+  const body = (r: number, c: number): number => {
+    if (r === 1) return ((c % 3) + 3) % 3 === 1 ? WHITE : RED;
+    if (r === 2 || r === 6 || r === 12 || r === 15) return GREEN;
+    if (r >= 3 && r <= 5) return zig(r - 3, c);
+    if (r >= 7 && r <= 11) {
+      const k = (((c + 4) % 18) + 18) % 18;
+      const row = r - 7;
+      if (k < 9) {
+        // A tree, centered on k = 4.
+        const d = Math.abs(k - 4);
+        if (row === 0) return d === 0 ? GOLD : RED;
+        if (row === 4) return d === 0 ? BROWN : RED;
+        return d <= row ? GREEN : RED;
+      }
+      // A snowflake, centered on k = 13.
+      const d = k - 13;
+      const flake = [
+        [-2, 0, 2],
+        [-1, 0, 1],
+        [-2, -1, 0, 1, 2],
+        [-1, 0, 1],
+        [-2, 0, 2],
+      ][row]!;
+      return flake.includes(d) ? WHITE : RED;
+    }
+    if (r === 13) return c % 2 === 0 ? WHITE : RED;
+    if (r === 14) return c % 2 === 0 ? RED : WHITE;
+    return RED;
+  };
+  const sleeve = (r: number, c: number): number => {
+    if (r === 3 || r === 7 || r === 10) return GREEN;
+    if (r >= 4 && r <= 6) return zig(r - 4, c);
+    if (r === 8) return ((c % 3) + 3) % 3 === 1 ? WHITE : RED;
+    if (r === 11) return WHITE;
+    return RED;
+  };
+  const panels = wearPanels(garment);
+  const out = new Uint8Array(panels.reduce((s, p) => s + p.cols * p.rows, 0));
+  let k = 0;
+  for (const p of panels) {
+    for (let r = 0; r < p.rows; r++) {
+      for (let col = 0; col < p.cols; col++) {
+        // Columns counted from the front (the panel's middle), so the body's tree sits there.
+        const c = col - Math.floor(p.cols / 2) + 18;
+        out[k++] = p.rows === 12 ? sleeve(r, c) : body(Math.min(15, Math.floor((r * 16) / p.rows)), c);
+      }
+    }
   }
   return out;
 }

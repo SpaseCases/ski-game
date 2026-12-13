@@ -92,6 +92,11 @@ html.xmas .xmas-greeting {
   font-size: 14px;
   line-height: 1.35;
 }
+html.xmas .xmas-gift-line {
+  color: #f3efe6;
+  font-weight: 600;
+  font-size: 13px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   html.xmas .xmas-flakes {

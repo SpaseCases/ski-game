@@ -1,3 +1,4 @@
+import { lockedGraphic } from '../core/gifts.ts';
 import {
   colorName,
   copyStock,
@@ -1131,6 +1132,8 @@ export class SkiEditorScreen implements Screen, StageWindow {
     const type = gearType(this.gear);
     const sides: readonly Side[] = this.g.onBoard ? BOARD_SIDE : PAIR_SKIS;
     for (const g of type.graphics) {
+      // A gift's graphic (core/gifts.ts) is a start only once given.
+      if (lockedGraphic(g.id)) continue;
       const tile = document.createElement('button');
       tile.type = 'button';
       tile.className = 'editor-start-tile';
