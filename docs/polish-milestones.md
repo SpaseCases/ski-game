@@ -1,4 +1,4 @@
-# Polish pass: milestones 28 to 43
+# Polish pass: milestones 28 to 68
 
 ## Cloud-built milestones waiting on review (added 2026-11-28)
 
@@ -263,6 +263,18 @@ Decided on 2026-12-08 (milestones 42 and 43, round 4; Case: "This is the last ma
 - **Worker deployed 2026-12-08 (version c4e8ceb3)** with 8b822ce and 00b8525 from another session: the developer's Remove on leaderboard rows and changing the dev code from the title. Its tests (`npm test` and `test/dev.test.mjs`) passed against the local Worker first.
 - **Deploy:** each milestone asks Case in its question round whether to deploy the Worker and push once it's built and checked (round 3's approval doesn't carry over).
 
+Decided on 2026-12-22 (milestones 44 to 68, round 5; two question rounds in the planning session):
+- **More features after all:** round 5 replaces "after round 4, only bug fixes".
+- **Skins (hard rule):** nothing changes how current marketplace skins look. Round 5's rule 2 says exactly what is locked.
+- **Cheats bug (44):** planned, not fixed on the spot, and paired with high cheat scores that never post. The cause is the Christmas snow, not other riders.
+- **Weather (49 to 51):** no new tiles but Changing, an optional pick that drifts between weathers. Northern lights join Night, and the four existing weathers get better.
+- **Moving parts (54, 55, 58):** clothes and trees. Not picked: swinging chairs and signs, and snow building up on gear.
+- **Models (52, 53, 56, 57, 59, 60):** the rider, trees and nature, lifts and buildings. Not picked: park features. **No work on the City** (Case: "it sucks rn"); a rework would be its own plan.
+- **UI (61 to 67):** Case left the direction and the screens to Claude: Mountain first, on every screen.
+- **Presets:** the same look on every preset where possible, since school is getting MacBook Neos. The Chromebook floor in CLAUDE.md stays until Case says the Chromebooks are gone.
+- **Duet:** 44 to 67 are written for cloud builds, with their questions answered; each still gets a PC check before merging.
+- **Size:** Case asked for smaller visual milestones, so each has one job and one thing to look at.
+
 | # | Milestone | Items | Worker deploy | Status |
 |---|---|---|---|---|
 | 28 | Camera and first person | inverted grab view, first-person switch turn, white dots on the boots, scope stopped stays stopped | no | 17a7bb5 + 2def066 (360 fix), pushed 2026-11-19 |
@@ -280,7 +292,32 @@ Decided on 2026-12-08 (milestones 42 and 43, round 4; Case: "This is the last ma
 | 40 | Carved skis, part 2: the Shape tab | the carving tool in the ski editor: plank start, symmetric or not, ends and swallowtails, tip and tail rocker, the limits | no (unless 39 left it) | done 2026-12-08 (this commit); no Worker change. Frame-time checks skipped at Case's word |
 | 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | no (the Worker doesn't list the outfit's keys) | committed 2026-12-07 (bindings remodelled at Case's request) |
 | 42 | Carving, part 3: a finer carver and camber | a pixel carver (or a better tool) for fine details and round corners, a finer saved shape if the data is the limit, and a camber option | yes (the shape's format and size limit) | done 2026-12-08 (c82b4f9, dce02da and the docs commit); Worker deployed (version 63ea1cec), pushed |
-| 43 | Optimization pass | measure every map on a production build at Low and Auto, then cut frame time, hitches, load and menu time without changing the look | probably no | |
+| 43 | Optimization pass | measure every map on a production build at Low and Auto, then cut frame time, hitches, load and menu time without changing the look | probably no | code merged to main (PRs 16 and 20, 2026-12-11 to 13); the measuring table was never filled, moved to 68 |
+| 44 | Scores that count | ☁ build, 🖥 deploy. The Christmas snow marks every combo as cheated; cheat scores over 10,000,000 never post | yes (the limits) | planned 2026-12-22, **do first** |
+| 45 | The skin lock | ☁ cloud. A tool that proves skins never change; one shared wind | no | planned |
+| 46 | Pictures without a browser | ☁ cloud. Lets Duet see its work; snow and model checks | no | planned |
+| 47 | Snow shaded by shape | ☁ build, 🖥 check. Slopes, bumps and hollows show | no | planned |
+| 48 | Sun, shadows, sparkle | ☁ build, 🖥 check. The sun stops bleaching the sky; long shadows, corduroy, glints | no | planned |
+| 49 | Better weathers | ☁ build, 🖥 check. Bluebird, Overcast, Blizzard and Night improved | no | planned |
+| 50 | Northern lights | ☁ build, 🖥 check. At Night | no | planned |
+| 51 | Changing weather | ☁ build, 🖥 check. An optional pick that drifts between weathers | no | planned |
+| 52 | A better head | ☁ build, 🖥 check. Hats, helmets, goggles, face | no | planned |
+| 53 | Hands, boots, poles | ☁ build, 🖥 check. Rebuilt; painted parts locked | no | planned |
+| 54 | Cloth in the wind | ☁ build, 🖥 check. Hem, sleeves and pants move with speed and gusts | no | planned |
+| 55 | Straps and other riders | ☁ build, 🖥 check. Hood, straps and poms with spring; lobby riders too | no | planned |
+| 56 | New trees | ☁ build, 🖥 check. Four pines, aspens, dead trees | no | planned |
+| 57 | Rocks and logs | ☁ build, 🖥 check. Better rock, and things sit in the snow | no | planned |
+| 58 | Trees that move | ☁ build, 🖥 check. Sway, and snow falling off branches | no | planned |
+| 59 | Lifts | ☁ build, 🖥 check. Chairs, towers, stations | no | planned |
+| 60 | The village | ☁ build, 🖥 check. Chalets, lodge, shops, huts; not the City | no | planned |
+| 61 | UI: the new look | ☁ build, 🖥 check. Mountain first, shown on the pause menu; Case OKs it before 62 | no | planned |
+| 62 | UI: title and map select | ☁ build, 🖥 check. Your rider in 3D on the title | no | planned |
+| 63 | UI: HUD | ☁ build, 🖥 check | no | planned |
+| 64 | UI: Locker | ☁ build, 🖥 check | no | planned |
+| 65 | UI: editors and Market | ☁ build, 🖥 check | no | planned |
+| 66 | UI: lobbies and boards | ☁ build, 🖥 check | no | planned |
+| 67 | UI: settings, the rest, phones | ☁ build, 🖥 check | no | planned |
+| 68 | Measure on real computers | 🖥 PC only. The frame-time table (also 43's), Chromebook and MacBook Neo | no | planned |
 
 ---
 
@@ -913,3 +950,582 @@ Check:
 * **Owner playtest:** Case on the school Chromebook, Low then Auto: report the frame-rate readout on two maps and any spot that stutters.
 
 Update GAME_DESIGN.md (milestone 43's entry, the measured table, Known issues) and ARCHITECTURE.md (what changed, what's fragile now), and commit on main. Mark its Status row in this file in the same commit. Then deploy and push as Case answered, in the order under "Round 4" above.
+
+---
+
+## Round 5: milestones 44 to 68 (planned 2026-12-22, built for Duet)
+
+Case asked for better snow and light, better weather, things that move in the wind, better models, a UI overhaul and the cheats fix ("Go as far as you can with the visual improvements", "Make these duet compatible", "Split up the visual milestones into smaller ones if need be"). This replaces the 2026-12-08 decision that only bug fixes follow round 4. The answers are under "Decided on 2026-12-22" above. **Nothing here is built yet.**
+
+### Order, and what can run side by side
+
+**44 first** (it's live and puts clean scores on the wrong board). **Then 45 and 46** (the check tools; they can run side by side). After those are merged there are four lanes. Inside a lane, go in order; run **at most two lanes at once**, and merge one pull request at a time.
+
+| Lane | Milestones, in order | Main files |
+|---|---|---|
+| A. Snow, sky, weather | 47 → 48 → 49 → 50 → 51 | terrainMesh.ts, backdrop.ts, weather.ts, scene.ts, snowFx.ts |
+| B. Rider | 52 → 53 → 54 → 55 | skierRig.ts, skierView.ts |
+| C. World models | 56 → 57 → 58 → 59 → 60 | models.ts, decor.ts, chairlifts.ts, expressLift.ts, town.ts |
+| D. Menus and HUD | 61 → 62 → 63 → 64 → 65 → 66 → 67 | src/ui/, style.css |
+
+68 is last, on the PC. Stopping after any milestone leaves a complete game, so the order of the lanes is Case's choice; A first changes the most on screen. Every lane adds to config.ts and GAME_DESIGN.md: keep additions in their own block, so merges stay simple. 51 adds a fifth weather tile and 62 redraws the map select: whichever comes second fits the other.
+
+### How to hand one to Duet
+
+`main` must be pushed first, or Duet can't see this plan. Then paste, with the milestone's number and branch:
+
+`Build Milestone 44 of Park Laps from docs/polish-milestones.md: read "Round 5" down to "Milestone 44", the milestone's lane intro if it has one, and its own section. Load the game-design and working-efficiently skills. Work on branch m44-scores, open a PR to main, and follow game-design workflow.md section 3.`
+
+The PC session that hands it over sets the Status row to "☁ Duet, branch m44-scores", so nobody builds it twice.
+
+### Rules for every round 5 milestone
+
+1. **The questions are already answered.** Don't stop to ask. If a new choice comes up, build the recommended option and list the others in the PR.
+2. **The skin rule (Case's hard rule: don't change how current marketplace skins look).** Locked, exactly as they are today:
+   - vertex positions and colors, at rest, of every part a skin paints: the jacket and pants (every pattern, painted slots, Camo, So Faded), the hood (it wears the jacket's squares), skis, boards, carved shapes and camber;
+   - the flat drawings (Locker thumbnails, market cards, editors) and every saved format (`outfit.v1`, `customSkis.v1`, `customWear.v1`, `skiShapes.v2`, look codes, market data), and `src/online/marketRules.ts`;
+   - the light on the rider: `CONFIG.light`, the Locker stage's lights, and each existing weather's `sun`, `sunIntensity`, `hemi*` numbers. The rider shares the scene's lights with the snow, so **never fix the snow by changing a light**: change the snow's own colors or its own shader numbers;
+   - no tone mapping, color space or renderer output change.
+   `tools/model/skinLock.ts` (45) checks this. Its saved answers are never regenerated to make a change pass. If it fails, the change is wrong.
+3. **The sim doesn't change.** Every tools/sim output is byte-identical. All of this is looks: weather and wind never push the rider, and collision shapes stay as they are.
+4. **The same look on every preset** (Case: school is getting MacBook Neos). Low gets every effect with smaller counts, not a different look. Chromebooks are still in use, so CLAUDE.md's floor stays: 60 fps on Low, never under 30. Every new effect has its own on/off and amount per preset in config.ts, so one can be cut without a rewrite.
+5. **The round's budget,** against the numbers saved in 46: at most +1.0 ms of CPU a frame (median, CPU slowed 4×), +12 draw calls and +40,000 triangles on any map at Low, all milestones together. Each PR says what it added. No allocation per frame. Nothing runs before the first input. No new dependency, no textures, no post-processing, no realtime shadow maps.
+6. **What the cloud can't check** (real GPU, frame rate, feel, sound, online play) is marked "built, not finished" in the PR, with exactly what the PC should look at. On 2026-12-11 the cloud browser couldn't run WebGL: try `--enable-unsafe-swiftshader` once, and if it still fails use the picture tools.
+7. **The cloud session leaves this file alone.** It updates GAME_DESIGN.md (the milestone's own entry) and ARCHITECTURE.md (what moved, what's fragile now) in its branch. The PC review marks the Status row.
+8. **"Done when" always includes:** `npm run build` clean, `skinLock.ts` passes, sim outputs identical, new numbers in config.ts, and before and after pictures in the PR that the session looked at itself.
+9. **The PC review** (game-design workflow.md section 3d): merge main in, read the diff, run the checks (independent ones side by side), play it on a production build, screenshot the same spots before and after, then the embed page, storage blocked, console clean. Pushing, deploying the Worker and Basecamp notes follow CLAUDE.md, with Case's OK for the push and the deploy.
+
+## Milestone 44: Scores that count: the false "cheats on", and high cheat scores
+
+**☁ build, 🖥 check and deploy.** Model: Sonnet 5.6, medium (the causes are found). Branch `m44-scores`. Worker deploy: yes.
+
+Case: "Cheats must not turn on by themselves in multiplayer", "The cheats mode, the thing that invalidates scores", "Pair it with the fact that it doesn't report really high cheat score runs".
+
+**What's wrong, found 2026-12-22 (don't re-investigate, reproduce it once):**
+
+* **It isn't other riders.** No lobby message carries a cheat, and a clean rider in a lobby with a cheater kept every cheat off. Nothing in the code switches a cheat on.
+* **It's the Christmas snow.** `src/seasonal/christmas.ts applyChristmasWeather()` writes 0.12 into `CONFIG.weather.{bluebird,overcast,night}.fx.snowfall`. `src/sim/tuning.ts configChanged()` compares **all** of CONFIG with its values at load, so it returns true, `score.ts cheatsOn()` returns true, and every combo is tainted. Seen in the running dev build: every cheat off, `configChanged()` true, alone and in a lobby; with `?xmas=off` it's false.
+* **Who it hits:** everyone, on every map, alone or online, since the Christmas update (4da0a03, 2026-12-11) until January 5, 2027. Combos go to the map's Cheats board and save as `<map>#cheats`. The "Cheats on" tag stays hidden, because `syncCheatsTag` only runs when a cheat or the panel changes. Slalom times follow the tag, so they stay clean unless something syncs it.
+* **High scores vanish.** `src/online/limits.ts COMBO_MAX` is 10,000,000. `boards.ts post()` returns "not posted" for anything higher, with no message, and the Worker refuses it too. But `bests.ts submitCombo` has already saved it as the local best, so later runs below it are never "a best" and never post either. A cheated Slalom time under 20 s (`MS_MIN`) is dropped the same way.
+
+Read first: `src/sim/tuning.ts`, `src/seasonal/christmas.ts`, `src/sim/score.ts` (grep `cheatsOn`, `taintCombo`), `src/core/bests.ts`, `src/online/limits.ts`, `src/online/boards.ts` (`post`), `src/online/index.ts` (`post:`, `postFor`), `src/ui/finishBoard.ts`, `src/main.ts` (grep `syncCheatsTag`, `submitCombo`, `postScore`, `startChristmas`), `src/online/mpRules.ts` (`BEST_MAX`), `worker/src/index.ts` (grep `valueInRange`), `worker/src/room.ts` (the `'s'` case), `tools/sim/score.ts`.
+
+Items:
+
+1. **Only gameplay numbers count as cheating.** `configChanged()` compares a named list of blocks: the ones the sim runs on (`BLOCKS`), plus `skis`, `boards`, `cheats`, `score`, `checkpoints` and every other block a file in `src/sim/` reads (grep `CONFIG\.` there; list each in the PR as in or out, with why). Looks, camera, sound, weather and quality never count. `resetConfig()` still restores everything.
+2. **Christmas stops writing into CONFIG.** The flurries become a number the snow effects ask for (the higher of the weather's own snowfall and the season's). It looks the same, still ends by itself on January 5, and `?xmas=on|off` still works.
+3. **The tag tells the truth.** "Cheats on" shows exactly when `cheatsOn()` is true, on arriving at a map too, so scores can never be marked in secret again.
+4. **High cheat scores post.** Cheats boards take combos up to 1,000,000,000, and a higher one posts as exactly that. Cheated Slalom times post from 1 s. The clean boards keep today's limits. The check needs the board, not just its kind: change `valueInRange` in the shared file, so the game and the Worker can't disagree. Raise the lobby's `BEST_MAX` to match. A 10-digit score fits the HUD, the finish board, the leaderboard and the lobby list at 1366×657 and on a phone.
+5. **A best that didn't post isn't lost.** Remember, per board, the last value the Worker accepted. When the online code next loads with a board name set, send any saved best above it once. This also rescues cheat bests already stuck over 10,000,000. A refusal says so in plain words on the finish board; never silently.
+6. **Don't move old scores.** A combo saved on a Cheats board since December 11 can't be told apart from a real cheat, so leave them. The patch note says clean scores were going to the Cheats boards and to set them again.
+
+Out of scope: new cheats, the tuning panel's contents, showing riders who cheats in a lobby.
+
+Done when:
+
+* A new `tools/sim/cheats.ts` prints one PASS or FAIL line a case and exits 1 on a fail: changing any number in a looks block leaves `configChanged()` false; changing one in each gameplay block makes it true; each cheat on makes `cheatsOn()` true, and off again false; the season's snow on leaves it false. Run it before the fix to see it fail.
+* `grep -rnE "CONFIG(\.\w+)+ *=[^=]" src` finds writes only in the tuning panel and `resetConfig`, and no other file writes through an alias.
+* Every tools/sim output is byte-identical; `npm run build` has zero errors.
+* Worker tests, new cases in `worker/test/`: a cheats combo of 50,000,000 and one of 1,000,000,000 post; 1,000,000,001 and a clean 10,000,001 are refused; a cheats time of 5 s posts and a clean one is refused.
+
+PC review: with the local Worker and `?boards=test`, a clean combo with Christmas on lands on the clean board, alone and in a two-rider lobby where the other rider has every cheat on (two browser contexts, both visible); a cheated combo over 10,000,000 shows on the Cheats board; turn the network off, set a best, turn it on, and it posts. Then deploy the Worker **first** and push main.
+
+**Owner playtest:** ride one clean combo on parklaps.web.app and check it's on the clean board.
+
+## Milestone 45: The skin lock, and one wind
+
+**☁ cloud.** Model: Opus 5.6, medium. Branch `m45-skin-lock`. After 44. Worker deploy: no. Players see nothing.
+
+Why: 20 look changes are only safe if a machine can prove the skins didn't move.
+
+Read first: `tools/model/skiHash.ts`, `src/render/skierRig.ts` by range (`SkierRig`, `parts()`, `wear`, `JacketLower`), `src/render/wearPanels.ts`, `src/core/outfit.ts`, `src/ui/marketGlue.ts` (`marketThumb`), `src/render/lockerStage.ts` (its lights), `src/render/snowFx.ts` (`gust`), `src/render/cloth.ts`.
+
+Items:
+
+1. **`tools/model/skinLock.ts`.** One fingerprint a line, compared with a saved file, `tools/model/skinLock.txt`, made from today's main:
+   - jacket, pants and hood meshes in the standing pose and in a crouch, for every pattern and for a painted slot whose every square is a different palette color (positions and colors, part by part, so a failure names the part);
+   - every ski and board graphic, painted slots, the carve presets and camber (reuse `skiHash.ts`);
+   - the flat drawings, through a fake canvas that records what's drawn;
+   - saved text: save, load and share one of each and compare;
+   - the locked light numbers (rule 2).
+   `--update` rewrites the file and prints a warning that only Case may ask for it.
+2. **`src/render/wind.ts`:** move the gust out of `snowFx.ts` into one shared module that gives the weather's wind and gust at a moment, and the wind felt by something moving (wind minus its velocity). The snow uses it and looks exactly the same. 49, 54 and 58 build on it, so their lanes don't wait for each other.
+
+Done when: `skinLock.ts` passes, and fails, naming the part, for each of these tried and undone: one square's color changed, one jacket point moved 1 mm, bluebird's sun changed. A test shows the gust's values are the same before and after the move. Under a minute to run.
+
+PC review: a smoke test and a look at blowing snow.
+
+## Milestone 46: Pictures without a browser
+
+**☁ cloud.** Model: Opus 5.6, medium. Branch `m46-look-tools`. After 44; can run beside 45. Worker deploy: no. Players see nothing.
+
+Why: Duet has no graphics card, so without this it builds looks it can't see.
+
+Read first: `tools/maps/overview.ts` (it already writes PNGs), `tools/model/budget.ts`, `src/render/terrainMesh.ts` (`createChunk`), `src/render/scene.ts`, `src/render/weather.ts`, `src/render/backdrop.ts` (`setColors`), `src/render/models.ts` (the exports).
+
+Items:
+
+1. **`tools/look/shot.ts`,** a small software renderer (triangles, depth, flat Lambert light with the game's sky light and sun, fog, vertex colors, PNG out): `terrain <map> <spot> <weather>`, `rider <outfit> <pose>` (four sides) and `model <name>` (four sides). It draws the game's own geometry and colors. A wrong name lists the right ones. If Lanternfall's repo is within reach, start from its `tools/asset-shot.ts` and `tools/weapon-preview.ts`, with the "From" line; else write it fresh. Shader-only effects (ripples, aurora) can't show: it prints that.
+2. **`tools/look/snowStats.ts`:** for a map and spot, snow-only brightness (mean, spread, share of pure white) and how much of the spread comes from the ground's shape against the random shade; and the sky's share of pure white.
+3. **`tools/look/parts.ts`:** for one model, triangles, size, parts touching nothing, faces in the same plane with different colors, and faces that point the wrong way.
+4. **The baseline,** in ARCHITECTURE.md: `budget.ts`'s lines, triangles of every tree and prop, each map's instances and triangles near the start, snow stats at three spots a map, and the time to build a terrain chunk in Node.
+
+Done when: `shot.ts` makes a picture of Park's start, the default rider and a pine that a person can recognize (attach them). `snowStats.ts` on Park roughly matches the browser on 2026-12-22: snow between about 226 and 247 of 255, spread about 9, sky pure white near the sun. Each tool finishes in under a minute.
+
+PC review: one `shot.ts` picture beside the same view in the game.
+
+---
+
+## Lane A: snow, sky and weather (47 to 51)
+
+Case: "The snow reads as a flat white sheet: each triangle gets a random shade, so slopes and bumps don't show. Color it from the ground's shape instead. The sun glow also turns much of the sky white at the Park start." And for weather: northern lights, "Pair these with existing weather and make the existing stuff better", plus an optional Changing pick.
+
+**Checked 2026-12-22:** right on both. In `terrainMesh.ts createChunk`, `color()` mixes white toward shade by `hash2`, a random number. The light can't make up for it: the sun is about 67° up, so gentle slopes get nearly the same light. Snow pixels run from about 226 to 247 of 255. It is **not** clipping, so dimming lights isn't the fix (and rule 2 forbids it). The sun's glow is 10 times the disc's radius (about 12° out) and adds on top of the haze's brightening, so its middle is pure white: 19% of the top fifth of the screen when looking near it.
+
+**The rider's light in the four weathers stays locked** (rule 2). The snow's own shading, the sky, the air and the fog carry every improvement in this lane.
+
+Lane read first: `src/render/terrainMesh.ts`, `src/render/backdrop.ts` by function, `src/render/weather.ts`, `src/render/scene.ts` (`applyWeather`, `setViewRange`), `src/config.ts` (`weather`, `sun`, `light`, `snowFx`), ARCHITECTURE.md's "Rendering: world and quality" with its Fragile list.
+
+## Milestone 47: Snow shaded by the ground's shape
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m47-snow-shape`. After 45 and 46.
+
+Also read: `src/render/features.ts` (`snowShade`, `gridMesh`), `src/render/backdrop.ts` (`litGroundGeometry`, `plainTint`), `src/render/avalancheView.ts` (its snow colors), `src/render/lightPools.ts` (`litByPools`).
+
+Items:
+
+1. **Color from shape.** Each snow face is shaded by:
+   - **slope and facing,** against the snow's own sun direction (`CONFIG.snowLook`: the real light's side, but about 25° up, so gentle rolls show). Sunny faces warm cream, faces turned away cool blue;
+   - **hollows and crests,** at two sizes (one cell, and about 12 m): dips, the foot of a jump and gullies go bluer; lips and ridges brighter;
+   - **steepness:** steep snow a little darker and bluer before rock takes over;
+   - **a trace of the random shade,** at most 15% of today's, so big flats aren't plastic.
+2. **Shade follows the weather.** The shape shade is its own vertex number with a strength per weather, set by one shared shader value (strong in bluebird, soft in overcast, faint in a blizzard, blue and mild at night). Don't bake the sun's part into the color.
+3. **Everything that is snow matches:** jumps, landings, pipes, quarters, avalanche beds, the far stand-in and the plain. No seam where a jump meets the slope, or at the far plane.
+
+Fragile: near chunks, coarse near chunks and far chunks must shade from the same fine heights, or the ground changes color as it swaps detail; skirts take their edge's color; chunks are built while riding, so building one may take at most 1.5 times 46's number.
+
+Done when: at Park start, Park mid-run, Freeride summit and Big Air in bluebird, the snow's brightness spread is at least double today's, its average is between 195 and 230, none of it is pure white, and at least 80% of the spread comes from shape. Pictures of four maps in four weathers.
+
+PC review: ride Park, Freeride, Slalom and Big Air in all four weathers; look for patches that pop as you approach, banding, and seams at jumps. Frame time at Low, CPU 4×.
+
+**Owner playtest:** Park and Freeride in bluebird: can you read bumps and landings before you reach them, and is it still white enough to feel like snow?
+
+## Milestone 48: The sun, long shadows and sparkle
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m48-sun-shadows`. After 47.
+
+Also read: `src/render/backdrop.ts` (`setColors`, `createSun`, `placeSky`), each map's `sky` block.
+
+Items:
+
+1. **The sun.** Only the disc itself is pure white. The glow is smaller and softer and never adds past white, and the warm haze fades out sooner. Bluebird sky stays blue at the Park start. Check every map's own sun placement.
+2. **Baked shade from big ground:** ridges, cliffs and the sides of the halfpipe shade the snow beyond them (a short walk over the heightfield toward the snow's sun, when the chunk is built). Soft edges, fading by weather with 47's shader value. No shadow maps.
+3. **Groomed runs:** faint corduroy lines near the camera, fading by about 30 m.
+4. **Sparkle:** small glints within about 25 m in bluebird and at night.
+
+3 and 4 live in the snow's shader, each with an off switch. If either costs over 0.3 ms at Low on the PC check, it goes to Medium and up.
+
+Done when: the sky's share of pure white at every map's start is 2% or less, disc included; 47's snow numbers still hold; chunk building stays within 47's limit with the shade walk included.
+
+PC review: corduroy and sparkle on a real GPU (shimmer while moving is the risk), shaders compile with no console error, frame time with each effect on and off.
+
+**Owner playtest:** stand at the Park start and look at the sun, then ride one groomed run. Does anything flicker?
+
+## Milestone 49: Better Bluebird, Overcast, Blizzard and Night
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m49-weathers`. After 48.
+
+Also read: `src/render/snowFx.ts` (`setWeather`, `snowfall`, `flake`), `src/render/wind.ts`, `src/render/backdrop.ts` (`Backdrop.setWeather`, `setHaze`, `relightPeaks`, `createStars`), `src/audio/ambience.ts` (`setWeather`).
+
+Items:
+
+1. **Bluebird:** a few low-poly clouds drifting over the peaks, their soft shadows sliding across the snow (the snow only), and fine glittering ice in the air.
+2. **Overcast:** a cloud ceiling in layers instead of one gray, thicker toward the peaks, with light flurries that come and go.
+3. **Blizzard:** gusts you can see. The view breathes between about 90 and 140 m, snow streams low over the ground, flakes slant with the wind, and the howl rises with the same gust.
+4. **Night:** stars that twinkle a little, a soft halo on the moon, and moonlit snow with real shape.
+
+Done when: pictures of each weather on two maps; the blizzard's view range never leaves its limits in a 10-minute headless run; flake counts per preset are no higher than today's plus 25%.
+
+PC review: each weather on Park and Freeride for a minute, with a real speaker; frame time in a blizzard at Low, CPU 4×; Christmas flurries still fall.
+
+**Owner playtest:** one blizzard run: is it still fun to ride, or can you see too little?
+
+## Milestone 50: Northern lights
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m50-northern-lights`. After 49.
+
+Two or three slow green curtains with purple edges across the Night sky, brightening and fading over a minute or so and sometimes nearly gone. They tint the snow faintly through the snow's own shader value, **never the rider**. At most 3 draw calls, moved on the GPU, drawn behind the peaks, and never over the menu backdrop. Same on every preset, with fewer strips on Low.
+
+Also read: `src/render/backdrop.ts` (`createStars`, `createMoon`, how the sky follows the camera), three.js's own docs for the shader hooks used.
+
+Done when: the curtains' shape and colors at five moments are drawn by a small tool from the same formula the shader uses; the peak tint on the snow is under a limit in config.ts; draw calls counted.
+
+PC review: the real thing on a real GPU from Freeride's summit and Park's start, in the embed too; no console error; fps with it on and off.
+
+**Owner playtest:** Night on Freeride's summit. Magical, too much or too faint?
+
+## Milestone 51: Changing weather
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m51-changing`. After 50.
+
+Also read: `src/core/weather.ts`, `src/ui/weatherPicker.ts`, `src/main.ts` (grep `setWeather`, `applyWeatherLook`, `applyView`), `src/render/world.ts` (`setWeather`).
+
+Items:
+
+1. **A fifth pick, Changing,** on the map cards and in pause, saved like the others (`?weather=changing` works). A picked weather still stays put. It starts on a random weather, holds 2 to 4 minutes, then blends for about 40 s to a neighbor: Bluebird ↔ Overcast ↔ Blizzard, Overcast ↔ Night, Night → Bluebird.
+2. Keep what's **picked** apart from what's **showing:** only main and the picker know "changing"; sound, snow and sky get one of the four, or a blend of two.
+3. **No blizzard rolls in during a timed run;** it waits for the finish. Each player's weather is their own, as today: no lobby message, no Worker change.
+4. **Blending without hitches.** Lights, fog, view range, snowfall and the snow's shading blend every frame with no allocation. The sky and peaks are recolored a slice at a time, never all in one frame. Lamps and windows come on partway.
+
+An older game that reads "changing" from storage already falls back to bluebird (`isWeather`): keep it that way.
+
+Done when: a headless test runs Changing for 60 simulated minutes and checks that every step is an allowed neighbor, holds and blends keep their lengths, no blizzard starts in a timed run, and each blend ends exactly on the weather's own numbers.
+
+PC review: every step sped up, with a frame-time trace over a blend at Low, CPU 4×; sound fades with it; pausing and changing maps mid-blend.
+
+**Owner playtest:** ride Freeride on Changing for ten minutes. Does the change feel natural?
+
+---
+
+## Lane B: the rider (52 to 55)
+
+Case: "make the model better as long as it doesn't mess with marketplace stuff", and "Responsive models, for example clothing and other parts fluttering in the wind".
+
+**What may change and what may not:**
+
+| Rebuild | Keep exactly (rule 2, or Case already approved it) |
+|---|---|
+| Helmet, full-face helmet, cap, bucket hat, beanie, Santa hat, jack-o'-lantern (52) | Jacket and pants meshes, every pattern, cuffs and pockets |
+| Goggles, face, neck gaiter (52) | The hood (it wears the jacket's squares; approved in 37) |
+| Mittens and hands: a thumb, a real grip on the pole (53) | Skis, boards, carved shapes |
+| Ski and snowboard boots (53) | Bindings (rebuilt and approved in 41) |
+| Poles, grips, baskets, straps (53) | The backpack (four rounds with Case in 37) |
+
+Shared outfits keep the same picks and colors: a red cap is still that cap, only better made. The outfit's ids, colors and saved text don't change. 52 and 53 together add at most 2,000 triangles to the default rider (7,662 with the pack today) and to the worst look (14,036 today), and no draw calls (17).
+
+Lane read first: ARCHITECTURE.md's "Rendering: skier and camera" (all of its Fragile notes), `src/poses.ts` (`?set=looks`), game-design `models.md` sections 2, 3 and 8, and `src/render/skierRig.ts` **by range** (it's 3,175 lines).
+
+## Milestone 52: A better head: hats, helmets, goggles, face
+
+**☁ build, 🖥 check.** Model: Opus 5.6, high (Case judges it up close). Branch `m52-head`. After 45 and 46.
+
+Also read: `buildHead` and each hat in `skierRig.ts`, `src/render/firstPerson.ts`.
+
+Items:
+
+1. **Look before building:** `shot.ts` sheets of every headwear from four sides, today. List what reads as plain or wrong.
+2. **Rebuild each one** from real parts with detail bands: shell edges, vents, brim thickness and curve, seams, a goggle frame with a lens curve and strap clips, a face with some shape, a gaiter with folds. Case has rejected single shells and plain procedural hats before, so aim for the finished look.
+3. Hats sit on the goggles through their edge functions, and the hood still goes over what it went over.
+
+Done when: `clearance.ts` reports nothing new against main; `parts.ts` finds no floating part, same-plane color clash or wrong-way face; sheets of every headwear in three colors.
+
+PC review: `poses.html?set=looks`, the Locker from every side, a crash, first person, another rider in a lobby.
+
+**Owner playtest:** the Locker, zoomed in, each headwear once. Name anything that still looks cheap.
+
+## Milestone 53: Better hands, boots and poles
+
+**☁ build, 🖥 check.** Model: Opus 5.6, high. Branch `m53-hands-boots`. After 52.
+
+Also read: `buildFoot`, `buildBoardFoot`, `buildShin`, `BODY` and the mitten and pole builders in `skierRig.ts`, `tools/model/{clearance,boardBody,boardReach}.ts`.
+
+Items: mittens with a thumb, cuff and closed grip; ski boots with shell, tongue, cuff and buckles; snowboard boots with laces, tongue and sole; poles with a shaped grip, strap and basket. Gloves hold the poles and reach every grab, boots sit in the approved bindings, and first person shows no floating cuffs (28's lesson).
+
+Done when: `clearance.ts`, `boardBody.ts` and `boardReach.ts` report nothing new against main; `parts.ts` clean; sheets of both boots and hands, with and without poles.
+
+PC review: every grab on skis and board, a rail, a crash, first person, three market designs worn before and after side by side.
+
+**Owner playtest:** one run on skis and one on a board, pausing on a grab. Do the hands look like they're holding on?
+
+## Milestone 54: Jacket and pants move in the wind
+
+**☁ build, 🖥 check.** Model: Opus 5.6, high (it moves painted parts). Branch `m54-cloth`. After 53.
+
+**The line on skins:** colors and squares never change, and standing still in no wind the rider is exactly today's rider. In the Locker, the editors and the market nothing moves. Only riding fast, airtime and gusts ripple the cloth.
+
+Also read: `src/render/cloth.ts` (the pattern to copy), `src/render/wind.ts`, `JacketLower.fit`, `segment`, `garmentPrism`, `splitPrism`, `setOutfit` and `repaintWear` in `skierRig.ts`, `src/render/skierView.ts`, ARCHITECTURE.md's notes on the thigh push and the two `onBeforeCompile` patches.
+
+Items:
+
+1. **Jacket hem:** streams back with speed and lifts in the air and on drops, up to about 6 cm, after the thigh push, so legs still never come through it.
+2. **Sleeves and pants legs** ripple in the vertex shader (up to about 1.5 cm on sleeves, 3 cm on pants), with no movement at the shoulders, elbows, hips, knees and cuffs, so no seam opens.
+3. **It follows what you do:** a tuck presses cloth flat, spins throw it outward, a landing makes it drop and bounce once.
+
+Rules: at wind 0 the shader adds exactly nothing. Vertex position and color data stay as they are, and the ripple is added on the GPU, or in the hem's own fit. No new draw calls. At most two new shader programs, compiled at map load by `compileEverything`. Riders share materials, so one rider's wind can't leak into the next.
+
+Done when: a headless test drives the wind from 0 to full in every pose and checks that hem and pants never come closer to the legs than today, joints don't open (0 mm at each seam) and movement stays under the limits; `clearance.ts` shows nothing new; `rig.apply` costs at most 10% more in the 20,000-frame profile.
+
+PC review: bomb Freeride, a big air, a spin, a tuck, a crash and a stop, in chase and first person, plain and with a busy painted jacket; the Locker before and after is the same picture.
+
+**Owner playtest:** ride Freeride fast in your favorite market jacket. Too much flapping, too little, or right?
+
+## Milestone 55: Straps, hood and other riders in the wind
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m55-loose-bits`. After 54.
+
+Also read: `src/multiplayer/riders.ts` (full and far riders), `buildPack` and the hood in `skierRig.ts`.
+
+Items:
+
+1. **Loose bits with spring:** the hood when it's down, pack straps, goggle strap ends, pole straps, the beanie's pom and the Santa hat's tip follow wind and hard landings, then settle. The hood moves as one piece, so its squares don't stretch.
+2. **Other riders** move the same way, from the velocity their game already sends (no message changes, no Worker change). Far stand-ins don't.
+3. Everything stops in the Locker, the editors and the market.
+
+Done when: a headless test shows each bit settles within 1.5 s, stays inside its limit and never enters the head or back; `mpRules.ts` is unchanged; 8 full riders cost at most 10% more than on main in the profile.
+
+PC review: a full lobby of bots (`worker/test/bots.mjs`) for frame time; each hat and the pack through a big landing.
+
+**Owner playtest:** a lobby with a friend: do they look alive, or twitchy?
+
+---
+
+## Lane C: trees, lifts and buildings (56 to 60)
+
+Case picked trees and nature, and lifts and buildings to overhaul, and trees that move. "Don't focus on the city, it sucks rn": **the City gets no work here, and its picture doesn't change** except where it uses the same trees.
+
+Lane rules: collision doesn't change. `DECOR_SIZE`, `SCATTER_SOLID`, the lift's boxes and the building walls stay as they are, and what's drawn stays inside them, so what you see is what you hit. Every model passes `parts.ts` and has a four-side sheet in the PR.
+
+Lane read first: `src/render/models.ts` and `src/render/decor.ts` by function, `src/maps/decor.ts` (`DECOR_SIZE`, `SCATTER_SOLID`), ARCHITECTURE.md's notes on scatter tiles and Low's view.
+
+## Milestone 56: New trees
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m56-trees`. After 45 and 46.
+
+Also read: `scatterModels`, `farScatterModels`, `pine`, `aspen`, `snag` and `setPineDress` in `models.ts`, `createDecor`, `scatterTiles` and `scatterMesh` in `decor.ts`, `src/render/culling.ts`, `src/seasonal/christmasTrees.ts`.
+
+Items:
+
+1. **At least four pines:** full spruce, narrow alpine fir, young tree, and a wind-bent one for ridges, with branch tiers that droop, broken outlines and snow lying on the branches. Picked from the tree's own seed, so a map's trees stay where they are.
+2. **Aspens and dead trees** to the same quality.
+3. **Far trees** match the new shapes' color and height, with no visible swap.
+
+Rules: the Christmas lights still land on every kind of pine (`PineDress`) until January 5. A pine near the camera costs at most twice today's triangles, a far one no more than today, and a map draws at most 4 more calls.
+
+Done when: sheets of each kind, bare and with the Christmas dress; map totals before and after, within budget.
+
+PC review: Freeride's trees at speed in bluebird, blizzard and night; look for popping at the far swap; frame time at Low, CPU 4×, in the thickest trees.
+
+**Owner playtest:** ride through Freeride's trees. Do they look like a real forest?
+
+## Milestone 57: Rocks, logs and how things sit in the snow
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m57-rocks`. After 56; best after 47, to match its snow.
+
+Items: rocks, boulders and crags with layers, cracks and snow caps that follow the top; fallen logs with bark and broken ends; the cornices to match. A soft blue contact shade and a small snow mound at each trunk and rock, merged or instanced, at most 2 more draw calls.
+
+Also read: `rock`, `boulder`, `crag`, `deadfall` in `models.ts`, `cornice` in `decor.ts`, how `terrainMesh.ts` colors rock.
+
+Done when: sheets of each; triangles near the start of every map within budget; mounds follow the ground on slopes up to 40° (a test samples under each edge: none floats more than 3 cm).
+
+PC review: Freeride's cliffs and Park's edges close up, in bluebird and at night.
+
+**Owner playtest:** Freeride's cliffs: do the rocks look like part of the mountain?
+
+## Milestone 58: Trees that move, and snow that falls off them
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m58-tree-sway`. After 57.
+
+Also read: `scatterMaterial` in `decor.ts`, `src/render/wind.ts`, `src/render/snowFx.ts` (`burst`).
+
+Items:
+
+1. **Sway:** trees bend a little in gusts (shader only, more toward the top, out of step with each other). Near and far trees and the Christmas lights bend together.
+2. **Snow falls off** when a rider brushes past (about 1.5 m) or a strong gust hits near the camera: a puff and falling clumps from the crown through `snowFx.burst`, then that tree rests for about 20 s. No allocation, and no search over every tree (use the tiles).
+
+Done when: a test shows the sway is 0 at the trunk's base and under its limit at the top, the lights' formula matches the tree's, and a run past 200 trees never starts more bursts than the cap.
+
+PC review: brush past ten trees; stand in a blizzard among trees; frame time in the thickest trees; other riders set it off too.
+
+**Owner playtest:** brush some trees on Freeride. Does it feel good, or get in the way of seeing?
+
+## Milestone 59: Lifts
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m59-lifts`. After 46; can come before 57 and 58.
+
+Also read: `src/render/chairlifts.ts`, `src/render/expressLift.ts`, `chairlift` and `station` in `decor.ts`, `src/config.ts` (`lift.housing`, `lift.booth`), `src/sim/obstacles.ts` (read only).
+
+Items: chairs with a real frame, padding, back slats, a footrest and a grip on the cable; towers with a tapered tube, ladder, crossarm, sheave trains, a number and a pad at the foot; stations with a shaped roof, a bullwheel you can see, a glazed control booth, gates and signs.
+
+Rules: housing and booth are matched to `config.lift` by hand: check them. The riders' lift keeps its loading spot, timing and safety bar. At most +8,000 triangles in view and +3 draw calls.
+
+Done when: a small tool compares the drawn stations and towers with the sim's boxes and finds none more than 5 cm apart; sheets in the PR.
+
+PC review: ride the Proving Ground lift up, bar down and up, in a lobby too; ski round every station by day and at night.
+
+**Owner playtest:** one lift ride. Does it feel like a real chairlift?
+
+## Milestone 60: The village: chalets, lodge, shops and huts
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m60-village`. After 59.
+
+Also read: `src/render/town.ts` (`drawBuilding`, `roofTrim`, `drawTerrace`; not `drawHighrise`), `cabin`, `groomer`, `snowmobile`, `skiRack`, `mast` and `lampHead` in `models.ts`, `src/config.ts` (`obstacleBox`).
+
+Items:
+
+1. **Chalets, lodge and shops** on Freeride and Proving Ground: log and timber detail, balconies, window frames and shutters, stone footing, thick snow with icicles on the eaves, chimneys, warm windows at night, wood stacks, skis by the door.
+2. **Around them:** cabins, the groomer, snowmobiles, ski racks, benches and lamp posts to the same quality.
+3. **The City keeps today's version** through a detail switch: it shares this code (210 shops and 117 chalets).
+
+Rules: walls and roofs stay exactly where collision has them, and rideable roofs keep their shape. At most +25,000 triangles in view in Freeride's village and +3 draw calls.
+
+Done when: the drawn walls match the sim's boxes within 5 cm (59's tool); the City's totals are identical to main; sheets by day and with lit windows.
+
+PC review: ski Freeride's village by day and night; frame time there at Low, CPU 4×; one look at the City.
+
+**Owner playtest:** Freeride's village. Does it feel like a real resort? Say which resort you picture if not.
+
+---
+
+## Lane D: the UI overhaul (61 to 67)
+
+Case: "do an overhaul of the models and ui". Asked for a direction: "Whatever you think is best", and which screens: "Do whatever you think". **Picked: Mountain first,** on every screen.
+
+**The direction:** the mountain and your rider are the stars, and the menus get out of the way.
+
+```
++--------------------------------------------------+
+|  PARK LAPS                     4 riding now      |
+|                                                  |
+|  PLAY                                /\          |
+|  Lobbies                         /\ /  \         |
+|  Locker                O        /  \    \        |
+|  Market               /|\      /    \    \       |
+|  Leaderboards         / \     /      \    \      |
+|  Settings          === YOUR RIDER, in 3D ===     |
+|  Cheats                                          |
+|  Board name [ Shredder    ]                      |
++--------------------------------------------------+
+```
+
+* Dark navy glass panels over full-size scenery, one accent (the game's orange) for "you are here" and Play, white for text, and trail colors (green, blue, black) only where they mean difficulty.
+* Large, quiet type with clear sizes. The logo stays. Fonts are the ones already in the game: no downloads.
+* Short, quick motion (under 200 ms), none with "reduce motion" on.
+* Glass is a plain see-through color, not a live blur, which is slow on weak GPUs.
+
+**Lane rules:** every key, controller, mouse and touch path works exactly as today; focus is always visible; text has at least 4.5:1 contrast. The HUD updates only what changed, with no layout reads per frame. New per-frame modules go in `tools/vite/obfuscate.js`'s `EXCLUDE`. The first load grows by at most 3 kB gzipped in total. Christmas decorations still fit until January 5. Designs are drawn, painted, saved and shared exactly as today: only the frame round them changes.
+
+**"Done when" for every milestone in this lane:** 61's gallery pictures of the covered screens, before and after, at 1366×768, 1366×657, 1280×720 and 844×390, looked at, with nothing cut off or overlapping (the script checks); a keyboard-only and a controller walk through each covered screen passes in the gallery.
+
+**PC review for every one:** the real thing with keyboard, mouse and a controller, the embed, storage blocked.
+
+Lane read first: ARCHITECTURE.md's "UI and core", the `frontend-design` skill if it's there, and from 62 on `src/ui/theme.css` and the gallery.
+
+## Milestone 61: The new look, in one place
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m61-ui-look`. After 44 and 45.
+
+Read first: `src/style.css` by range (3,786 lines), `src/ui/menus.ts`, `src/ui/titleArt.ts`, `src/ui/padNav.ts`, `src/ui/phone.css`, `src/seasonal/christmas.css`, `poses.html` (the pattern for a dev page).
+
+Items, each its own commit:
+
+1. **A menu gallery, so the cloud can see its work:** a dev-only page (`menus.html`, not in the build) that shows every screen with made-up data and no WebGL, plus a script that takes a picture of each at the four sizes, finds text and buttons outside their boxes, and walks each screen by keyboard and controller. Take the "before" set.
+2. **Split `style.css` by screen,** changing nothing on screen (the gallery pictures are identical).
+3. **`src/ui/theme.css`:** colors, sizes, spacing, corners and motion as CSS variables; buttons, panels, tabs, tiles, sliders, switches and key hints as shared pieces.
+4. **Pause wears it first,** as the sample Case judges: the mountain stays visible at the side, riding actions first, the rest in the compact grid as today.
+
+**Owner playtest:** pause the game. Is this the look you want on everything? **Say so before 62 starts.**
+
+## Milestone 62: Title and map select
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m62-title`. After 61, with Case's word on the look.
+
+Read first: `src/ui/mainMenus.ts`, `src/ui/titleArt.ts`, `src/ui/mapSelect.ts`, `src/ui/weatherPicker.ts`, `src/render/lockerStage.ts` (`renderStage`, `present`), `src/boot.ts`.
+
+Items:
+
+1. **Title:** your own rider in 3D, wearing your outfit, standing on the mountain and turning slowly, drawn with the Locker's stage. All seven buttons keep the full width in one column (Case has asked for that twice) and now **fit 1366×657 without scrolling**. The tracker line, board name and dev box stay. Nothing loads or draws before the first input, and the rider pauses while the tab is hidden.
+2. **Map select:** big cards with a real picture of each map (the trail map's art), difficulty, length, lobbies open now and your best; weather in one clear row, with room for a fifth tile.
+
+PC review adds: the title's frame cost at CPU 4×, and the time from first click to a usable title against main.
+
+**Owner playtest:** start the game and pick a map. Anything harder to find than before?
+
+## Milestone 63: The HUD
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m63-hud`. After 62; best after 47, to be read against the new snow.
+
+Read first: `src/ui/scoreHud.ts`, `src/ui/runHud.ts`, `src/ui/raceHud.ts`, `src/ui/toast.ts`, `src/ui/cornerMap.ts`, `src/multiplayer/hud.ts`.
+
+Items: the combo is the star, with a big score, multiplier and time bar, readable on white snow; trick names pop and settle; toasts, corner map, speed, window buttons, lobby list and "Cheats on" share the look. Nothing sits in the middle of the view. A 10-digit cheat score fits (44).
+
+Done when, also: HUD script time per frame no higher than main in the gallery's profile, during a long combo.
+
+PC review adds: HUD frame cost on a production build at CPU 4×, over snow in all four weathers.
+
+**Owner playtest:** one long combo on Park. Could you read it without looking away from the rider?
+
+## Milestone 64: The Locker
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m64-locker`. After 62.
+
+Read first: `src/ui/lockerMenu.ts` (1,093 lines, by function), `src/render/lockerStage.ts` (its lights are locked).
+
+Items: the rider takes about half the screen, clear and close. Parts are grouped (Head, Jacket, Pants, Boots and bindings, Pack and poles, Skis or board), one group open at a time, instead of one long scroll of color rows. Picking a part turns and zooms the rider to it. Undo the last pick.
+
+Done when, also: every part, color and pattern reachable today is still reachable (a script lists both).
+
+**Owner playtest:** build a whole outfit. Faster than before?
+
+## Milestone 65: The editors and the Market
+
+**☁ build, 🖥 check.** Model: Opus 5.6, medium. Branch `m65-editors-market`. After 64. If it runs past one session, stop after the editors, open the PR, and the Market becomes its own.
+
+Read first: `src/ui/skiEditor.ts`, `src/ui/shapeTab.ts`, `src/ui/wearEditor.ts` (their layout code only), `src/ui/paintGrid.ts` and `src/ui/wearGrid.ts` (read only), `src/ui/marketPanel.ts`, `src/ui/marketSigns.ts`, `src/ui/marketGlue.ts` (read only), `src/ui/market.css`.
+
+Items:
+
+1. **Editors:** the same tools and keys, better laid out: the canvas biggest, tools down one side with icons and names, colors together, the live 3D rider beside it. Drawing stays as fast as today.
+2. **Market:** larger cards with the design as the star, clear filters and sort, uses and author readable, and Try on before Use, which changes nothing saved until you pick Use.
+3. **Empty, loading and offline states** in plain words with a way forward.
+
+Done when, also: every editor key does what the hints say (script); a painted, carved design saved before the change opens the same.
+
+PC review adds: paint, carve, share and use a design with the local Worker and `?boards=test`; a drag in each editor on a production build at CPU 4× misses no frames; two real market designs look the same before and after.
+
+**Owner playtest:** make a jacket from scratch and find one in the Market. What slowed you down?
+
+## Milestone 66: Lobbies, leaderboards and the finish board
+
+**☁ build, 🖥 check.** Model: Sonnet 5.6, medium (it follows the pattern). Branch `m66-ui-online`. After 62.
+
+Read first: `src/multiplayer/screens.ts`, `src/multiplayer/multiplayer.css`, `src/ui/leaderboardScreen.ts`, `src/ui/finishBoard.ts`, `src/ui/boardRows.ts`, `src/ui/leaderboards.css`.
+
+Items: the lobby list and room, chat, the leaderboards with clean and Cheats boards easy to tell apart, and the finish board. Chat keeps its safety rules and filters, and online parts stay in their lazy chunks.
+
+PC review adds: a two-rider lobby end to end with the local Worker.
+
+**Owner playtest:** join a friend's lobby and open the leaderboards.
+
+## Milestone 67: Settings, controls, everything left, and phones
+
+**☁ build, 🖥 check.** Model: Sonnet 5.6, medium. Branch `m67-ui-rest`. After 63, 65 and 66.
+
+Read first: `src/ui/settingsMenu.ts`, `controlsMenu.ts`, `keyTester.ts`, `padTester.ts`, `cheatsMenu.ts`, `lookPrompt.ts`, `trailMap.ts`, `src/ui/phone.css`.
+
+Items: Settings (grouped: Picture, Sound, Controls, Riding, Saved data), Controls, both testers, Cheats (with one line saying cheated scores go to the Cheats boards), the trail map, every sign and prompt, and phones held sideways. Then delete styles nothing uses any more, proved by the gallery. Dev-only parts stay dev-only, and the saved settings' format doesn't change.
+
+Done when, also: the gallery shows no screen in the old look, and the CSS is no bigger in total than before 61.
+
+PC review adds: rebinding a key and a pad button.
+
+**Owner playtest:** five minutes on a phone held sideways and five on a laptop. List anything cramped.
+
+---
+
+## Milestone 68: Measure it all on real computers
+
+**🖥 PC only.** Model: Opus 5.6, medium. After everything Case wants from the lanes is merged. Worker deploy: only if 44's hasn't gone out.
+
+It also finishes what's open from 43: its code changes are merged (PRs 16 and 20), but its measuring table was never filled.
+
+Items:
+
+1. **The table** from milestone 43's step 1, on a production build at Low and Auto, 1366×657, CPU 4×: every map in bluebird, Freeride and Park in every weather and through one Changing blend, a full lobby. Compare with 46's baseline and rule 5's budget.
+2. **Over budget?** Turn down the costliest effect per preset in config.ts first, keeping the look, and show Case pictures of any cut they'd notice.
+3. **MacBook Neo:** nothing in the notes shows the game was ever tested in Safari. Test it on a Mac if one is at hand: WebGL shaders, sound starting on the first press, fullscreen, controllers, saved data, the sharp screen's pixel ratio on Auto, and Mac key names in the hints. Without a Mac, write the exact list for Case to run at school.
+4. **The skin rule, once more:** `skinLock.ts`, and ten real market designs, before the round against after.
+5. Clear what this covers in `docs/PC-TODO.md` section 4.
+
+**Owner playtest:** on a school Chromebook **and** a MacBook Neo, with `?perf`: Park, Freeride's village and a busy lobby. Send the average, the 95th percentile and anything that stuttered.
+
+Done when: the table is in this section, every map holds 60 fps on Low with the CPU slowed 4×, the Chromebook never drops under 30 (Case's numbers), and the skin lock passes.
