@@ -293,7 +293,7 @@ Decided on 2026-12-22 (milestones 44 to 68, round 5; two question rounds in the 
 | 41 | Binding color | the ski and snowboard bindings in a color picked in the Locker, seen by other riders | no (the Worker doesn't list the outfit's keys) | committed 2026-12-07 (bindings remodelled at Case's request) |
 | 42 | Carving, part 3: a finer carver and camber | a pixel carver (or a better tool) for fine details and round corners, a finer saved shape if the data is the limit, and a camber option | yes (the shape's format and size limit) | done 2026-12-08 (c82b4f9, dce02da and the docs commit); Worker deployed (version 63ea1cec), pushed |
 | 43 | Optimization pass | measure every map on a production build at Low and Auto, then cut frame time, hitches, load and menu time without changing the look | probably no | code merged to main (PRs 16 and 20, 2026-12-11 to 13); the measuring table was never filled, moved to 68 |
-| 44 | Scores that count | ☁ build, 🖥 deploy. The Christmas snow marks every combo as cheated; cheat scores over 10,000,000 never post | yes (the limits) | items 1 to 4 done 2026-12-22; item 5 (resend unposted bests) left; Worker deploy and push pending |
+| 44 | Scores that count | ☁ build, 🖥 deploy. The Christmas snow marks every combo as cheated; cheat scores over 10,000,000 never post | yes (the limits) | items 1 to 4 done 2026-12-22; item 5 (resend unposted bests) left; Worker 8b1123ad deployed, pushed (5239f67) |
 | 45 | The skin lock | ☁ cloud. A tool that proves skins never change; one shared wind | no | planned |
 | 46 | Pictures without a browser | ☁ cloud. Lets Duet see its work; snow and model checks | no | planned |
 | 47 | Snow shaded by shape | ☁ build, 🖥 check. Slopes, bumps and hollows show | no | planned |
