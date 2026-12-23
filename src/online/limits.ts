@@ -17,16 +17,26 @@ export function boardKind(id: string): BoardKind | null {
   return null;
 }
 
-/** A combo's points: 1 to 10,000,000. */
+/** A combo's points: 1 to 10,000,000, or to 1,000,000,000 on a Cheats board. */
 export const COMBO_MAX = 10_000_000;
-/** A course time in ms: 20 s to an hour. */
+export const CHEAT_COMBO_MAX = 1_000_000_000;
+/** A course time in ms: 20 s (1 s on a Cheats board) to an hour. */
 export const MS_MIN = 20_000;
+export const CHEAT_MS_MIN = 1_000;
 export const MS_MAX = 3_600_000;
 
-/** Whether `value` can stand on a board of this kind. */
-export function valueInRange(kind: BoardKind, value: number): boolean {
-  if (!Number.isInteger(value)) return false;
-  return kind === 'combo' ? value >= 1 && value <= COMBO_MAX : value >= MS_MIN && value <= MS_MAX;
+/** Whether `value` can stand on the board `id` ("park", "slalom-gs-cheats"...). */
+export function valueInRange(id: string, value: number): boolean {
+  const kind = boardKind(id);
+  if (!kind || !Number.isInteger(value)) return false;
+  const cheats = id.endsWith('-cheats');
+  if (kind === 'combo') return value >= 1 && value <= (cheats ? CHEAT_COMBO_MAX : COMBO_MAX);
+  return value >= (cheats ? CHEAT_MS_MIN : MS_MIN) && value <= MS_MAX;
+}
+
+/** What the game sends for `value`: a cheats combo past the top posts as exactly the top. */
+export function postedValue(id: string, value: number): number {
+  return id.endsWith('-cheats') && boardKind(id) === 'combo' ? Math.min(value, CHEAT_COMBO_MAX) : value;
 }
 
 /** How far down a rank is counted; past it a rank shows as "1000+". */

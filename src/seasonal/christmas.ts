@@ -1,4 +1,3 @@
-import { CONFIG } from '../config.ts';
 import './christmas.css';
 
 // Christmas 2026 (the user's request, 2026-12-11): a seasonal look that
@@ -11,7 +10,7 @@ import './christmas.css';
 // What it adds while on (none of it touches the sim, scoring or saves):
 // - bulbs and a star on every pine, baked into the pine model (christmasTrees.ts),
 // - a holiday Locker set given free Dec 16-25 and kept after (gift.ts),
-// - light flurries in clear, overcast and night weather (applyChristmasWeather),
+// - light flurries in clear, overcast and night weather (seasonSnowfall),
 // - the title's painting decorated, falling snow over it, a greeting, and a
 //   string of lights along the top of every menu sign (christmasTitle.ts,
 //   christmas.css),
@@ -48,18 +47,19 @@ export function isChristmasActive(): boolean {
   return active;
 }
 
-/** Marks the page (the seasonal CSS hangs off `html.xmas`). Call once at startup, before the first weather is applied. */
+/** Marks the page (the seasonal CSS hangs off `html.xmas`). Call once at startup. */
 export function startChristmas(): void {
   if (!isChristmasActive()) return;
   document.documentElement.classList.add('xmas');
-  applyChristmasWeather();
 }
 
-/** Light flurries in every weather that has no snowfall of its own (CONFIG is edited in place, as the tuning panel does). */
-function applyChristmasWeather(): void {
-  for (const w of Object.values(CONFIG.weather)) {
-    if (w.fx.snowfall < CHRISTMAS.flurries) w.fx.snowfall = CHRISTMAS.flurries;
-  }
+/**
+ * The snowfall to draw for a weather's own: the season's light flurries where
+ * the weather has less. CONFIG is never written (milestone 44: that marked
+ * every score as cheated).
+ */
+export function seasonSnowfall(own: number): number {
+  return isChristmasActive() ? Math.max(own, CHRISTMAS.flurries) : own;
 }
 
 let greeted = false;

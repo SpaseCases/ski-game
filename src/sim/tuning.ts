@@ -101,9 +101,26 @@ export function anyCheat(): boolean {
   return CHEAT_IDS.some((id) => CHEATS[id]);
 }
 
-/** True when the tuning panel has changed any number from config.ts's. */
+/**
+ * The numbers that count as cheating when changed (milestone 44): every block
+ * src/sim/ reads. Looks, camera, sound, weather and quality never count, so a
+ * season or a preset can't mark scores. A new CONFIG read in src/sim/ goes
+ * here too (tools/sim/cheats.ts checks each). render, mp and dev hold looks
+ * as well, so only the keys the sim reads are named.
+ */
+const GAMEPLAY: readonly string[] = [
+  ...BLOCKS, 'skis', 'boards', 'cheats', 'score', 'checkpoints', 'airbag', 'avalanche', 'lift', 'obstacleBox',
+  'dev.flight', 'dev.shot', 'mp.knock', 'mp.knockUp', 'mp.knockSpin',
+  'render.brakeLean', 'render.brakeTwist', 'render.leanBodyShare', 'render.crouchAngulation', 'render.hipShift',
+];
+
+function at(root: unknown, path: string): unknown {
+  return path.split('.').reduce((o, k) => (o as Record<string, unknown>)[k], root);
+}
+
+/** True when the tuning panel has changed a gameplay number from config.ts's. */
 export function configChanged(): boolean {
-  return !sameValues(CONFIG, ORIGINAL);
+  return !GAMEPLAY.every((path) => sameValues(at(CONFIG, path), at(ORIGINAL, path)));
 }
 
 /** Puts every number back to config.ts's, and rebuilds TUNING. */

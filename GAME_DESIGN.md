@@ -578,7 +578,7 @@ Milestones 9 to 18 come from beta testers' feedback: `FEEDBACK.md` has each line
 
 **Round 5 (planned 2026-12-22, not built; `docs/polish-milestones.md`, "Round 5", has the order, the rules and each one's read-first list).** It replaces "after round 4, only bug fixes", at Case's request. Hard rule: current marketplace skins keep their exact look.
 
-44. **Polish: scores that count:** clean combos stop going to the Cheats boards (the Christmas snow marks every score as cheated), and very high cheat scores post. Needs a Worker deploy.
+44. **Polish: scores that count:** clean combos stop going to the Cheats boards (the Christmas snow marks every score as cheated), and very high cheat scores post. Needs a Worker deploy. Built 2026-12-22 except resending saved bests that never posted (item 5).
 45. **Polish: the skin lock:** a tool that proves the painted parts, flat drawings, saved formats and the rider's light never change; one shared wind module.
 46. **Polish: pictures without a browser:** a software renderer, snow brightness stats and model checks, so cloud sessions can see their work; the baseline numbers.
 47. **Polish: snow shaded by shape:** slopes, bumps and hollows colored from the ground, the same at every detail level, on everything that is snow.

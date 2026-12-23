@@ -1,6 +1,6 @@
 import type { MapId } from '../maps/registry.ts';
 import { apiGet, apiSend, ApiError } from './api.ts';
-import { RANK_LIMIT, valueInRange, type BoardKind } from './limits.ts';
+import { postedValue, RANK_LIMIT, valueInRange, type BoardKind } from './limits.ts';
 
 // The leaderboards: per scoring map the best combo, on the Slalom the best
 // time per course, each in a clean board and a "-cheats" twin. Each name
@@ -112,10 +112,11 @@ export type PostResult = { posted: true; entry: Entry } | { posted: false; entry
 /**
  * Posts a score under `name`. The API writes it only if it beats the name's
  * entry, and answers with the entry that stands. A score it would refuse (a
- * cheated time under 20 s) isn't sent; a refused one (400) reports nothing posted.
+ * clean time under 20 s) isn't sent; a refused one (400) reports nothing posted.
  */
 export async function post(ref: BoardRef, name: string, value: number, look: string, code = ''): Promise<PostResult> {
-  if (!valueInRange(ref.board.kind, value)) return { posted: false, entry: null };
+  value = postedValue(boardId(ref), value);
+  if (!valueInRange(boardId(ref), value)) return { posted: false, entry: null };
   let result: { posted: boolean; entry: WireEntry | null };
   try {
     result = await apiSend('POST', '/v1/post', { board: boardId(ref), name, value: Math.round(value), look, ...(code ? { code } : {}) });

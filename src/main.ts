@@ -55,11 +55,11 @@ import {
   type RunState,
 } from './sim/checkpoints.ts';
 import { createRace, resetRace, stepRace, type CourseDef, type RaceState } from './sim/race.ts';
-import { createScore, endCombo, resetScore, snowballCombo, stepScore, taintCombo } from './sim/score.ts';
+import { cheatsOn, createScore, endCombo, resetScore, snowballCombo, stepScore, taintCombo } from './sim/score.ts';
 import { placeInAvalanches, stepAvalanches } from './sim/avalanche.ts';
 import { copySkierState, createSkierState, knockDown, placeSkierAt, stepSkier } from './sim/skier.ts';
 import { heightAt } from './sim/terrain.ts';
-import { anyCheat, CHEATS, configChanged, rebuildTuning, RIDE, setCheat, setRide, setSkiScale, STEER, TUNING } from './sim/tuning.ts';
+import { CHEATS, rebuildTuning, RIDE, setCheat, setRide, setSkiScale, STEER, TUNING } from './sim/tuning.ts';
 import { CheatsScreen } from './ui/cheatsMenu.ts';
 import type { TuningPanel } from './ui/tuningPanel.ts';
 import { mountWindowButtons } from './ui/embed.ts';
@@ -1090,6 +1090,7 @@ async function loadMap(entry: MapEntry): Promise<void> {
     writeStored('map', entry.id);
     tuningPanel?.setMap(map);
     backToTop();
+    syncCheatsTag();
     // While "Loading" still shows: build the snow round the start and compile
     // every shader the map draws, so the first frames (and the first spray,
     // night or new corner of the map) don't stall. Nothing is drawn meanwhile.
@@ -1242,9 +1243,9 @@ function repaintSkis(): void {
   lockerStage.repaintSkis();
 }
 
-/** "Cheats on" in a corner while any cheat is on or the tuning panel has changed a number. */
+/** "Cheats on" in a corner exactly while scores are marked (sim/score.ts cheatsOn). */
 function syncCheatsTag(): void {
-  cheatsTag.hidden = !(anyCheat() || configChanged());
+  cheatsTag.hidden = !cheatsOn();
   if (!cheatsTag.hidden) raceCheats = true;
   // A combo ridden with any cheat on can't set a best, even if they're off again by the time it banks.
   taintCombo(score);

@@ -30,6 +30,7 @@ import { STANCE_HALF_WIDTH } from './skierPoses.ts';
 import { BOARD_HALF_WIDTH } from '../core/boards.ts';
 import { shapeSurfaceAt, SURFACE } from '../maps/shapes.ts';
 import { smoothstep } from '../maps/terrain.ts';
+import { seasonSnowfall } from '../seasonal/christmas.ts';
 import { drawnHeightAt } from './terrainMesh.ts';
 import { uploadFirst } from './upload.ts';
 
@@ -355,7 +356,7 @@ export class SnowFx {
   /** The weather's part in the effects: falling snow, ridge snow and wind (see SnowWeather). */
   setWeather(w: SnowWeather): void {
     this.weather = { ...w };
-    const count = Math.round(Math.min(1, Math.max(0, w.snowfall)) * this.fx.length);
+    const count = Math.round(Math.min(1, Math.max(0, seasonSnowfall(w.snowfall))) * this.fx.length);
     if (count > 0 && this.fallCount === 0) this.flakesUnplaced = true;
     this.fallCount = count;
     if (count === 0) commit(this.flakeMesh, 0);

@@ -243,7 +243,7 @@
 
 @media (max-width: 700px) {
   .lobby-rider {
-    grid-template-columns: minmax(0, 1fr) 6em auto;
+    grid-template-columns: minmax(0, 1fr) 6.5em auto;
   }
   .lobby-rider-trick {
     display: none;

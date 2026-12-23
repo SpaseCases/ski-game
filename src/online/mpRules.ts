@@ -78,7 +78,7 @@ export const CHAT_MAX = 80;
 export const CHAT_GAP_MS = 2000;
 /** A trick name sent with a banked combo, and the most a combo can score (online/limits.ts). */
 export const TRICK_MAX = 48;
-export const BEST_MAX = 10_000_000;
+export const BEST_MAX = 1_000_000_000;
 /**
  * Snowballs (milestone 34): the Worker passes on at most one throw per
  * BALL_GAP_MS a rider (the game waits CONFIG.mp.snowball.every, a little

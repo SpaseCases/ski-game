@@ -285,7 +285,7 @@ async function post(store: Store, b: Record<string, unknown>, env: Env, who: str
   // The developer's name posts only with the code (2026-12-11).
   await nameOk(env, name, b.code, who);
   const value = b.value;
-  if (typeof value !== 'number' || !valueInRange(boardKind(board)!, value)) throw new Refused(400, 'value');
+  if (typeof value !== 'number' || !valueInRange(board, value)) throw new Refused(400, 'value');
   const look = b.look;
   if (typeof look !== 'string' || !LOOK_FORMAT.test(look)) throw new Refused(400, 'look');
   const key = nameKey(name);
